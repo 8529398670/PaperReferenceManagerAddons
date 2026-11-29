@@ -4,9 +4,11 @@ the old prma src/db/cite.py; the rules are its rules:
 
 - Styles are the .csl files in config/citation-styles/, named by file name
   without the extension (what zotero.org/styles calls them).
-- A DEPENDENT style (only a link to its "independent-parent") cannot be
-  rendered by citeproc-py: it is listed, greyed out, naming the parent to
-  download. A style with no <citation> is unusable too.
+- A DEPENDENT style (only a link to its "independent-parent") has no rules of
+  its own, so citeproc-py cannot render it. With its parent also on disk it
+  renders through the parent, as Zotero does; without one it is listed,
+  greyed out, naming the parent to download. A style with no <citation> is
+  unusable too.
 - A style id comes from browsers and list documents and names a file, so it
   is never joined onto a path: it must match an id the listing produced.
 - Each paper is rendered ALONE, in its own bibliography, so two 2021 papers
@@ -75,6 +77,9 @@ def _probe(path: Path) -> dict[str, Any]:
             if link.get("rel") == "independent-parent":
                 parent = (link.get("href") or "").rstrip("/").rsplit("/", 1)[-1]
                 out["parent"] = parent
+                if re.fullmatch(r"[A-Za-z0-9._-]+", parent) and ".." not in parent and (STYLES_DIR / f"{parent}.csl").is_file():
+                    out["ok"] = True
+                    return out
                 out["why"] = f"a dependent style: it only points to '{parent}'. Download that one from zotero.org/styles and pick it instead."
                 return out
     if root.find(f"{_NS}citation") is None:
@@ -95,6 +100,12 @@ def list_styles() -> list[dict[str, Any]]:
         if _listing and _listing[0] == token:
             return _listing[1]
     found = sorted((_probe(p) for p in STYLES_DIR.glob("*.csl")), key=lambda s: s["title"].lower())
+    # A dependent style is usable only through a parent that has rules of its own.
+    plain = {s["id"] for s in found if s["ok"] and "parent" not in s}
+    for style in found:
+        if style.get("parent") and style["ok"] and style["parent"] not in plain:
+            style["ok"] = False
+            style["why"] = f"a dependent style: its parent '{style['parent']}' is not a usable style here. Download a working copy from zotero.org/styles."
     with _lock:
         _listing = (token, found)
     return found
@@ -119,6 +130,15 @@ def resolve_style(*wanted: str) -> str:
 
 def _load(style_id: str) -> Any:
     path = STYLES_DIR / f"{style_id}.csl"
+    # A dependent style renders through its parent (see _probe), which the
+    # listing has already checked is a plain file name on disk.
+    # Only one step: a parent that is itself dependent is not followed.
+    listing = {s["id"]: s for s in list_styles()}
+    parent = (listing.get(style_id) or {}).get("parent")
+    if parent:
+        if not (listing.get(style_id) or {}).get("ok") or "parent" in (listing.get(parent) or {"parent": ""}):
+            return None
+        return _load(parent)
     try:
         mtime = path.stat().st_mtime
     except OSError:

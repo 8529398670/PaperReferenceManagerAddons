@@ -7,6 +7,7 @@ import base64
 import io
 import zipfile
 from datetime import datetime, timezone
+from pathlib import Path
 
 from app.boards import store as boards
 from app.tests.test_lists_routes import MINDALIGN, WOOLRICH, LibraryCase
@@ -225,7 +226,12 @@ class ListOpsTest(LibraryCase):
         body = self.call("POST", "/api/cite", key=self.user_key, body={"keys": [WOOLRICH], "style": "../x"})[1]
         self.assertEqual(body["style"], "the-journal-of-neuroscience")
         styles = self.call("GET", "/api/cite/styles", key=self.user_key)[1]
-        self.assertEqual([(s["id"], s["ok"]) for s in styles["styles"]], [("the-journal-of-neuroscience", True)])
+        # Every style bundled in config/citation-styles is listed and loads,
+        # the default among them.
+        bundled = sorted(path.stem for path in (Path(__file__).resolve().parents[2] / "config" / "citation-styles").glob("*.csl"))
+        self.assertEqual(sorted(s["id"] for s in styles["styles"]), bundled)
+        self.assertIn("the-journal-of-neuroscience", bundled)
+        self.assertEqual([s["id"] for s in styles["styles"] if not s["ok"]], [])
 
     # -- reference lists and the shelf ---------------------------------------------
 
