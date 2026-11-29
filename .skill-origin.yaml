@@ -5,6 +5,6 @@ commit: bdc6937c460d388dac30ddfbba4cabd09688c61b
 project_name: "Paper Reference Manager"
 slug: paper-reference-manager
 port: 25620
-features: [api_keys, mcp, two_factor, backups]
-pruned: [files, invite_links, metrics, passwords, webhooks]
+features: [api_keys, mcp, two_factor, backups, invite_links]
+pruned: [files, metrics, passwords, webhooks]
 skipped: [edit-invites, edit-webhooks, files]

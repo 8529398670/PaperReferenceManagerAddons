@@ -117,6 +117,7 @@ class ListRouteTests(RoutesTestCase):
     def test_each_list_answers_under_its_own_name(self) -> None:
         for path, name in {
             "/api/team": "members",
+            "/api/admin/invite-links": "invite_links",
         }.items():
             status, reply = self.call("GET", path, cookie=self.owner_cookie)
             self.assertEqual(status, 200, path)

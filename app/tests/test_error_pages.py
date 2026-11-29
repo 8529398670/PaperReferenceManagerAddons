@@ -37,6 +37,7 @@ class NotFoundTests(ErrorPageCase):
 
     def test_the_app_pages_still_serve(self) -> None:
         paths = ["/", "/login/some-credential", "/index.html"]
+        paths.append("/join/some-credential")
         for path in paths:
             response = self.fetch(path, BROWSER)
             self.assertEqual(response.status_code, 200, path)

@@ -19,6 +19,8 @@ class AllowsTest(unittest.TestCase):
             (READ_ONLY, "POST", "/api/account/rename", False),
             (READ_ONLY, "POST", "/mcp", False),
             (READ_ONLY, "POST", "/api/logs/events", False),
+            (READ_ONLY, "GET", "/join/abc", False),
+            (READ_ONLY, "POST", "/api/join/create", False),
             (READ_ONLY, "POST", "/api/logout", True),
             (READ_ONLY, "POST", "/api/login", True),
             (FULL, "GET", "/", False),
@@ -36,6 +38,8 @@ class AllowsTest(unittest.TestCase):
             # A spelling must not open anything, or pass for a file.
             (FULL, "GET", "/API/TEAM/", False),
             (FULL, "GET", "/API/ADMIN/USERS.JS", False),
+            (READ_ONLY, "POST", "/API/JOIN/CREATE/", False),
+            (READ_ONLY, "GET", "/JOIN/abc", False),
             (FULL, "GET", "/INDEX.HTML", False),
         ]
         for mode, method, path, allowed in cases:

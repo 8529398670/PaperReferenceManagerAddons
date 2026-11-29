@@ -11,10 +11,12 @@ from pathlib import Path
 
 from app.core import db
 from app.core.db import BUCKET_API_KEYS
+from app.core.db import BUCKET_INVITE_LINKS
 from app.models import users
 from app.models import RESTORE_WINDOW, RestoreExpiredError, RestoreForbiddenError, to_iso, utc_now
 from app.models import RestoreGoneError
 from app.models import api_keys
+from app.models import invite_links
 
 
 class StoreTestCase(unittest.TestCase):
@@ -97,6 +99,42 @@ class APIKeySoftDeleteTest(StoreTestCase):
     def test_purge_api_key_is_a_hard_delete(self) -> None:
         self.assertTrue(api_keys.purge_api_key(self.store, self.key.id))
         self.assertIsNone(api_keys.get_api_key(self.store, self.key.id))
+
+
+class InviteLinkSoftDeleteTest(StoreTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.credential, self.link = invite_links.issue_invite_link(
+            self.store, "team", 5, timedelta(days=7), self.admin.id
+        )
+
+    def test_deleted_link_is_refused_and_hidden_at_once(self) -> None:
+        self.assertTrue(invite_links.delete_invite_link(self.store, self.link.id, self.admin.id))
+        with self.assertRaises(invite_links.InviteLinkInvalidError):
+            invite_links.load_invite_link(self.store, self.credential)
+        self.assertEqual(invite_links.list_invite_links(self.store), [])
+
+    def test_restore_inside_the_window_brings_it_back_working(self) -> None:
+        invite_links.delete_invite_link(self.store, self.link.id, self.admin.id)
+        invite_links.restore_invite_link(self.store, self.link.id, self.admin.id, True)
+        self.assertEqual(invite_links.load_invite_link(self.store, self.credential).id, self.link.id)
+
+    def test_restore_after_the_window_is_refused(self) -> None:
+        invite_links.delete_invite_link(self.store, self.link.id, self.admin.id)
+        self.backdate(BUCKET_INVITE_LINKS, self.link.id)
+        with self.assertRaises(RestoreExpiredError):
+            invite_links.restore_invite_link(self.store, self.link.id, self.admin.id, True)
+
+    def test_a_non_admin_who_did_not_delete_it_may_not_restore(self) -> None:
+        invite_links.delete_invite_link(self.store, self.link.id, self.admin.id)
+        with self.assertRaises(RestoreForbiddenError):
+            invite_links.restore_invite_link(self.store, self.link.id, self.alice.id, False)
+
+    def test_purge_removes_expired_deletions(self) -> None:
+        invite_links.delete_invite_link(self.store, self.link.id, self.admin.id)
+        self.backdate(BUCKET_INVITE_LINKS, self.link.id)
+        self.assertEqual(invite_links.purge_dead_invite_links(self.store), 1)
+        self.assertIsNone(invite_links.get_invite_link(self.store, self.link.id))
 
 
 class RenameExpectTest(StoreTestCase):
