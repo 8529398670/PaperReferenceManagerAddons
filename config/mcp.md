@@ -51,6 +51,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`cancel_summaries`](#cancel_summaries) | [`POST /api/summaries/cancel`](api.md#post-apisummariescancel) | any key | Empty the summaries queue |
 | [`check_research_log`](#check_research_log) | [`POST /api/research-log/check`](api.md#post-apiresearch-logcheck) | any key | Which papers in a research log you lack |
 | [`check_screener_rules`](#check_screener_rules) | [`POST /api/review/check`](api.md#post-apireviewcheck) | admin keys | Check screener rules without saving (admin) |
+| [`cite_document`](#cite_document) | [`POST /api/cite/document`](api.md#post-apicitedocument) | any key | Cite a whole document |
 | [`cite_papers`](#cite_papers) | [`POST /api/cite`](api.md#post-apicite) | any key | Cite papers |
 | [`cite_styles`](#cite_styles) | [`GET /api/cite/styles`](api.md#get-apicitestyles) | any key | The citation styles |
 | [`content_badges`](#content_badges) | [`POST /api/papers/badges`](api.md#post-apipapersbadges) | any key | What is ready, for many papers |
@@ -863,6 +864,23 @@ Whether rules load (every pattern compiles, every value has the right type): a w
 | `changes` | array of object or null | no |  | Changes to make to the setup's rules instead of sending them whole: [{path, value}] or [{path, remove: true}]. A change's path is how differences() names a place: keys joined by dots (thresholds.full.fmri_full_min.value), [name] for the item of a list whose name is that (extraction.fields[TR].patterns, datasets[NSD (Natural Scenes Dataset)]), [3] for an item by its place from 0, and [+] at the end to append. {path, value} sets it; {path, remove: true} takes it out. |
 | `rules` | object or null | no |  | A whole rules document to check. |
 | `setup` | string | no |  | A setup to check, or to make changes to first. |
+
+## cite_document
+
+A document's citations rendered together, as a word processor needs them: numeric styles number papers by first appearance and reuse the number, several papers cited at one place make one citation, papers that would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. Papers come from your library (the same one GET /api/papers searches). The Word add-in (/word/) calls this.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/cite/document`](api.md#post-apicitedocument) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `clusters` | array of array of string | yes |  | The document's citations in the order they appear, each a list of the papers cited together, named by key, Zotero key (zkey) or DOI, e.g. [["ABCD1234"], ["EFGH5678", "ABCD1234"]]. Replies name them the same way. At most 2000, of at most 50 papers each. |
+| `style` | string | no |  | A CSL style from GET /api/cite/styles. Default: library.cite_style. |
 
 ## cite_papers
 

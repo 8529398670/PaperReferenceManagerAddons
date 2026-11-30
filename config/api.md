@@ -3952,6 +3952,7 @@ A token that changes whenever the library does, so a userscript can poll cheaply
 | Method | Path | Summary | Who may call |
 |---|---|---|---|
 | POST | [`/api/cite`](#post-apicite) | Cite papers | browser session or API key, anyone signed in |
+| POST | [`/api/cite/document`](#post-apicitedocument) | Cite a whole document | browser session or API key, anyone signed in |
 | GET | [`/api/cite/styles`](#get-apicitestyles) | The citation styles | browser session or API key, anyone signed in |
 | GET | [`/api/lists`](#get-apilists) | List the lists | browser session or API key, anyone signed in |
 | POST | [`/api/lists`](#post-apilists) | Make a new list | browser session or API key, anyone signed in |
@@ -4003,6 +4004,37 @@ Each paper's in-text and full citation in a CSL style.
 |---|---|---|---|---|
 | `cites` | object | yes |  | {key: {intext, full}}. |
 | `style` | string | yes |  |  |
+
+### POST /api/cite/document
+
+Cite a whole document
+
+A document's citations rendered together, as a word processor needs them: numeric styles number papers by first appearance and reuse the number, several papers cited at one place make one citation, papers that would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. Papers come from your library (the same one GET /api/papers searches). The Word add-in (/word/) calls this.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`cite_document`](mcp.md#cite_document) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `clusters` | array of array of string | yes |  | The document's citations in the order they appear, each a list of the papers cited together, named by key, Zotero key (zkey) or DOI, e.g. [["ABCD1234"], ["EFGH5678", "ABCD1234"]]. Replies name them the same way. At most 2000, of at most 50 papers each. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `style` | string | no |  | A CSL style from GET /api/cite/styles. Default: library.cite_style. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `bibliography` | array of object | yes |  | Every cited paper once, in the style's order: {key, html, text}. |
+| `clusters` | array of object | yes |  | One per cluster sent, in order: {html, text, missing}. html keeps the style's italics and superscripts; missing lists the cluster's keys that could not be cited. |
+| `hanging` | boolean | yes |  | The style indents each bibliography entry's later lines (a hanging indent). |
+| `missing` | array of string | yes |  | Keys that could not be cited: not in your library, or no author and no editor. |
+| `note` | boolean | yes |  | A note style (e.g. Chicago full note): each citation belongs in a footnote. |
+| `style` | string | yes |  | The style used: the one asked for when usable, else the default. |
 
 ### GET /api/cite/styles
 

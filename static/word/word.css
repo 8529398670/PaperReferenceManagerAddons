@@ -1,0 +1,37 @@
+/* The Word add-in's pages (static/word/). Bootstrap does the rest. */
+html,
+body {
+  height: 100%;
+}
+
+body {
+  font-size: 0.9rem;
+}
+
+.picker .paper {
+  cursor: pointer;
+}
+
+.picker .paper-title {
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.picker .paper.active .paper-meta {
+  color: inherit;
+}
+
+.picker .paper-meta {
+  color: var(--bs-secondary-color);
+}
+
+.picker .chip {
+  font-weight: 500;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+.picker .chip-x {
+  font-size: 0.55rem;
+}

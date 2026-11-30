@@ -1,0 +1,132 @@
+// The ribbon buttons (manifest ExecuteFunction). Each one must call
+// event.completed() exactly once, whatever happens, or Word keeps the button
+// busy. Errors are shown in a small dialog: a function file has no page.
+"use strict";
+
+const Commands = {
+  dialog: null,
+
+  open( page , hash , size , onMessage , onClosed ) {
+    const url = window.location.origin + "/word/" + page + ( hash ? "#" + hash : "" );
+    Office.context.ui.displayDialogAsync( url , { height: size.height , width: size.width , displayInIframe: false } , function ( result ) {
+      if ( result.status !== Office.AsyncResultStatus.Succeeded ) {
+        onClosed( new PrmaError( String( result.error && result.error.message || "could not open the dialog" ) , "dialog" ) );
+        return;
+      }
+      const dialog = result.value;
+      Commands.dialog = dialog;
+      dialog.addEventHandler( Office.EventType.DialogMessageReceived , function ( arg ) {
+        let message = null;
+        try {
+          message = JSON.parse( arg.message );
+        } catch ( error ) {
+          message = null;
+        }
+        onMessage( dialog , message );
+      } );
+      dialog.addEventHandler( Office.EventType.DialogEventReceived , function () {
+        Commands.dialog = null;
+        onClosed( null );
+      } );
+    } );
+  },
+
+  close( dialog ) {
+    try {
+      dialog.close();
+    } catch ( error ) {
+      // Already closed.
+    }
+    Commands.dialog = null;
+  },
+
+  // Shows a message in a small dialog, then completes the button.
+  notify( event , error ) {
+    const text = error && error.message ? error.message : String( error || "" );
+    Commands.open( "notify.html" , "m=" + encodeURIComponent( text ) , { height: 25 , width: 30 } , function ( dialog ) {
+      Commands.close( dialog );
+      event.completed();
+    } , function () {
+      event.completed();
+    } );
+  },
+
+  // Add/Edit Citation: the picker, with the style step first when the
+  // document has none, then place the citation and render the document.
+  async addCitation( event ) {
+    await Prma.loadText();
+    let current = null;
+    try {
+      current = await Prma.citationAtCursor();
+    } catch ( error ) {
+      current = null;
+    }
+    const needStyle = !Prma.docStyle();
+    const hash = [ "keys=" + encodeURIComponent( current ? current.keys.join( Prma.SEPARATOR ) : "" ) , "style=" + ( needStyle ? "1" : "0" ) ].join( "&" );
+    let done = false;
+    Commands.open( "picker.html" , hash , { height: 70 , width: 45 } , async function ( dialog , message ) {
+      if ( !message || done ) return;
+      if ( message.action === "cancel" ) {
+        done = true;
+        Commands.close( dialog );
+        event.completed();
+        return;
+      }
+      if ( message.action !== "insert" ) return;
+      done = true;
+      Commands.close( dialog );
+      try {
+        if ( message.style ) await Prma.saveDocStyle( message.style );
+        const keys = ( message.keys || [] ).filter( function ( key ) { return Prma.KEY_PATTERN.test( key ); } );
+        if ( keys.length ) {
+          const probe = await Prma.api( "/api/cite/document" , { json: { style: Prma.docStyle() , clusters: [] } } );
+          await Prma.placeCitation( keys , current ? current.id : null , probe.note );
+        }
+        await Prma.refresh();
+        event.completed();
+      } catch ( error ) {
+        Commands.notify( event , error );
+      }
+    } , function ( error ) {
+      if ( done ) return;
+      done = true;
+      if ( error ) Commands.notify( event , error );
+      else event.completed();
+    } );
+  },
+
+  async insertBibliography( event ) {
+    await Prma.loadText();
+    try {
+      await Prma.placeBibliography();
+      await Prma.refresh();
+      event.completed();
+    } catch ( error ) {
+      Commands.notify( event , error );
+    }
+  },
+
+  async refreshAll( event ) {
+    await Prma.loadText();
+    try {
+      await Prma.refresh();
+      event.completed();
+    } catch ( error ) {
+      Commands.notify( event , error );
+    }
+  },
+};
+
+// Both ways of naming a function to Word: Office.actions.associate where the
+// host has it, and globals for hosts that look the name up on window.
+function addCitation( event ) { Commands.addCitation( event ); }
+function insertBibliography( event ) { Commands.insertBibliography( event ); }
+function refreshAll( event ) { Commands.refreshAll( event ); }
+
+Office.onReady( function () {
+  if ( Office.actions && Office.actions.associate ) {
+    Office.actions.associate( "addCitation" , addCitation );
+    Office.actions.associate( "insertBibliography" , insertBibliography );
+    Office.actions.associate( "refreshAll" , refreshAll );
+  }
+} );

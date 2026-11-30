@@ -8843,6 +8843,128 @@
         ]
       }
     },
+    "/api/cite/document": {
+      "post": {
+        "description": "A document's citations rendered together, as a word processor needs them: numeric styles number papers by first appearance and reuse the number, several papers cited at one place make one citation, papers that would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. Papers come from your library (the same one GET /api/papers searches). The Word add-in (/word/) calls this.",
+        "operationId": "post_api_cite_document",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "clusters": {
+                    "description": "The document's citations in the order they appear, each a list of the papers cited together, named by key, Zotero key (zkey) or DOI, e.g. [[\"ABCD1234\"], [\"EFGH5678\", \"ABCD1234\"]]. Replies name them the same way. At most 2000, of at most 50 papers each.",
+                    "items": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "type": "array"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "style": {
+                    "description": "A CSL style from GET /api/cite/styles. Default: library.cite_style.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "clusters"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "bibliography": {
+                      "description": "Every cited paper once, in the style's order: {key, html, text}.",
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "clusters": {
+                      "description": "One per cluster sent, in order: {html, text, missing}. html keeps the style's italics and superscripts; missing lists the cluster's keys that could not be cited.",
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "hanging": {
+                      "description": "The style indents each bibliography entry's later lines (a hanging indent).",
+                      "type": "boolean"
+                    },
+                    "missing": {
+                      "description": "Keys that could not be cited: not in your library, or no author and no editor.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "note": {
+                      "description": "A note style (e.g. Chicago full note): each citation belongs in a footnote.",
+                      "type": "boolean"
+                    },
+                    "style": {
+                      "description": "The style used: the one asked for when usable, else the default.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "bibliography",
+                    "clusters",
+                    "hanging",
+                    "missing",
+                    "note",
+                    "style"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Cite a whole document",
+        "tags": [
+          "Lists"
+        ]
+      }
+    },
     "/api/cite/styles": {
       "get": {
         "description": "The CSL styles on this server, usable or not (with why), and the default.",

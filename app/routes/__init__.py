@@ -72,6 +72,7 @@ from app.routes import (
     team,
     themes,
     two_factor,
+    word,
 )
 from app.routes.api_keys import RequireAPIKeys
 from app.routes.helpers import get_config
@@ -266,6 +267,9 @@ def build_routes(static_server: StaticServer, live_reload: Watcher | None = None
         Route("/join/{credential:path}", static_server.serve_join_page),
         # The readable API and MCP references (app/routes/api_docs_md.py).
         Route("/docs/{page:path}", static_server.serve_docs_page),
+        # The Word add-in's manifest, written for the address it is served
+        # from (app/routes/word.py). The add-in's pages are static/word/.
+        Route("/word/manifest.xml", word.manifest),
     ]
     for declared in declared_routes():
         middleware = [Middleware(guard) for guard in declared.guards]

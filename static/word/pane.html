@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title data-i18n="word.pane.title">&nbsp;</title>
+  <link rel="stylesheet" href="/vendor/bootstrap.min.css" />
+  <link rel="stylesheet" href="/word/word.css" />
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+</head>
+<body>
+  <main class="p-3 d-flex flex-column gap-4">
+    <section>
+      <h2 class="h6" data-i18n="word.pane.style_heading"></h2>
+      <select id="style" class="form-select form-select-sm mb-1"></select>
+      <p class="small text-body-secondary mb-1" data-i18n="word.pane.style_help"></p>
+      <p id="style-status" class="small mb-0" role="status"></p>
+    </section>
+
+    <section>
+      <h2 class="h6" data-i18n="word.pane.actions_heading"></h2>
+      <button id="refresh" type="button" class="btn btn-outline-primary btn-sm" data-i18n="word.pane.refresh"></button>
+      <p id="refresh-status" class="small mt-2 mb-0" role="status"></p>
+      <div id="missing-box" class="mt-2" hidden>
+        <div class="small fw-semibold" data-i18n="word.pane.missing_heading"></div>
+        <p class="small text-body-secondary mb-1" data-i18n="word.pane.missing_help"></p>
+        <ul id="missing" class="small mb-0"></ul>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="h6" data-i18n="word.pane.connection_heading"></h2>
+      <div class="small mb-2"><span data-i18n="word.pane.server"></span>: <code id="server"></code></div>
+      <label for="key" class="form-label small mb-1" data-i18n="word.pane.key_label"></label>
+      <input id="key" type="password" class="form-control form-control-sm mb-1" autocomplete="off" spellcheck="false" data-i18n-attr="placeholder:word.pane.key_placeholder" />
+      <p class="small text-body-secondary mb-2" data-i18n="word.pane.key_help"></p>
+      <div class="d-flex flex-wrap gap-2">
+        <button id="save-key" type="button" class="btn btn-primary btn-sm" data-i18n="word.pane.save_key"></button>
+        <button id="test" type="button" class="btn btn-outline-secondary btn-sm" data-i18n="word.pane.test"></button>
+        <button id="forget-key" type="button" class="btn btn-outline-danger btn-sm" data-i18n="word.pane.forget_key"></button>
+      </div>
+      <p id="key-status" class="small mt-2 mb-0" role="status"></p>
+    </section>
+  </main>
+  <script src="/js/dom.js"></script>
+  <script src="/js/i18n.js"></script>
+  <script src="/word/common.js"></script>
+  <script src="/word/pane.js"></script>
+</body>
+</html>

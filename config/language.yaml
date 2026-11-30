@@ -2367,3 +2367,66 @@ gsheet:
   overwrite: "Overwrite the sheet"
   overwrite_confirm: "Write this list over the sheet now? Anything typed in the sheet since the last read is lost."
   syncing: "Syncing with the sheet."
+
+# The Word add-in (static/word/, app/routes/word.py).
+word:
+  manifest:
+    provider: Paper Reference Manager
+    name: PRMA Citations
+    description: Cite papers from your Paper Reference Manager library and build the bibliography.
+    group: PRMA
+    cite: Add/Edit Citation
+    cite_tip: Cite papers from your library at the cursor. With the cursor in a citation, change which papers it cites.
+    bibliography: Bibliography
+    bibliography_tip: Insert the bibliography at the cursor, or bring the existing one up to date.
+    refresh: Refresh
+    refresh_tip: Render every citation and the bibliography again, in the document's style.
+    pane: Style & Settings
+    pane_tip: Pick this document's citation style, and connect to Paper Reference Manager.
+  pane:
+    title: PRMA Citations
+    style_heading: Citation style
+    style_help: Saved in this document. Changing it re-renders every citation and the bibliography.
+    style_none: Choose a style…
+    style_saved: Style saved. Citations updated.
+    connection_heading: Connection
+    server: Server
+    key_label: API key
+    key_help: Make one in Paper Reference Manager under Account → API keys, and paste it here. It is kept on this computer only.
+    key_placeholder: Paste your API key
+    save_key: Save key
+    forget_key: Forget key
+    test: Test connection
+    testing: Checking…
+    test_ok: "Connected: {papers} papers in your library."
+    test_failed: "Could not connect: {error}"
+    key_saved: Key saved.
+    key_forgotten: Key removed from this computer.
+    missing_heading: Papers that could not be cited
+    missing_help: These keys are cited in the document but are not in your library, or have no author.
+    actions_heading: This document
+    refresh: Refresh citations and bibliography
+    refreshed: "Updated {citations} citations."
+  picker:
+    title: Add citation
+    style_first: This document has no citation style yet. Pick one first; you can change it later in Style & Settings.
+    search_placeholder: Search title, author, DOI…
+    recent: Recently added
+    results: Results
+    no_results: No papers match.
+    loading: Loading…
+    selected: Citing
+    insert: Insert
+    update: Update citation
+    cancel: Cancel
+    remove: Remove
+    no_key: Connect first — open Style & Settings on the PRMA ribbon and paste your API key.
+    hint: Click papers to add them. Enter inserts.
+  errors:
+    no_key: Not connected to Paper Reference Manager. Open Style & Settings on the PRMA ribbon and paste your API key.
+    unauthorized: The API key was refused. Paste a new one in Style & Settings.
+    network: Paper Reference Manager could not be reached.
+    old_word: This version of Word is too old for PRMA Citations (it needs Word API 1.3).
+    no_footnotes: This version of Word cannot add footnotes from an add-in, so note-style citations are placed in the text.
+    missing_label: "[missing: {keys}]"
+  bibliography_placeholder: "[Bibliography: no citations yet]"

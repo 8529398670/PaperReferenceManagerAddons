@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title data-i18n="word.picker.title">&nbsp;</title>
+  <link rel="stylesheet" href="/vendor/bootstrap.min.css" />
+  <link rel="stylesheet" href="/word/word.css" />
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+</head>
+<body class="picker">
+  <main class="d-flex flex-column h-100 p-3 gap-2">
+    <div id="style-step" class="alert alert-info py-2 mb-0" hidden>
+      <p class="small mb-2" data-i18n="word.picker.style_first"></p>
+      <select id="style" class="form-select form-select-sm"></select>
+    </div>
+    <div id="no-key" class="alert alert-warning py-2 mb-0 small" data-i18n="word.picker.no_key" hidden></div>
+    <input id="search" type="search" class="form-control" autocomplete="off" spellcheck="false" data-i18n-attr="placeholder:word.picker.search_placeholder" />
+    <div id="chosen-box" class="d-flex flex-wrap align-items-center gap-1" hidden>
+      <span class="small text-body-secondary me-1" data-i18n="word.picker.selected"></span>
+      <span id="chosen" class="d-flex flex-wrap gap-1"></span>
+    </div>
+    <div class="small text-body-secondary fw-semibold" id="list-label"></div>
+    <ul id="papers" class="list-group flex-grow-1 overflow-auto"></ul>
+    <div class="d-flex align-items-center gap-2">
+      <span class="small text-body-secondary flex-grow-1" data-i18n="word.picker.hint"></span>
+      <button id="cancel" type="button" class="btn btn-outline-secondary btn-sm" data-i18n="word.picker.cancel"></button>
+      <button id="insert" type="button" class="btn btn-primary btn-sm" disabled></button>
+    </div>
+  </main>
+  <script src="/js/dom.js"></script>
+  <script src="/js/i18n.js"></script>
+  <script src="/word/common.js"></script>
+  <script src="/word/picker.js"></script>
+</body>
+</html>

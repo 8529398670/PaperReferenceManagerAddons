@@ -1,0 +1,388 @@
+// PRMA Citations for Word: what the ribbon commands, the pane and the picker
+// share. One Office.js add-in for Word on Mac, Windows and the web.
+//
+// The document model:
+// - The document's citation style is a document setting, prma.style, saved
+//   inside the .docx, so it travels with the file.
+// - Each citation is a content control tagged "PRMA:CITE:<id>|<id>": the
+//   papers it cites, in order, each by its Zotero item key (zkey; the
+//   paper's PRMA key when it has none). Its text is only what PRMA rendered.
+// - The bibliography is a content control tagged "PRMA:BIB".
+// - Refresh reads every citation in document order, asks PRMA to render them
+//   together (POST /api/cite/document: numbering, 2020a/b, sorting), and
+//   rewrites each control and the bibliography. Moving or deleting a
+//   citation is followed by the next refresh.
+// - A note style (Chicago full note) keeps each citation in a footnote;
+//   switching between a note style and an in-text one moves them.
+//
+// The API key is kept in this origin's localStorage on this computer, sent
+// only as the Authorization header to this same origin, and never logged.
+"use strict";
+
+const Prma = {
+  KEY_STORE: "prma.word.apiKey",
+  STYLE_SETTING: "prma.style",
+  CITE_TAG: "PRMA:CITE:",
+  BIB_TAG: "PRMA:BIB",
+  TITLE_CITE: "PRMA citation",
+  TITLE_BIB: "PRMA bibliography",
+  KEY_PATTERN: /^[^\s|]{1,300}$/,
+  SEPARATOR: "|",
+
+  // -- text ------------------------------------------------------------------
+
+  async loadText() {
+    if ( Object.keys( I18n.data ).length ) return;
+    try {
+      await I18n.load();
+    } catch ( error ) {
+      // The pages still work with blank labels; errors below say what failed.
+    }
+  },
+
+  t( key , values ) {
+    let text = I18n.get( key );
+    Object.entries( values || {} ).forEach( function ( entry ) {
+      text = text.split( "{" + entry[ 0 ] + "}" ).join( String( entry[ 1 ] ) );
+    } );
+    return text;
+  },
+
+  // -- the API key and calls ---------------------------------------------------
+
+  apiKey() {
+    try {
+      return window.localStorage.getItem( this.KEY_STORE ) || "";
+    } catch ( error ) {
+      return "";
+    }
+  },
+
+  setApiKey( value ) {
+    const key = String( value || "" ).trim();
+    if ( key ) window.localStorage.setItem( this.KEY_STORE , key );
+    else window.localStorage.removeItem( this.KEY_STORE );
+  },
+
+  // Same origin only: the add-in is served by the PRMA it talks to.
+  async api( path , options ) {
+    const settings = options || {};
+    const key = this.apiKey();
+    if ( !key ) throw new PrmaError( this.t( "word.errors.no_key" ) , "no_key" );
+    const headers = { Accept: "application/json" , Authorization: "Bearer " + key };
+    let body;
+    if ( settings.json !== undefined ) {
+      headers[ "Content-Type" ] = "application/json";
+      body = JSON.stringify( settings.json );
+    }
+    let response;
+    try {
+      response = await fetch( path , { method: settings.method || ( body ? "POST" : "GET" ) , headers: headers , body: body , credentials: "omit" , cache: "no-store" } );
+    } catch ( error ) {
+      throw new PrmaError( this.t( "word.errors.network" ) , "network" );
+    }
+    if ( response.status === 401 || response.status === 403 ) {
+      throw new PrmaError( this.t( "word.errors.unauthorized" ) , "unauthorized" );
+    }
+    let data = null;
+    try {
+      data = await response.json();
+    } catch ( error ) {
+      data = null;
+    }
+    if ( !response.ok ) {
+      const message = data && ( data.error || data.message || data.detail );
+      throw new PrmaError( typeof message === "string" ? message : "HTTP " + response.status , "http" );
+    }
+    return data;
+  },
+
+  // -- the document's style ----------------------------------------------------
+
+  docStyle() {
+    return String( Office.context.document.settings.get( this.STYLE_SETTING ) || "" );
+  },
+
+  saveDocStyle( style ) {
+    Office.context.document.settings.set( this.STYLE_SETTING , String( style || "" ) );
+    return new Promise( function ( resolve , reject ) {
+      Office.context.document.settings.saveAsync( function ( result ) {
+        if ( result.status === Office.AsyncResultStatus.Succeeded ) resolve();
+        else reject( new PrmaError( String( result.error && result.error.message || "could not save the style" ) , "settings" ) );
+      } );
+    } );
+  },
+
+  // -- tags ------------------------------------------------------------------
+
+  citeTag( keys ) {
+    return this.CITE_TAG + keys.join( this.SEPARATOR );
+  },
+
+  keysOf( tag ) {
+    if ( !String( tag || "" ).startsWith( this.CITE_TAG ) ) return null;
+    return tag.slice( this.CITE_TAG.length ).split( this.SEPARATOR ).map( function ( key ) {
+      return key.trim();
+    } ).filter( function ( key ) {
+      return Prma.KEY_PATTERN.test( key );
+    } );
+  },
+
+  hasFootnotes() {
+    return Office.context.requirements.isSetSupported( "WordApi" , "1.5" );
+  },
+
+  // -- rendered HTML -> formatted runs ----------------------------------------
+
+  // citeproc's HTML uses a handful of inline tags. They are read as runs of
+  // plain text with flags, through DOMParser (never innerHTML on the page),
+  // and written to Word as text with font settings: no HTML is ever inserted
+  // into the document, so the document's own font is kept.
+  runs( html ) {
+    const out = [];
+    const doc = new DOMParser().parseFromString( "<body>" + String( html || "" ) + "</body>" , "text/html" );
+    function walk( node , flags ) {
+      node.childNodes.forEach( function ( child ) {
+        if ( child.nodeType === Node.TEXT_NODE ) {
+          if ( child.nodeValue ) out.push( Object.assign( { text: child.nodeValue } , flags ) );
+          return;
+        }
+        if ( child.nodeType !== Node.ELEMENT_NODE ) return;
+        const tag = child.tagName.toLowerCase();
+        const next = Object.assign( {} , flags );
+        if ( tag === "i" || tag === "em" ) next.italic = !flags.italic;
+        if ( tag === "b" || tag === "strong" ) next.bold = true;
+        if ( tag === "sup" ) next.superscript = true;
+        if ( tag === "sub" ) next.subscript = true;
+        if ( tag === "span" && /small-caps/.test( child.getAttribute( "style" ) || "" ) ) next.smallCaps = true;
+        walk( child , next );
+      } );
+    }
+    walk( doc.body , { italic: false , bold: false , superscript: false , subscript: false , smallCaps: false } );
+    return out;
+  },
+
+  writeRuns( target , runs , location ) {
+    runs.forEach( function ( run ) {
+      const range = target.insertText( run.text , location || "End" );
+      range.font.italic = run.italic;
+      range.font.bold = run.bold;
+      range.font.superscript = run.superscript;
+      range.font.subscript = run.subscript;
+    } );
+  },
+
+  // -- reading the document ---------------------------------------------------
+
+  // Every PRMA citation, in document order: {control, keys, note}. Citations
+  // in the text come first, then those in footnotes. Both at once only
+  // happens mid-way through a switch of style class, which refresh resolves
+  // before rendering.
+  async collect( context ) {
+    const body = context.document.body.contentControls;
+    body.load( "items/id,items/tag" );
+    let notes = null;
+    if ( this.hasFootnotes() ) {
+      notes = context.document.body.footnotes;
+      notes.load( "items" );
+    }
+    await context.sync();
+    const inText = [];
+    const bibs = [];
+    body.items.forEach( function ( control ) {
+      if ( control.tag === Prma.BIB_TAG ) bibs.push( control );
+      const keys = Prma.keysOf( control.tag );
+      if ( keys ) inText.push( { control: control , keys: keys , note: null } );
+    } );
+    const inNotes = [];
+    if ( notes ) {
+      const lists = notes.items.map( function ( note ) {
+        const controls = note.body.contentControls;
+        controls.load( "items/id,items/tag" );
+        return { note: note , controls: controls };
+      } );
+      await context.sync();
+      lists.forEach( function ( entry ) {
+        entry.controls.items.forEach( function ( control ) {
+          const keys = Prma.keysOf( control.tag );
+          if ( keys ) inNotes.push( { control: control , keys: keys , note: entry.note } );
+        } );
+      } );
+    }
+    return { inText: inText , inNotes: inNotes , bibs: bibs };
+  },
+
+  // -- writing the document ----------------------------------------------------
+
+  newCiteControl( range , keys ) {
+    const control = range.insertContentControl();
+    control.tag = this.citeTag( keys );
+    control.title = this.TITLE_CITE;
+    control.appearance = "BoundingBox";
+    return control;
+  },
+
+  // Moves citations into footnotes for a note style, or out of them for an
+  // in-text one. Returns whether anything moved.
+  async settleNotes( context , found , note ) {
+    if ( note && this.hasFootnotes() && found.inText.length ) {
+      found.inText.forEach( function ( cite ) {
+        const footnote = cite.control.getRange( "End" ).insertFootnote( "" );
+        const control = footnote.body.paragraphs.getFirst().insertContentControl();
+        control.tag = Prma.citeTag( cite.keys );
+        control.title = Prma.TITLE_CITE;
+        cite.control.delete( false );
+      } );
+      await context.sync();
+      return true;
+    }
+    if ( !note && found.inNotes.length ) {
+      found.inNotes.forEach( function ( cite ) {
+        Prma.newCiteControl( cite.note.reference.getRange( "After" ) , cite.keys );
+        cite.note.delete();
+      } );
+      await context.sync();
+      return true;
+    }
+    return false;
+  },
+
+  // Renders every citation and the bibliography. Returns PRMA's reply, with
+  // how many citations there were.
+  async refresh() {
+    const style = this.docStyle();
+    return Word.run( async function ( context ) {
+      let found = await Prma.collect( context );
+      const cites = found.inText.concat( found.inNotes );
+      // Which kind of style this is, PRMA says; ask with whatever is cited.
+      let reply = await Prma.api( "/api/cite/document" , { json: { style: style , clusters: cites.map( function ( cite ) { return cite.keys; } ) } } );
+      if ( await Prma.settleNotes( context , found , reply.note ) ) {
+        found = await Prma.collect( context );
+        const moved = found.inText.concat( found.inNotes );
+        reply = await Prma.api( "/api/cite/document" , { json: { style: style , clusters: moved.map( function ( cite ) { return cite.keys; } ) } } );
+      }
+      const all = found.inText.concat( found.inNotes );
+      all.forEach( function ( cite , index ) {
+        const rendered = reply.clusters[ index ] || { html: "" , missing: cite.keys };
+        cite.control.clear();
+        let runs = Prma.runs( rendered.html );
+        if ( rendered.missing && rendered.missing.length ) {
+          const label = Prma.t( "word.errors.missing_label" , { keys: rendered.missing.join( ", " ) } ) || "[" + rendered.missing.join( ", " ) + "]";
+          runs = runs.concat( [ { text: ( runs.length ? " " : "" ) + label , italic: false , bold: false , superscript: false , subscript: false } ] );
+        }
+        Prma.writeRuns( cite.control , runs , "End" );
+      } );
+      found.bibs.forEach( function ( control ) {
+        Prma.writeBibliography( control , reply );
+      } );
+      await context.sync();
+      reply.count = all.length;
+      return reply;
+    } );
+  },
+
+  writeBibliography( control , reply ) {
+    control.clear();
+    const entries = reply.bibliography || [];
+    if ( !entries.length ) {
+      control.insertText( this.t( "word.bibliography_placeholder" ) || "[Bibliography]" , "Start" );
+      return;
+    }
+    entries.forEach( function ( entry , index ) {
+      const paragraph = index === 0 ? control.paragraphs.getFirst() : control.insertParagraph( "" , "End" );
+      Prma.writeRuns( paragraph , Prma.runs( entry.html ) , "End" );
+      paragraph.leftIndent = reply.hanging ? 36 : 0;
+      paragraph.firstLineIndent = reply.hanging ? -36 : 0;
+    } );
+  },
+
+  // Inserts a new citation at the cursor, or changes the one with this id.
+  async placeCitation( keys , controlId , note ) {
+    await Word.run( async function ( context ) {
+      if ( controlId != null ) {
+        const control = context.document.contentControls.getById( controlId );
+        control.tag = Prma.citeTag( keys );
+        await context.sync();
+        return;
+      }
+      const at = context.document.getSelection().getRange( "End" );
+      if ( note && Prma.hasFootnotes() ) {
+        const footnote = at.insertFootnote( "" );
+        const control = footnote.body.paragraphs.getFirst().insertContentControl();
+        control.tag = Prma.citeTag( keys );
+        control.title = Prma.TITLE_CITE;
+      } else {
+        const control = Prma.newCiteControl( at , keys );
+        control.insertText( "[…]" , "Start" );
+      }
+      await context.sync();
+    } );
+  },
+
+  // The citation the cursor is in, if any: {id, keys}.
+  async citationAtCursor() {
+    return Word.run( async function ( context ) {
+      const control = context.document.getSelection().parentContentControlOrNullObject;
+      control.load( "id,tag" );
+      await context.sync();
+      if ( control.isNullObject ) return null;
+      const keys = Prma.keysOf( control.tag );
+      return keys ? { id: control.id , keys: keys } : null;
+    } );
+  },
+
+  // Puts the bibliography at the cursor, in a paragraph of its own, unless
+  // the document has one already. Returns whether it added one.
+  async placeBibliography() {
+    return Word.run( async function ( context ) {
+      const existing = context.document.contentControls.getByTag( Prma.BIB_TAG );
+      existing.load( "items/id" );
+      const paragraph = context.document.getSelection().paragraphs.getFirst();
+      paragraph.load( "text" );
+      await context.sync();
+      if ( existing.items.length ) {
+        existing.items[ 0 ].select( "Start" );
+        await context.sync();
+        return false;
+      }
+      const target = paragraph.text.trim() === "" ? paragraph : paragraph.insertParagraph( "" , "After" );
+      const control = target.insertContentControl();
+      control.tag = Prma.BIB_TAG;
+      control.title = Prma.TITLE_BIB;
+      control.appearance = "BoundingBox";
+      await context.sync();
+      return true;
+    } );
+  },
+
+  // -- small UI helpers for the pane and picker -------------------------------
+
+  el( tag , className , text ) {
+    const node = document.createElement( tag );
+    if ( className ) node.className = className;
+    if ( text != null ) node.textContent = String( text );
+    return node;
+  },
+
+  // What a citation names a paper by: its Zotero key, short and the same
+  // as in Zotero; its PRMA key (a DOI) only when it has none.
+  paperId( paper ) {
+    return String( paper.zkey || paper.key || "" );
+  },
+
+  paperLine( paper ) {
+    const authors = Array.isArray( paper.authors ) ? paper.authors : [];
+    let who = authors.length ? String( authors[ 0 ] ) : "";
+    if ( authors.length > 2 ) who += " et al.";
+    else if ( authors.length === 2 ) who += " & " + String( authors[ 1 ] );
+    const year = paper.year ? " (" + paper.year + ")" : "";
+    return { who: who + year , title: String( paper.title || paper.key ) , journal: String( paper.journal || "" ) };
+  },
+};
+
+class PrmaError extends Error {
+  constructor( message , kind ) {
+    super( message );
+    this.kind = kind;
+  }
+}

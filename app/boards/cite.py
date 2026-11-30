@@ -268,3 +268,133 @@ def render(style_id: str, key: str, record: dict[str, Any] | None, row: dict[str
             _memo.clear()
         _memo[memo_key] = out
     return out
+
+
+# -- a whole document: the Word add-in (static/word/) ---------------------------
+#
+# A document's citations are rendered TOGETHER, unlike a list's rows: numeric
+# styles number papers by first appearance and reuse the number, a cluster of
+# several papers is one citation, and the bibliography holds every cited paper
+# once, in the style's order. citeproc-py does not add year suffixes itself, so
+# for a style that asks for them (disambiguate-add-year-suffix) papers whose
+# lone in-text citation would read the same get 2020a, 2020b, ... in the order
+# they are first cited.
+
+
+def _year_suffixes(style: Any, refs: dict[str, dict[str, Any]]) -> None:
+    citation = style.root.find(f"{_NS}citation")
+    if citation is None or citation.get("disambiguate-add-year-suffix") != "true":
+        return
+    from citeproc import Citation, CitationItem, CitationStylesBibliography, formatter
+    from citeproc.source.json import CiteProcJSON
+
+    alike: dict[str, list[str]] = {}
+    for key, ref in refs.items():
+        if not ref.get("issued"):
+            continue
+        try:
+            bib = CitationStylesBibliography(style, CiteProcJSON([ref]), formatter.plain)
+            one = Citation([CitationItem(key)])
+            bib.register(one)
+            text = _flat(bib.cite(one, lambda item: None)).strip()
+        except Exception:  # noqa: BLE001 - such a paper is simply not suffixed
+            continue
+        alike.setdefault(text, []).append(key)
+    for keys in alike.values():
+        if len(keys) < 2:
+            continue
+        # In order of first citation: the style's bibliography sort keeps that
+        # order for papers it ranks equal, so 2020a is listed before 2020b.
+        for n, key in enumerate(keys):
+            year = refs[key]["issued"]["date-parts"][0][0]
+            refs[key]["issued"] = {"literal": f"{year}{_suffix(n)}"}
+
+
+def _suffix(n: int) -> str:
+    """0 -> a, 25 -> z, 26 -> aa, as CSL counts them."""
+    out = ""
+    n += 1
+    while n:
+        n, rest = divmod(n - 1, 26)
+        out = chr(97 + rest) + out
+    return out
+
+
+def _html_to_text(html: str) -> str:
+    import html as html_lib
+
+    return re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", "", html))).strip()
+
+
+def render_document(style_id: str, clusters: list[list[str]], records: dict[str, dict[str, Any] | None]) -> dict[str, Any]:
+    """A document's citation clusters, in document order, and its bibliography.
+
+    `records` maps each cited key to its Zotero record (None: not in the
+    library). A paper that cannot be cited (not in the library, or no author
+    and no editor) is left out of its cluster and listed in `missing`.
+
+    Returns {note, hanging, clusters: [{html, text, missing}], bibliography:
+    [{key, html, text}], missing}: hanging is whether the style indents its
+    bibliography entries' later lines. Never raises: a style that fails gives empty texts.
+    """
+    out: dict[str, Any] = {"note": False, "hanging": False, "clusters": [], "bibliography": [], "missing": []}
+    style = _load(style_id) if style_id else None
+    refs: dict[str, dict[str, Any]] = {}
+    missing: list[str] = []
+    for cluster in clusters:
+        for key in cluster:
+            if key in refs or key in missing:
+                continue
+            record = records.get(key)
+            ref = csl_json(key, record) if record else None
+            if ref and (ref.get("author") or ref.get("editor")):
+                refs[key] = ref
+            else:
+                missing.append(key)
+    out["missing"] = missing
+    blank = [{"html": "", "text": "", "missing": [k for k in c if k in missing]} for c in clusters]
+    if style is None:
+        out["clusters"] = blank
+        return out
+    out["note"] = style.root.get("class") == "note"
+    layout = style.root.find(f"{_NS}bibliography")
+    out["hanging"] = layout is not None and layout.get("hanging-indent") == "true"
+    try:
+        from citeproc import Citation, CitationItem, CitationStylesBibliography, formatter
+        from citeproc.source.json import CiteProcJSON
+
+        refs = {k: dict(v) for k, v in refs.items()}
+        _year_suffixes(style, refs)
+        # citeproc-py lowercases ids; map back to the paper keys.
+        by_id = {k.lower(): k for k in refs}
+        bib = CitationStylesBibliography(style, CiteProcJSON(list(refs.values())), formatter.html)
+        citations: list[Any] = []
+        for cluster in clusters:
+            seen: list[str] = []
+            for key in cluster:
+                if key in refs and key not in seen:
+                    seen.append(key)
+            citation = Citation([CitationItem(k) for k in seen]) if seen else None
+            if citation is not None:
+                bib.register(citation)
+            citations.append(citation)
+        # Order the bibliography by the style's <sort> before citing, as
+        # Zotero does: numeric styles number papers in that order.
+        bib.sort()
+        for cluster, citation in zip(clusters, citations):
+            html = _flat(bib.cite(citation, lambda item: None)).strip() if citation is not None else ""
+            html = re.sub(r"\s+", " ", html)
+            out["clusters"].append({"html": html, "text": _html_to_text(html), "missing": [k for k in cluster if k in missing]})
+        if refs:
+            entries = bib.bibliography()
+            order = [by_id.get(str(k).lower(), str(k)) for k in bib.keys]
+            for key, entry in zip(order, entries):
+                html = re.sub(r"\s+", " ", _flat(entry)).strip()
+                # citeproc-py runs a numbered entry's number into its text: "1.Adams", "(1)Adams".
+                html = re.sub(r"^(\[\d+\]|\(\d+\)|\d+\.)(?=\S)", r"\1 ", html)
+                out["bibliography"].append({"key": key, "html": html, "text": _html_to_text(html)})
+    except Exception as e:  # noqa: BLE001 - a broken style must not break the document
+        log.warning("could not render a document in %s: %s", style_id, e)
+        out["clusters"] = blank
+        out["bibliography"] = []
+    return out

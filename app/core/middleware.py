@@ -72,6 +72,55 @@ PLAIN_HEADERS = {
 # every other project on that port.
 SECURE_HEADERS = dict(PLAIN_HEADERS, **{"strict-transport-security": "max-age=63072000; includeSubDomains"})
 
+# The Word add-in's pages (static/word/, app/routes/word.py) are the one
+# exception, and only under /word/. Word loads them in its own web view, and
+# Word on the web frames them inside office.com, so they may be framed by
+# Microsoft's Office hosts. They must load office.js from Microsoft's CDN:
+# office.js fetches the host-specific half of itself at runtime, so it cannot
+# be vendored. The dialog opens as a popup that talks back to its Office
+# opener, which a same-origin opener policy would cut. The ribbon draws the
+# icons from another origin. Everything else stays as above.
+WORD_PREFIX = "/word/"
+OFFICE_SCRIPTS = "https://appsforoffice.microsoft.com"
+OFFICE_HOSTS = " ".join(
+    [
+        "https://*.officeapps.live.com",
+        "https://*.office.com",
+        "https://*.office365.com",
+        "https://*.microsoft365.com",
+        "https://*.cloud.microsoft",
+        "https://*.sharepoint.com",
+        "https://*.live.com",
+    ]
+)
+WORD_CONTENT_SECURITY_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        f"script-src 'self' {OFFICE_SCRIPTS}",
+        "style-src 'self'",
+        "img-src 'self' data:",
+        "font-src 'self'",
+        f"connect-src 'self' {OFFICE_SCRIPTS}",
+        f"frame-src 'self' {OFFICE_HOSTS}",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        f"frame-ancestors 'self' {OFFICE_HOSTS}",
+    ]
+)
+
+
+def _for_word(headers: Mapping[str, str]) -> dict[str, str]:
+    out = {name: value for name, value in headers.items() if name != "x-frame-options"}
+    out["content-security-policy"] = WORD_CONTENT_SECURITY_POLICY
+    out["cross-origin-opener-policy"] = "unsafe-none"
+    out["cross-origin-resource-policy"] = "cross-origin"
+    return out
+
+
+WORD_PLAIN_HEADERS = _for_word(PLAIN_HEADERS)
+WORD_SECURE_HEADERS = _for_word(SECURE_HEADERS)
+
 
 class SecurityHeaders:
     """server.secure_cookies decides HSTS and can change while the server
@@ -86,7 +135,11 @@ class SecurityHeaders:
             await self.app(scope, receive, send)
             return
 
-        chosen = SECURE_HEADERS if self.settings.get().secure_cookies else PLAIN_HEADERS
+        secure = self.settings.get().secure_cookies
+        if str(scope.get("path") or "").startswith(WORD_PREFIX):
+            chosen = WORD_SECURE_HEADERS if secure else WORD_PLAIN_HEADERS
+        else:
+            chosen = SECURE_HEADERS if secure else PLAIN_HEADERS
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":

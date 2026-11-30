@@ -2068,6 +2068,42 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Cite a whole document"
+      },
+      "description": "A document's citations rendered together, as a word processor needs them: numeric styles number papers by first appearance and reuse the number, several papers cited at one place make one citation, papers that would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. Papers come from your library (the same one GET /api/papers searches). The Word add-in (/word/) calls this.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "clusters": {
+            "description": "The document's citations in the order they appear, each a list of the papers cited together, named by key, Zotero key (zkey) or DOI, e.g. [[\"ABCD1234\"], [\"EFGH5678\", \"ABCD1234\"]]. Replies name them the same way. At most 2000, of at most 50 papers each.",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "style": {
+            "description": "A CSL style from GET /api/cite/styles. Default: library.cite_style.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clusters"
+        ],
+        "type": "object"
+      },
+      "name": "cite_document",
+      "route": "POST /api/cite/document",
+      "title": "Cite a whole document"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Cite papers"
       },
       "description": "Each paper's in-text and full citation in a CSL style.",

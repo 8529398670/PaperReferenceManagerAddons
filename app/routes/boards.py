@@ -404,6 +404,7 @@ def schema_body() -> dict[str, Any]:
         "POST /api/sheet/csv": "{url} -- a public Google Sheet's rows and the links behind its cells (docs.google.com only, 20 MB)",
         "GET /api/lists/<slug>/remaining": "library papers not on the list, newest first (what import_remaining counts)",
         "GET /api/cite/styles": "the CSL styles on this server, usable or not (with why)",
+        "POST /api/cite/document": "{clusters: [[key, ...], ...], style?} -> a document's citations rendered together, and its bibliography (the Word add-in)",
         "POST /api/refs/parse": "{text} or {file: base64 of a .docx/.txt} -> the references read and matched to the library (what the stage op would put on the shelf)",
         "GET /api/lists/schema": "this document",
         "GET /api/lists/stream": "server-sent events: list {slug, rev, by, locked?, deleted?, renamed_from?} on every change",
@@ -747,6 +748,81 @@ class StylesReply(Reply):
 )
 def get_cite_styles(request: Request) -> StylesReply:
     return StylesReply(styles=cite.list_styles(), default=cite.resolve_style(get_config(request).library.cite_style))
+
+
+MAX_DOC_CLUSTERS = 2000
+MAX_CLUSTER_KEYS = 50
+
+
+class CiteDocumentBody(RequestType):
+    clusters: Annotated[list[list[str]], Meta(description=(
+        "The document's citations in the order they appear, each a list of the papers cited together, named by "
+        'key, Zotero key (zkey) or DOI, e.g. [["ABCD1234"], ["EFGH5678", "ABCD1234"]]. Replies name them the same '
+        "way. At most 2000, of at most 50 papers each."
+    ), extra={"error": "clusters must be a list of lists of paper keys"})]
+    style: Annotated[str, Meta(description="A CSL style from GET /api/cite/styles. Default: library.cite_style.")] = ""
+
+
+class CiteDocumentReply(Reply):
+    style: Annotated[str, Meta(description="The style used: the one asked for when usable, else the default.")]
+    note: Annotated[bool, Meta(description="A note style (e.g. Chicago full note): each citation belongs in a footnote.")]
+    hanging: Annotated[bool, Meta(description="The style indents each bibliography entry's later lines (a hanging indent).")]
+    clusters: Annotated[list[dict[str, Any]], Meta(description=(
+        "One per cluster sent, in order: {html, text, missing}. html keeps the style's italics and superscripts; "
+        "missing lists the cluster's keys that could not be cited."
+    ))]
+    bibliography: Annotated[list[dict[str, Any]], Meta(description="Every cited paper once, in the style's order: {key, html, text}.")]
+    missing: Annotated[list[str], Meta(description="Keys that could not be cited: not in your library, or no author and no editor.")]
+
+
+@route(
+    "POST /api/cite/document", summary="Cite a whole document",
+    tag=TAG,
+    description=(
+        "A document's citations rendered together, as a word processor needs them: numeric styles number papers by "
+        "first appearance and reuse the number, several papers cited at one place make one citation, papers that "
+        "would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. "
+        "Papers come from your library (the same one GET /api/papers searches). The Word add-in (/word/) calls this."
+    ),
+    mcp="cite_document", read_only=True,
+)
+def post_cite_document(request: Request, body: CiteDocumentBody) -> CiteDocumentReply:
+    if len(body.clusters) > MAX_DOC_CLUSTERS:
+        raise Refused(400, f"at most {MAX_DOC_CLUSTERS} clusters")
+    if any(len(cluster) > MAX_CLUSTER_KEYS for cluster in body.clusters):
+        raise Refused(400, f"at most {MAX_CLUSTER_KEYS} keys in a cluster")
+    clusters = [[str(k).strip() for k in cluster if str(k).strip()] for cluster in body.clusters]
+    catalogue = get_catalogue(request)
+    by_zkey: dict[str, Any] | None = None
+    # Each name the caller used -> the paper's own key, so one paper named
+    # two ways is still one reference; and back, for the reply.
+    canonical: dict[str, str] = {}
+    named_as: dict[str, str] = {}
+    records: dict[str, Any] = {}
+    for cluster in clusters:
+        for name in cluster:
+            if name in canonical:
+                continue
+            paper = catalogue.get(name)
+            if paper is None:
+                # The add-in names papers by their Zotero item key (zkey):
+                # short, and the same key the paper has in Zotero.
+                if by_zkey is None:
+                    by_zkey = {p.record.get("zkey"): p for p in catalogue.all() if p.record.get("zkey")}
+                paper = by_zkey.get(name) or (catalogue.find(name) if "/" in name else None)
+            key = paper.key if paper is not None else name
+            canonical[name] = key
+            named_as.setdefault(key, name)
+            records[key] = paper.record if paper is not None else None
+    resolved = cite.resolve_style(body.style, get_config(request).library.cite_style)
+    out = cite.render_document(resolved, [[canonical[name] for name in cluster] for cluster in clusters], records)
+    back = lambda keys: [named_as.get(key, key) for key in keys]  # noqa: E731
+    for cluster in out["clusters"]:
+        cluster["missing"] = back(cluster["missing"])
+    for entry in out["bibliography"]:
+        entry["key"] = named_as.get(entry["key"], entry["key"])
+    out["missing"] = back(out["missing"])
+    return CiteDocumentReply(style=resolved, **out)
 
 
 MAX_UPLOAD = 10 * 1024 * 1024
