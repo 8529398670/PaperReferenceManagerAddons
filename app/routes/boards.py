@@ -180,7 +180,7 @@ def export_zip(request: Request) -> Response:
             record = boards.get_board(service.store, row["slug"])
             if record is None:
                 continue
-            archive.writestr(zip_name(record["name"], taken), export_csv(service, record, style, None))
+            archive.writestr(zip_name(record["name"], taken), export_csv(service, record, style, None, get_catalogue(request)))
     stamp = to_iso(utc_now())[:10]
     return Response(buffer.getvalue(), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="lists-{stamp}.zip"'})
 
@@ -530,11 +530,11 @@ def get_rows(request: Request, body: GetRows) -> RowsReply:
     return RowsReply(**{key: value for key, value in view.items() if key in known}, slug=record["slug"], rev=record.get("rev", 0))
 
 
-def export_csv(service: BoardService, record: dict[str, Any], default_style: str, keep: set[str] | None) -> str:
+def export_csv(service: BoardService, record: dict[str, Any], default_style: str, keep: set[str] | None, catalogue: Any = None) -> str:
     doc = record["doc"]
     items = doc.get("items") or []
     style = service.cite_style(doc, default_style)
-    cites = service.cites(style, [row for row in items if keep is None or row["key"] in keep])
+    cites = service.cites(style, [row for row in items if keep is None or row["key"] in keep], catalogue)
     return ops.to_csv(doc, meta=service.meta([row["key"] for row in items]), cites=cites, keep=keep)
 
 
@@ -544,7 +544,7 @@ def csv_response(request: Request, slug: str, keep: set[str] | None) -> Response
         record = service.find(slug, get_catalogue(request))
     except boards.BoardError as refusal:
         raise board_refused(refusal) from None
-    text = export_csv(service, record, get_config(request).library.cite_style, keep)
+    text = export_csv(service, record, get_config(request).library.cite_style, keep, get_catalogue(request))
     filename = f"{record['slug']}.csv"
     return Response(text.encode("utf-8"), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
@@ -732,7 +732,7 @@ def post_cite(request: Request, body: CiteBody) -> CiteReply:
     resolved = cite.resolve_style(body.style, ((doc or {}).get("options") or {}).get("cite_style") or "", get_config(request).library.cite_style)
     rows_by_key = {row["key"]: row for row in ((doc or {}).get("items") or []) + ((doc or {}).get("staging") or [])}
     rows = [rows_by_key.get(k) or {"key": k} for k in body.keys]
-    return CiteReply(style=resolved, cites=service.cites(resolved, rows))
+    return CiteReply(style=resolved, cites=service.cites(resolved, rows, get_catalogue(request)))
 
 
 class StylesReply(Reply):

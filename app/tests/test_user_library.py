@@ -130,6 +130,18 @@ class ReadingTest(UserLibraryCase):
         _, server = self.call("GET", "/api/lists/library", cookie=self.admin_cookie)
         self.assertEqual(server["list"]["count"], 3)
 
+    def test_citations_come_from_the_readers_own_library(self) -> None:
+        # A paper only in the user's library is cited (the list's cite / ref
+        # buttons); the server's library does not have it.
+        self.connect(self.user_cookie)
+        self.sync_user()
+        status, body = self.call("POST", "/api/cite", cookie=self.user_cookie,
+                                 body={"keys": ["10.1000/ABC.1"], "list": "library", "csrf_token": self.csrf(self.user_cookie)})
+        self.assertEqual(status, 200, body)
+        cited = body["cites"]["10.1000/ABC.1"]
+        self.assertIn("Lovelace", cited["intext"])
+        self.assertIn("Decoding inner speech", cited["full"])
+
     def test_a_server_paper_still_opens_but_never_another_users_pdf(self) -> None:
         self.connect(self.user_cookie)
         self.sync_user()

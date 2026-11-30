@@ -401,14 +401,18 @@ class BoardService:
         own = ((doc or {}).get("options") or {}).get("cite_style") or ""
         return cite.resolve_style(own, default)
 
-    def cites(self, style: str, rows: list[dict[str, Any]]) -> dict[str, dict[str, str]]:
-        """key -> {intext, full} for list rows (or bare {key} dicts)."""
+    def cites(self, style: str, rows: list[dict[str, Any]], catalogue: Any = None) -> dict[str, dict[str, str]]:
+        """key -> {intext, full} for list rows (or bare {key} dicts). catalogue
+        is the reader's library (app/library/registry.py), as in papers_for;
+        None is the server's, which is empty on a server whose papers live in
+        each user's own library."""
+        catalogue = catalogue if catalogue is not None else self.catalogue
         out = {}
         for row in rows:
             key = row.get("key") or ""
             if not key:
                 continue
-            paper = self.catalogue.get(key)
+            paper = catalogue.get(key)
             out[key] = cite.render(style, key, paper.record if paper is not None else None, row)
         return out
 
