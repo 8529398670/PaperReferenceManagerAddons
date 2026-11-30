@@ -3448,7 +3448,7 @@ Raw bytes, as `application/octet-stream`.
 
 One figure's image
 
-A figure crop: a small copy for the grid (WebP), or the full crop (PNG). n=0 is the paper's montage.
+A figure crop: a small copy for the grid (WebP; the full PNG until that copy is made), or the full crop (PNG). n=0 is the paper's montage.
 
 |  |  |
 |---|---|
@@ -3462,7 +3462,7 @@ A figure crop: a small copy for the grid (WebP), or the full crop (PNG). n=0 is 
 |---|---|---|---|---|---|
 | `key` | query | string | no |  | The paper's key. |
 | `n` | query | integer | no | at least 0 | The figure's number; 0 is the paper's montage. |
-| `size` | query | string | no | one of `thumb`, `full`; default `thumb` | thumb (default, 640 px wide) or full (the 400 DPI crop). |
+| `size` | query | string | no | one of `thumb`, `full`; default `thumb` | thumb (default, 512 px wide) or full (the 400 DPI crop). |
 
 **Reply 200**: Success
 

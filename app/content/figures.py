@@ -22,7 +22,7 @@ import os
 import re
 import threading
 import time
-from collections import Counter
+from collections import Counter, deque
 from pathlib import Path
 from typing import Any
 
@@ -34,7 +34,8 @@ VIEWS = ("all", "method")
 OTHER = {"all": "method", "method": "all"}
 MANIFEST = "figures.json"
 FOLDER = "figures"
-THUMB_WIDTH = 640
+THUMB_WIDTH = 512
+WARM_THREADS = 3
 THUMB_QUALITY = 80
 SORTS = ("added", "published", "match", "count", "title")
 CHIPS = ("all", "lead", "selected", "skipped", "other")
@@ -90,6 +91,10 @@ class Figures:
         self._state: dict[str, dict[str, list[str]]] = {}
         # Told after picks changed (the review screener's candidates); main sets it.
         self.on_picks: Any = None
+        # Thumbnails still to make (warm), most recently asked first.
+        self._warm_queue: deque[tuple[str, int]] = deque()
+        self._warm_seen: set[tuple[str, int]] = set()
+        self._warm_threads = 0
 
     # -- a paper's figures ---------------------------------------------------------
 
@@ -152,20 +157,55 @@ class Figures:
     def paths(self, key: str, n: int) -> Path:
         return self.files.dir(key) / FOLDER / f"figure-{n}.png"
 
+    def thumb_ready(self, key: str, n: int) -> Path | None:
+        """The grid's small copy of one crop if it is already made and newer
+        than the crop; None otherwise (never makes it)."""
+        source = self.paths(key, n)
+        target = source.with_name(f"thumb-{n}.webp")
+        try:
+            if target.stat().st_mtime >= source.stat().st_mtime:
+                return target
+        except OSError:
+            pass
+        return None
+
+    def warm(self, items: list[tuple[str, int]]) -> None:
+        """Make these figures' thumbnails in the background (a few threads,
+        the latest asked first), so no request ever waits on one: until a thumbnail exists the grid
+        is sent the crop itself (as the old app always did)."""
+        with self._lock:
+            for item in reversed(items):
+                if item not in self._warm_seen:
+                    self._warm_seen.add(item)
+                    self._warm_queue.appendleft(item)
+            while self._warm_threads < min(WARM_THREADS, len(self._warm_queue)):
+                self._warm_threads += 1
+                threading.Thread(target=self._warm_run, name="figure-thumbs", daemon=True).start()
+
+    def _warm_run(self) -> None:
+        while True:
+            with self._lock:
+                if not self._warm_queue:
+                    self._warm_threads -= 1
+                    return
+                key, n = self._warm_queue.popleft()
+            try:
+                self.thumb(key, n)
+            except Exception:  # a crop that cannot be read stays served as is
+                pass
+            with self._lock:
+                self._warm_seen.discard((key, n))
+
     def thumb(self, key: str, n: int) -> Path | None:
         """A small copy of one crop for the grid, made the first time it is
         asked for and kept beside it (a crop is 400 DPI, often megabytes)."""
         source = self.paths(key, n)
         target = source.with_name(f"thumb-{n}.webp")
-        try:
-            source_mtime = source.stat().st_mtime
-        except OSError:
+        if not source.is_file():
             return None
-        try:
-            if target.stat().st_mtime >= source_mtime:
-                return target
-        except OSError:
-            pass
+        ready = self.thumb_ready(key, n)
+        if ready is not None:
+            return ready
         from PIL import Image
 
         with Image.open(source) as image:
@@ -176,8 +216,8 @@ class Figures:
                 height = max(1, round(image.height * THUMB_WIDTH / image.width))
                 image = image.resize((THUMB_WIDTH, height), Image.LANCZOS)
             buffer = io.BytesIO()
-            image.save(buffer, "WEBP", quality=THUMB_QUALITY, method=4)
-        tmp = target.with_name(target.name + ".tmp")
+            image.save(buffer, "WEBP", quality=THUMB_QUALITY, method=2)
+        tmp = target.with_name(f"{target.name}.{threading.get_ident()}.tmp")
         tmp.write_bytes(buffer.getvalue())
         os.replace(tmp, target)
         return target
@@ -348,6 +388,8 @@ class Figures:
         chosen.sort(key=orders.get(sort, orders["added"]), reverse=desc)
         page = chosen[offset : offset + limit]
         end = offset + len(page)
+        # This page's thumbnails, made before the grid gets to them.
+        self.warm([(e["key"], f["n"]) for e in page for f in e["figures"] if self.thumb_ready(e["key"], f["n"]) is None])
         return {
             "papers": page,
             "total": len(chosen),

@@ -70,6 +70,7 @@ const FiguresView = {
       if ( entries.some( ( entry ) => entry.isIntersecting ) ) this.load( true );
     } , { root: this.scroller() , rootMargin: "1500px 0px" } );
     document.addEventListener( "keydown" , ( event ) => this.onKey( event ) );
+    this.initHead();
     // A paper's figures cropped by the worker while the screen is open.
     const soon = Content.throttle( () => {
       if ( Nav.current() === "figures" ) this.reload( true );
@@ -82,6 +83,48 @@ const FiguresView = {
       if ( Nav.current() === "figures" && ( this.stale || !this.answer ) ) this.reload();
     } );
     if ( Nav.current() === "figures" ) this.reload();
+  },
+
+  // -- the header folds away while scrolling down -----------------------------
+
+  // The search, filters and chips (a Bootstrap .collapse) fold away as the
+  // grid scrolls down and come back on the way up or at the top, so the
+  // figures get the whole screen. The tabs row and its toggle stay.
+  initHead() {
+    this.head = Dom.get( "figures-head" );
+    this.headToggle = Dom.get( "figures-head-toggle" );
+    this.headCollapse = bootstrap.Collapse.getOrCreateInstance( this.head , { toggle: false } );
+    this.headOpen = true;
+    this.lastTop = 0;
+    this.headQuietUntil = 0;
+    Dom.onPress( this.headToggle , () => this.setHead( !this.headOpen ) );
+    const onScroll = () => {
+      if ( Nav.current() !== "figures" ) return;
+      const root = this.scroller();
+      const top = root ? root.scrollTop : window.scrollY;
+      const delta = top - this.lastTop;
+      this.lastTop = top;
+      // The grid grows or shrinks as the header folds, which moves scrollTop
+      // on its own; those moves are not the reader's.
+      if ( performance.now() < this.headQuietUntil ) return;
+      if ( top < 24 ) this.setHead( true );
+      else if ( delta > 6 && top > 120 ) this.setHead( false );
+      else if ( delta < -24 ) this.setHead( true );
+    };
+    this.grid.addEventListener( "scroll" , onScroll , { passive: true } );
+    window.addEventListener( "scroll" , onScroll , { passive: true } );
+  },
+
+  setHead( open ) {
+    if ( open === this.headOpen ) return;
+    // Not while the reader is typing in the search or has a menu open.
+    if ( !open && ( this.head.contains( document.activeElement ) && document.activeElement.matches( "input, select" ) || this.head.querySelector( ".dropdown-menu.show" ) ) ) return;
+    this.headOpen = open;
+    this.headQuietUntil = performance.now() + 450;
+    if ( open ) this.headCollapse.show();
+    else this.headCollapse.hide();
+    this.headToggle.setAttribute( "aria-expanded" , String( open ) );
+    this.headToggle.querySelector( "i" ).className = "bi " + ( open ? "bi-chevron-up" : "bi-chevron-down" );
   },
 
   // From md up the grid scrolls inside the screen; on a phone the page does.
@@ -305,17 +348,19 @@ const FiguresView = {
 
   drawFigure( paper , figure ) {
     const src = "/api/figures/image?key=" + encodeURIComponent( paper.key ) + "&n=" + figure.n;
-    const img = Dom.el( "img" , { class: "figures-img" , attrs: { "data-src": src , alt: figure.caption ? figure.caption.slice( 0 , 160 ) : "" } } );
-    if ( figure.w && figure.h ) img.style.aspectRatio = figure.w + " / " + figure.h;
+    // A fixed-size box whatever the image's shape or whether it has loaded,
+    // so nothing in the grid moves or spills over as images come and go.
+    const img = Dom.el( "img" , { class: "figures-img" , attrs: { "data-src": src , alt: figure.caption ? figure.caption.slice( 0 , 160 ) : "" , decoding: "async" } } );
     this.images.observe( img );
+    const thumb = Dom.el( "div" , { class: "figures-thumb" , children: [ img ] } );
     const badges = [];
     const order = this.pickOrder( figure.id );
-    if ( figure.picked ) badges.push( Dom.badge( I18n.get( "figures.picked" ).replace( "{n}" , order ) , "text-bg-primary" ) );
-    if ( figure.picked_other ) badges.push( Dom.badge( I18n.get( "figures.picked_other" ) , "text-bg-light border" ) );
+    if ( figure.picked ) badges.push( Dom.badge( I18n.get( "figures.picked" ).replace( "{n}" , order ) , "primary" ) );
+    if ( figure.picked_other ) badges.push( Dom.badge( I18n.get( "figures.picked_other" ) , "light border" ) );
     const button = Dom.el( "button" , {
       class: "figures-pick btn p-0 text-start w-100",
       attrs: { type: "button" , "aria-pressed": String( Boolean( figure.picked ) ) , title: I18n.get( "figures.pick_title" ) },
-      children: [ img ],
+      children: [ thumb ],
       on: { click: ( event ) => { event.stopPropagation(); this.pick( paper , figure , button ); } },
     } );
     const caption = Dom.el( "p" , { class: "figures-caption small mb-0" , children: this.highlight( figure.caption || "" , ( figure.match || {} ).spans || [] ) } );

@@ -189,13 +189,13 @@ def export_picks(request: Request, body: ExportQuery) -> Response:
 class ImageQuery(RequestType):
     key: Annotated[str, QUERY, Meta(description="The paper's key.")] = ""
     n: Annotated[int, QUERY, Meta(ge=0, description="The figure's number; 0 is the paper's montage.", extra={"error": "n must be a figure number"})] = 0
-    size: Annotated[Literal["thumb", "full"], QUERY, Meta(description="thumb (default, 640 px wide) or full (the 400 DPI crop).", extra={"error": "size must be thumb or full"})] = "thumb"
+    size: Annotated[Literal["thumb", "full"], QUERY, Meta(description="thumb (default, 512 px wide) or full (the 400 DPI crop).", extra={"error": "size must be thumb or full"})] = "thumb"
 
 
 @route(
     "GET /api/figures/image", summary="One figure's image",
     tag=TAG, errors=(404,), reply_type="image/webp",
-    description="A figure crop: a small copy for the grid (WebP), or the full crop (PNG). n=0 is the paper's montage.",
+    description="A figure crop: a small copy for the grid (WebP; the full PNG until that copy is made), or the full crop (PNG). n=0 is the paper's montage.",
     mcp_http="An image, for a browser to show.",
 )
 def figure_image(request: Request, body: ImageQuery) -> Response:
@@ -213,13 +213,16 @@ def figure_image(request: Request, body: ImageQuery) -> Response:
         if not path.is_file():
             raise Refused(404, "no such figure")
         return FileResponse(path, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
-    try:
-        thumb = figures.thumb(paper.key, body.n)
-    except OSError as error:
-        raise Refused(404, f"the figure could not be read: {error}") from None
-    if thumb is None:
+    thumb = figures.thumb_ready(paper.key, body.n)
+    if thumb is not None:
+        return FileResponse(thumb, media_type="image/webp", headers={"Cache-Control": "private, max-age=3600"})
+    # No thumbnail yet: send the crop itself straight from disk, as the old
+    # app did, and have the thumbnail made in the background for next time.
+    path = figures.paths(paper.key, body.n)
+    if not path.is_file():
         raise Refused(404, "no such figure")
-    return FileResponse(thumb, media_type="image/webp", headers={"Cache-Control": "private, max-age=3600"})
+    figures.warm([(paper.key, body.n)])
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "private, max-age=300"})
 
 
 __all__ = ["VIEWS"]

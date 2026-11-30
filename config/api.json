@@ -10232,7 +10232,7 @@
     },
     "/api/figures/image": {
       "get": {
-        "description": "A figure crop: a small copy for the grid (WebP), or the full crop (PNG). n=0 is the paper's montage.",
+        "description": "A figure crop: a small copy for the grid (WebP; the full PNG until that copy is made), or the full crop (PNG). n=0 is the paper's montage.",
         "operationId": "get_api_figures_image",
         "parameters": [
           {
@@ -10253,7 +10253,7 @@
             }
           },
           {
-            "description": "thumb (default, 640 px wide) or full (the 400 DPI crop).",
+            "description": "thumb (default, 512 px wide) or full (the 400 DPI crop).",
             "in": "query",
             "name": "size",
             "schema": {
