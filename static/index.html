@@ -679,21 +679,17 @@
         <section class="view view-fill" data-view="figures" data-path="/figures" id="figures-panel" hidden>
           <h2 class="view-title visually-hidden" data-i18n="figures.heading"></h2>
           <section class="card card-fill">
-            <div class="card-header pb-0 border-bottom-0">
-              <ul class="nav nav-tabs card-header-tabs align-items-end" role="tablist">
-                <li class="nav-item"><a class="nav-link" href="/figures" data-figures-view="all" data-i18n="figures.view_all"></a></li>
-                <li class="nav-item"><a class="nav-link" href="/figures" data-figures-view="method" data-i18n="figures.view_method"></a></li>
-                <li class="nav-item ms-auto d-flex align-items-center gap-2 pb-2">
-                  <span class="small text-body-secondary d-none d-sm-inline" id="figures-count"></span>
-                  <button id="figures-head-toggle" type="button" class="btn btn-sm btn-outline-secondary" aria-controls="figures-head" aria-expanded="true" data-i18n-attr="title:figures.head_toggle,aria-label:figures.head_toggle"><i class="bi bi-chevron-up" aria-hidden="true"></i></button>
-                </li>
-              </ul>
-            </div>
-            <!-- Folds away while the grid scrolls down, back on the way up (figures.js). -->
-            <div id="figures-head" class="collapse show figures-head">
-            <div class="card-body py-2 border-top">
+            <!-- One toolbar row that always stays; the chips and notes under it
+                 fold away while the grid scrolls down (figures.js). -->
+            <div class="card-header py-2">
               <div class="row g-2 align-items-center" role="search">
-                <div class="col-12 col-md">
+                <div class="col-12 col-md-auto">
+                  <div class="btn-group w-100" role="group" data-i18n-attr="aria-label:figures.heading">
+                    <button type="button" class="btn btn-outline-primary text-nowrap" data-figures-view="all" data-i18n="figures.view_all"></button>
+                    <button type="button" class="btn btn-outline-primary text-nowrap" data-figures-view="method" data-i18n="figures.view_method"></button>
+                  </div>
+                </div>
+                <div class="col-12 col-sm">
                   <label for="figures-search" class="visually-hidden" data-i18n="figures.search_label"></label>
                   <input id="figures-search" class="form-control" type="search" autocomplete="off" data-i18n-attr="placeholder:figures.search_placeholder" />
                 </div>
@@ -733,13 +729,22 @@
                     <li><button id="figures-clear" type="button" class="dropdown-item text-danger" data-i18n="figures.clear"></button></li>
                   </ul>
                 </div>
+                <div class="col-auto">
+                  <button id="figures-head-toggle" type="button" class="btn btn-outline-secondary" aria-controls="figures-head" aria-expanded="true" data-i18n-attr="title:figures.head_toggle,aria-label:figures.head_toggle"><i class="bi bi-chevron-up" aria-hidden="true"></i></button>
+                </div>
               </div>
-              <div id="figures-chips" class="d-flex flex-wrap gap-1 mt-2" role="group" data-i18n-attr="aria-label:figures.chips_label"></div>
-              <p id="figures-note" class="alert alert-info py-2 mt-2 mb-0" role="status" hidden></p>
-              <p class="small text-body-secondary mt-2 mb-0 d-none d-lg-block" data-i18n="figures.keys_help"></p>
             </div>
+            <div id="figures-head" class="collapse show figures-head">
+              <div class="card-body py-2 border-bottom">
+                <div class="d-flex flex-wrap align-items-center gap-1">
+                  <div id="figures-chips" class="d-flex flex-wrap gap-1" role="group" data-i18n-attr="aria-label:figures.chips_label"></div>
+                  <span class="ms-auto small text-body-secondary text-nowrap" id="figures-count"></span>
+                </div>
+                <p id="figures-note" class="alert alert-info py-2 mt-2 mb-0" role="status" hidden></p>
+                <p class="small text-body-secondary mt-2 mb-0 d-none d-lg-block" data-i18n="figures.keys_help"></p>
+              </div>
             </div>
-            <div id="figures-grid" class="figures-grid border-top" tabindex="-1"></div>
+            <div id="figures-grid" class="figures-grid" tabindex="-1"></div>
           </section>
         </section>
 

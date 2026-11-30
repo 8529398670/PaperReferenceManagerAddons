@@ -361,7 +361,7 @@ figures:
   # {n} figure number, {page} page.
   figure_label: "Figure {n} · p. {page}"
   keys_help: "↑ ↓ step between papers, Space skips the current one."
-  head_toggle: "Show or hide the search and filters"
+  head_toggle: "Show or hide the chips and notes"
   load_more: "Load more"
 
 # The Code screen (static/js/code.js): every paper that ships code.

@@ -168,8 +168,7 @@ const FiguresView = {
     Dom.all( "[data-figures-view]" ).forEach( ( tab ) => {
       const on = tab.getAttribute( "data-figures-view" ) === this.view;
       tab.classList.toggle( "active" , on );
-      if ( on ) tab.setAttribute( "aria-current" , "true" );
-      else tab.removeAttribute( "aria-current" );
+      tab.setAttribute( "aria-pressed" , String( on ) );
     } );
     Dom.show( Dom.get( "figures-term-group" ) , this.view === "method" );
     Dom.get( "figures-export-json" ).setAttribute( "href" , "/api/figures/export?view=" + this.view + "&format=json" );
