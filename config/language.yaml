@@ -692,6 +692,9 @@ lists:
   copy_cite_help: "Copy the in-text citation"
   copy_ref: "⧉ ref"
   copy_ref_help: "Copy the full reference"
+  copy_cite_dialog: "The in-text citation"
+  copy_ref_dialog: "The full reference"
+  copy_dialog: "Copy"
 
   # Adding: several at once, each with a tag and a position.
   add_at_label: "Position for {title} (#)"

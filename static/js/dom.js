@@ -262,7 +262,7 @@ const Dom = {
   async copy( source ) {
     const value = source ? source.textContent : "";
     try {
-      await navigator.clipboard.writeText( value );
+      await this.copyText( value );
       this.toast( I18n.get( "ui.copied" ) , "ok" );
     } catch ( error ) {
       const range = document.createRange();
@@ -272,6 +272,34 @@ const Dom = {
       selection.addRange( range );
       this.toast( I18n.get( "ui.copy_hint" ) , "ok" );
     }
+  },
+
+  // Puts text on the clipboard; rejects when the browser refuses. The legacy
+  // execCommand("copy") runs first, synchronously inside the click: it needs
+  // neither a secure context nor the clipboard-write permission, so it works
+  // over plain http to a LAN address, where navigator.clipboard is refused.
+  // navigator.clipboard is the second try, for a browser that dropped it.
+  async copyText( text ) {
+    const value = String( text == null ? "" : text );
+    const area = document.createElement( "textarea" );
+    area.value = value;
+    area.setAttribute( "readonly" , "" );
+    area.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;";
+    const focused = document.activeElement;
+    // Inside an open Bootstrap modal the focus trap would pull focus back out.
+    ( document.querySelector( ".modal.show" ) || document.body ).appendChild( area );
+    area.focus();
+    area.select();
+    let done = false;
+    try {
+      done = document.execCommand( "copy" );
+    } catch ( error ) {
+      done = false;
+    } finally {
+      area.remove();
+      if ( focused && focused.focus ) focused.focus( { preventScroll: true } );
+    }
+    if ( !done ) await navigator.clipboard.writeText( value );
   },
 
   // Saves text as a file, for what is better kept than copied.

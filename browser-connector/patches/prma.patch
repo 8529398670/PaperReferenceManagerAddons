@@ -1,0 +1,1314 @@
+diff --git a/gulpfile.js b/gulpfile.js
+index 5529e08..5a2fdb4 100644
+--- a/gulpfile.js
++++ b/gulpfile.js
+@@ -87,7 +87,7 @@ if (argv.p) {
+ }
+ var injectIncludeSafari = ['reinjectGuard.js', 'browser-polyfill.js'].concat(
+ 	injectInclude,
+-	['api.js'],
++	// PRMA Connector: no api.js in pages; Zotero.API calls go to the background (messages.js).
+ 	['inject/remoteTranslate.js'],
+ 	['frameMessaging.js'],
+ 	['historyMonitor.js'],
+@@ -95,7 +95,7 @@ var injectIncludeSafari = ['reinjectGuard.js', 'browser-polyfill.js'].concat(
+ 	
+ var injectIncludeBrowserExt = ['browser-polyfill.js'].concat(
+ 	injectInclude,
+-	['api.js'],
++	// PRMA Connector: no api.js in pages; Zotero.API calls go to the background (messages.js).
+ 	['inject/remoteTranslate.js'],
+ 	injectIncludeLast);
+ 
+diff --git a/src/browserExt/manifest-v3.json b/src/browserExt/manifest-v3.json
+index a86bcf5..802afb5 100644
+--- a/src/browserExt/manifest-v3.json
++++ b/src/browserExt/manifest-v3.json
+@@ -1,5 +1,5 @@
+ {
+-	"name": "Zotero Connector",
++	"name": "PRMA Connector",
+ 	"manifest_version": 3,
+ 	"version": "AUTOFILLED",
+ 	"description": "__MSG_extension_description__",
+@@ -12,7 +12,7 @@
+ 		},
+ 		"default_title": "__MSG_extension_defaultTitle__"
+ 	},
+-	"host_permissions": ["http://127.0.0.1/*", "https://repo.zotero.org/*", "https://api.zotero.org/*", "http://*/*", "https://*/*"],
++	"host_permissions": ["http://127.0.0.1/*", "https://repo.zotero.org/*", "http://*/*", "https://*/*"],
+ 	"permissions": ["tabs", "contextMenus", "cookies", "scripting", "offscreen",
+ 		"webRequest", "declarativeNetRequest", "webNavigation", "storage"],
+ 	"declarative_net_request": {
+@@ -31,23 +31,6 @@
+ 			"matches": ["http://*/*", "https://*/*"],
+ 			"run_at": "document_start",
+ 			"js": [/*INJECT SCRIPTS*/]
+-		},
+-		{
+-			"matches": ["https://docs.google.com/document/*"],
+-			"run_at": "document_start",
+-			"js": [
+-				"zotero-google-docs-integration/kixAddZoteroMenu.js"
+-			]
+-		},
+-		{
+-			"matches": ["https://docs.google.com/document/*"],
+-			"run_at": "document_end",
+-			"js": [
+-				"zotero-google-docs-integration/googleDocs.js",
+-				"zotero-google-docs-integration/client.js",
+-				"zotero-google-docs-integration/clientAppsScript.js",
+-				"zotero-google-docs-integration/document.js"
+-			]
+ 		}
+ 	],
+ 	"sandbox": {
+@@ -71,7 +54,7 @@
+ 	"content_security_policy": {
+ 		"extension_pages": "script-src 'self'; object-src 'self'"
+ 	},
+-	"homepage_url": "https://www.zotero.org/",
++	"homepage_url": "https://github.com/8529398670/PaperReferenceManagerAddons",
+ 	"icons": {
+ 		"16": "Icon-16.png",
+ 		"32": "Icon-32.png",
+diff --git a/src/browserExt/manifest.json b/src/browserExt/manifest.json
+index dd291db..fd75bf1 100644
+--- a/src/browserExt/manifest.json
++++ b/src/browserExt/manifest.json
+@@ -1,5 +1,5 @@
+ {
+-	"name": "Zotero Connector",
++	"name": "PRMA Connector",
+ 	"manifest_version": 2,
+ 	"version": "AUTOFILLED",
+ 	"description": "__MSG_extension_description__",
+@@ -13,7 +13,7 @@
+ 		"default_title": "__MSG_extension_defaultTitle__"
+ 	},
+ 	"permissions": [
+-		"http://127.0.0.1/*", "https://repo.zotero.org/*", "https://api.zotero.org/*", "http://*/*", "https://*/*",
++		"http://127.0.0.1/*", "https://repo.zotero.org/*", "http://*/*", "https://*/*",
+ 		"tabs", "contextMenus", "cookies", "storage", "scripting",
+ 		"webRequest", "webRequestBlocking", "webNavigation", "declarativeNetRequest"
+ 	],
+@@ -29,23 +29,6 @@
+ 			"matches": ["http://*/*", "https://*/*"],
+ 			"run_at": "document_start",
+ 			"js": [/*INJECT SCRIPTS*/]
+-		},
+-		{
+-			"matches": ["https://docs.google.com/document/*"],
+-			"run_at": "document_start",
+-			"js": [
+-				"zotero-google-docs-integration/kixAddZoteroMenu.js"
+-			]
+-		},
+-		{
+-			"matches": ["https://docs.google.com/document/*"],
+-			"run_at": "document_end",
+-			"js": [
+-				"zotero-google-docs-integration/googleDocs.js",
+-				"zotero-google-docs-integration/client.js",
+-				"zotero-google-docs-integration/clientAppsScript.js",
+-				"zotero-google-docs-integration/document.js"
+-			]
+ 		}
+ 	],
+ 	"web_accessible_resources": [
+@@ -60,7 +43,7 @@
+ 		"itemSaver.js"
+ 	],
+ 	"content_security_policy": "script-src 'self' 'unsafe-eval'; object-src 'self'; frame-src 'self'",
+-	"homepage_url": "https://www.zotero.org/",
++	"homepage_url": "https://github.com/8529398670/PaperReferenceManagerAddons",
+ 	"icons": {
+ 		"16": "Icon-16.png",
+ 		"32": "Icon-32.png",
+@@ -81,9 +64,11 @@
+ 	"minimum_chrome_version": "55",
+ 	"applications": {
+ 		"gecko": {
+-			"id": "zotero@chnm.gmu.edu",
+-			"update_url": "https://zotero.org/AUTOFILLED",
+-			"strict_min_version": "58.0"
++			"id": "prma-connector@paperreferencemanager",
++			"strict_min_version": "115.0",
++			"data_collection_permissions": {
++				"required": ["none"]
++			}
+ 		}
+ 	}
+ }
+diff --git a/src/common/api.js b/src/common/api.js
+index a2deb7e..a560453 100644
+--- a/src/common/api.js
++++ b/src/common/api.js
+@@ -1,406 +1,209 @@
+ /*
+     ***** BEGIN LICENSE BLOCK *****
+-    
++
+     Copyright © 2011 Center for History and New Media
+                      George Mason University, Fairfax, Virginia, USA
+                      http://zotero.org
+-    
++    Changes for PRMA Connector: Paper Reference Manager.
++
+     This file is part of Zotero.
+-    
++
+     Zotero is free software: you can redistribute it and/or modify
+     it under the terms of the GNU Affero General Public License as published by
+     the Free Software Foundation, either version 3 of the License, or
+     (at your option) any later version.
+-    
++
+     Zotero is distributed in the hope that it will be useful,
+     but WITHOUT ANY WARRANTY; without even the implied warranty of
+     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+     GNU Affero General Public License for more details.
+-    
++
+     You should have received a copy of the GNU Affero General Public License
+     along with Zotero.  If not, see <http://www.gnu.org/licenses/>.
+-    
++
+     ***** END LICENSE BLOCK *****
+ */
+ 
++/**
++ * PRMA Connector: Zotero.API saves to Paper Reference Manager instead of
++ * zotero.org.
++ *
++ * The connector's "save to server" path (ItemSaver._saveToServer and
++ * Zotero.ItemSaver.saveAttachmentToServer) calls createItem with Zotero
++ * web-API JSON and uploadAttachment with the fetched file. Here they become
++ * POST {prma.url}/api/ingest/items and POST {prma.url}/api/ingest/file (in
++ * CHUNK-sized pieces), with Authorization: Bearer {prma.key}. PRMA writes them
++ * to the caller's ZoteroWebDAV library under the same item keys.
++ *
++ * Every request runs in the background script (messages.js proxies createItem
++ * and testConnection from injected pages), so page CORS never applies. The
++ * API key is never logged.
++ */
+ Zotero.API = new function() {
+-	var _tokenSecret;
+-	var config = ZOTERO_CONFIG;
+-	
+-	/**
+-	 * Decodes application/x-www-form-urlencoded data
+-	 */
+-	function _decodeFormData(postData) {
+-		var splitData = postData.split("&");
+-		var decodedData = {};
+-		for(var i in splitData) {
+-			var variable = splitData[i];
+-			var splitIndex = variable.indexOf("=");
+-			decodedData[decodeURIComponent(variable.substr(0, splitIndex))] =
+-				decodeURIComponent(variable.substr(splitIndex+1).replace(/\+/g, "%20"));
+-		}
+-		return decodedData;
++	const CHUNK = 4 * 1024 * 1024; // PRMA's chunk_bytes; GET /api/ingest/target says it too
++	const KEY_CHARS = "23456789ABCDEFGHIJKLMNPQRSTUVWXYZ"; // Zotero's key alphabet
++
++	async function settings() {
++		let prefs = await Zotero.Prefs.getAsync(["prma.url", "prma.key"]);
++		let url = String(prefs["prma.url"] || "").trim().replace(/\/+$/, "");
++		let key = String(prefs["prma.key"] || "").trim();
++		return { url, key };
+ 	}
+-	
+-	/**
+-	 * Performs OAuth authorization
+-	 */
+-	this.authorize = async function() {
+-		if (this._deferred) {
+-			if (this._authWindow) {
+-				Zotero.Connector_Browser.bringToFront(false, this._authWindow.tabs[0]);
+-			}
+-			return this._deferred.promise;
+-		}
+-		this._deferred = Zotero.Promise.defer();
+-		this._deferred.promise
+-			.then((r) => {this._deferred = null}, (e) => {this._deferred = null});
+-		
+-		var oauthSimple = new OAuthSimple(config.OAUTH.ZOTERO.CLIENT_KEY,
+-			config.OAUTH.ZOTERO.CLIENT_SECRET);
+-		oauthSimple.setURL(config.OAUTH.ZOTERO.REQUEST_URL);
+-		oauthSimple.setAction("POST");
+-		
+-		let options = {
+-			body: '',
+-			headers: {"Authorization": oauthSimple.getHeaderString()}
+-		};
+-		try {
+-			let xmlhttp = await Zotero.HTTP.request("POST", config.OAUTH.ZOTERO.REQUEST_URL, options)
+-			// parse output and store token_secret
+-			var data = _decodeFormData(xmlhttp.responseText);
+-			_tokenSecret = data.oauth_token_secret;
+-			
+-			// get signed URL
+-			oauthSimple.signatures(data);
+-			oauthSimple.setURL(config.OAUTH.ZOTERO.AUTHORIZE_URL);
+-			var signature = oauthSimple.sign();
+-			
+-			// add parameters
+-			var url = signature.signed_url+"&library_access=1&notes_access=0&write_access=1&name=Zotero Connector for ";
+-			if (Zotero.isChrome) {
+-				url += "Chrome";
+-			} else if(Zotero.isSafari) {
+-				url += "Safari";
+-			} else if (Zotero.isFirefox) {
+-				url += "Firefox";
+-			} else if (Zotero.isEdge) {
+-				url += "Edge";
+-			}
+-			
+-			this._authWindow = await Zotero.Connector_Browser.openWindow(url, {width: 900, height: 600, type: 'normal',
+-				onClose: Zotero.API.onAuthorizationCancel.bind(Zotero.API)});
+-		}		
+-		catch (e) {
+-			Zotero.logError(`OAuth request failed with ${e.status}; response was ${e.responseText}`);
+-			this._deferred.reject(new Error("An invalid response was received from the Zotero server"));
+-		}
+-		return this._deferred.promise;
+-	};
+-	
+-	/**
+-	 * Called when OAuth is complete
+-	 * @param {String} data The query string received from OAuth
+-	 * @param {Tab} tab The object corresponding to the tab where OAuth completed
+-	 */
+-	this.onAuthorizationComplete = async function(data, tab) {
+-		// close auth window
+-		// ensure that tab close listeners don't have a promise they can reject
+-		// this is kinda awful.
+-		let deferred = this._deferred;
+-		this._deferred = null;
+-		browser.tabs.remove(tab.id);
+-		
+-		if(!_tokenSecret) {
+-			throw new Error("onAuthenticationComplete called with no outstanding OAuth request");
+-		}
+-		
+-		var oauthSimple = new OAuthSimple(config.OAUTH.ZOTERO.CLIENT_KEY,
+-			config.OAUTH.ZOTERO.CLIENT_SECRET);
+-		oauthSimple.setURL(config.OAUTH.ZOTERO.ACCESS_URL);
+-		oauthSimple.setParameters(_decodeFormData(data));
+-		oauthSimple.signatures({oauth_token_secret: _tokenSecret});
+-		oauthSimple.setAction("POST");
+-		_tokenSecret = undefined;
+ 
+-		let options = {
+-			body: '',
+-			headers: {"Authorization": oauthSimple.getHeaderString()}
+-		};
+-		try {
+-			var xmlhttp = await Zotero.HTTP.request("POST", config.OAUTH.ZOTERO.ACCESS_URL, options)
+-		}
+-		catch(e) {
+-			Zotero.logError(`OAuth access failed with ${e.status}; response was ${e.responseText}`);
+-			return deferred.reject(new Error("An invalid response was received from the Zotero server"));
++	function newKey() {
++		let out = "";
++		let bytes = new Uint8Array(8);
++		crypto.getRandomValues(bytes);
++		for (let b of bytes) out += KEY_CHARS[b % KEY_CHARS.length];
++		return out;
++	}
++
++	function isoNow() {
++		return new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
++	}
++
++	class PRMAError extends Error {
++		constructor(message, status=0) {
++			super(message);
++			this.name = "PRMA error";
++			this.status = status;
+ 		}
+-		data = _decodeFormData(xmlhttp.responseText);
++	}
+ 
+-		let keysUrl = config.API_URL + "users/" + data.userID + "/keys/current";
+-		xmlhttp = await Zotero.HTTP.request("GET", keysUrl, {
+-			headers: {
+-				"Zotero-API-Key": data.oauth_token_secret,
+-				"Zotero-API-Version": "3"
+-			}
+-		});
++	async function request(method, path, body=null, contentType=null) {
++		let { url, key } = await settings();
++		if (!url || !key) {
++			throw new PRMAError("PRMA Connector has no PRMA address or API key yet: set them in the PRMA Connector settings.", 401);
++		}
++		let headers = { Authorization: "Bearer " + key, Accept: "application/json" };
++		if (contentType) headers["Content-Type"] = contentType;
++		let response;
+ 		try {
+-			var json = JSON.parse(xmlhttp.responseText),
+-				access = json.access;
+-		} catch(e) {};
+-		
+-		let responseText = xmlhttp.responseText.replace(data.oauth_token_secret, '[API_KEY_HIDDEN]');
+-
+-		if(!access || !access.user) {
+-			Zotero.logError("Key verification failed with "+xmlhttp.status+'; response was '+responseText);
+-			Zotero.logError("Key verification failed with "+xmlhttp.status+'; response was '+xmlhttp.responseText);
+-			return deferred.reject(new Error("API key could not be verified"));
++			response = await fetch(url + path, { method, headers, body, credentials: "omit", cache: "no-store" });
+ 		}
+-		
+-		if(!access.user.library || !access.user.write) {
+-			Zotero.logError("Generated key had inadequate permissions; response was "+responseText);
+-			return deferred.reject(new Error("The key you have generated does not have adequate "+
+-				"permissions to save items to your Zotero library. Please try again "+
+-				"without modifying your key's permissions."));
++		catch (e) {
++			throw new PRMAError(`PRMA at ${url} could not be reached.`, 0);
+ 		}
+-	
+-		Zotero.Prefs.set('auth-token', data.oauth_token);
+-		Zotero.Prefs.set('auth-token_secret', data.oauth_token_secret);
+-		Zotero.Prefs.set('auth-userID', data.userID);
+-		Zotero.Prefs.set('auth-username', data.username);
+-		
+-		return deferred.resolve({"auth-username": data.username, "auth-userID": data.userID});
+-	};
+-	
+-	this.onAuthorizationCancel = function() {
+-		if (this._deferred) {
+-			this._deferred.reject(new Error('Authorization cancelled.'));
++		let text = await response.text();
++		let reply = null;
++		try { reply = text ? JSON.parse(text) : null; } catch (e) {}
++		if (!response.ok) {
++			let why = (reply && (reply.error || reply.message || reply.detail)) || text.slice(0, 300) || response.statusText;
++			throw new PRMAError(`PRMA refused ${method} ${path.split("?")[0]} (${response.status}): ${why}`, response.status);
+ 		}
+-	};
+-	
++		return reply;
++	}
++
+ 	/**
+-	 * Clears OAuth credentials from storage and revokes the API
++	 * The connector asks for authorization when it has no credentials: open
++	 * the settings page instead.
+ 	 */
+-	this.clearCredentials = async function() {
+-		let token;
++	this.authorize = async function() {
+ 		try {
+-			token = Zotero.Prefs.get('auth-token_secret');
+-		}
+-		catch (e) {
+-			// No credentials stored
+-		}
+-		let keys = ['auth-token', 'auth-token_secret', 'auth-userID', 'auth-username'];
+-		Zotero.Prefs.clear(keys);
+-		if (token) {
+-			await this._revokeKey(token);
+-		}
++			Zotero.Connector_Browser.openPreferences("general");
++		} catch (e) {}
++		throw new Error("Set your PRMA address and API key in the PRMA Connector settings, then save again.");
++	};
++
++	this.onAuthorizationComplete = async function() {};
++	this.onAuthorizationCancel = function() {};
++	this.retryPendingRevocation = async function() {};
++
++	this.clearCredentials = async function() {
++		await Zotero.Prefs.set("prma.key", "");
+ 	};
+ 
+ 	/**
+-	 * Attempt to revoke a Zotero API key.
+-	 * On failure the token is stashed in prefs and retried on next startup.
++	 * Something truthy when an address and a key are set, like the zotero.org
++	 * user info the connector expects. The key itself is never returned.
+ 	 */
+-	this._revokeKey = async function(token) {
+-		const url = config.API_URL + "keys/" + encodeURIComponent(token);
+-		const options = {
+-			headers: {
+-				"Zotero-API-Key": token,
+-				"Zotero-API-Version": "3"
+-			},
+-			successCodes: false
+-		};
+-		let status;
+-		try {
+-			const xhr = await Zotero.HTTP.request("DELETE", url, options);
+-			status = xhr.status;
+-		}
+-		catch (e) {
+-			status = 0;
+-		}
+-		// 4xx means the key is already revoked so no need to retry
+-		if (status === 0 || status >= 500) {
+-			Zotero.logError(`API: Failed to revoke API key server-side (status ${status}). `
+-				+ `Will retry on next startup.`);
+-			Zotero.Prefs.set('pending-auth-revocation', token);
+-		}
+-		else {
+-			Zotero.debug(`API: Revoked Zotero API key server-side (status ${status})`);
+-			Zotero.Prefs.clear('pending-auth-revocation');
+-		}
++	this.getUserInfo = async function() {
++		let { url, key } = await settings();
++		if (!url || !key) return null;
++		return { username: url, "auth-userID": "prma" };
+ 	};
+ 
+ 	/**
+-	 * Called during startup to flush any API key revocation that
+-	 * previously failed due to transient network issues.
++	 * GET /api/ingest/target: where papers go, for the settings page's Test
++	 * connection button. {ok, writable, kind, reason} -- never throws.
+ 	 */
+-	this.retryPendingRevocation = async function() {
+-		let pending;
++	this.testConnection = async function() {
+ 		try {
+-			pending = Zotero.Prefs.get('pending-auth-revocation');
++			let target = await request("GET", "/api/ingest/target");
++			return { ok: true, writable: !!target.writable, kind: target.kind || "", reason: target.reason || "" };
+ 		}
+ 		catch (e) {
+-			return;
++			return { ok: false, writable: false, kind: "", reason: e.message };
+ 		}
+-		if (!pending) return;
+-		Zotero.debug("API: Retrying pending API key revocation");
+-		await this._revokeKey(pending);
+ 	};
+-	
+-	/**
+-	 * Gets authorized username
+-	 * @param {Function} callback Callback to receive username (or null if none is define)
+-	 */
+-	this.getUserInfo = async function() {
+-		let keys = ['auth-token_secret', 'auth-userID', 'auth-username'];
+-		return Zotero.Prefs.getAsync(keys).catch(function() {
+-			return null;
+-		});
+-	};
+-	
++
+ 	/**
+-	 * Creates a new item. In Safari, this runs in the background script. In Chrome, it
+-	 * runs in the injected script.
+-	 * @param {Object} payload Item(s) to create, in the object format expected by the server.
+-	 * @param {String|null} itemKey Parent item key, or null if a top-level item.
+-	 * @param {Boolean} [askForAuth] If askForAuth === false, don't ask for authorization if not 
+-	 *     already authorized.
++	 * Stores items (web-API JSON from Zotero.Utilities.Item.itemToAPIJSON or
++	 * ItemSaver._createServerAttachmentItem) with POST /api/ingest/items.
++	 * Returns the JSON text zotero.org's write API would: {success: {i: key},
++	 * unchanged: {}, failed: {i: {...}}}.
+ 	 */
+-	this.createItem = async function(payload, askForAuth) {
+-		var userInfo = await Zotero.API.getUserInfo();
+-		if(!userInfo) {
+-			if(askForAuth === false) {
+-				throw new Error("Not authorized");
++	this.createItem = async function(payload) {
++		let items = Array.isArray(payload) ? payload : [payload];
++		let records = items.map((item) => {
++			let data = Object.assign({}, item);
++			if (!/^[A-Z0-9]{8}$/.test(data.key || "")) data.key = newKey();
++			if (data.accessDate === "CURRENT_TIMESTAMP") data.accessDate = isoNow();
++			if (!data.dateAdded) data.dateAdded = isoNow();
++			if (!data.dateModified) data.dateModified = data.dateAdded;
++			if (!Array.isArray(data.tags)) data.tags = [];
++			if (data.itemType !== "attachment" && data.itemType !== "note") {
++				if (!Array.isArray(data.collections)) data.collections = [];
++				if (!data.relations) data.relations = {};
+ 			}
+-			return Zotero.API.authorize().then(function() {
+-				return Zotero.API.createItem(payload, false);
+-			}, function(e) {
+-				e.message = `Authentication failed: ${e.message}`;
+-				throw e;
+-			})
+-		}
+-		
+-		var url = config.API_URL + "users/" + userInfo['auth-userID'] + "/items";
+-		var options = {
+-			body: JSON.stringify(payload),
+-			headers: {
+-				"Content-Type": "application/json",
+-				"Zotero-API-Key": userInfo['auth-token_secret'],
+-				"Zotero-API-Version": "3"
++			delete data.version;
++			return { key: data.key, data };
++		});
++		let reply = await request("POST", "/api/ingest/items", JSON.stringify({ items: records }), "application/json");
++		let byKey = {};
++		for (let r of (reply && reply.results) || []) {
++			if (r.kind === "item") byKey[r.key] = r;
++		}
++		let out = { success: {}, unchanged: {}, failed: {} };
++		records.forEach((record, i) => {
++			let r = byKey[record.key];
++			if (r && r.ok) {
++				out.success[i] = record.key;
+ 			}
+-		};
+-		try {
+-			var xhr = await Zotero.HTTP.request("POST", url, options);
+-			return xhr.responseText;
+-		}
+-		catch(e) {
+-			if (e.status === 403 && askForAuth !== false) {
+-				// Stored API key may have been revoked, so clear credentials and reauthorize
+-				await Zotero.API.clearCredentials();
+-				return Zotero.API.createItem(payload);
++			else {
++				out.failed[i] = { key: record.key, code: 400, message: (r && r.error) || "PRMA did not store this item" };
+ 			}
+-			Zotero.logError(e);
+-			throw e;
+-		};
++		});
++		return JSON.stringify(out);
+ 	};
+-	
++
+ 	/**
+-	 * Uploads an attachment to the Zotero server.
+-	 * @param {Object} attachment An attachment object. This object must have the following keys<br>
+-	 *     data - the attachment contents, as a typed array<br>
+-	 *     filename - a filename for the attachment<br>
+-	 *     key - the attachment item key<br>
+-	 *     md5 - the MD5 hash of the attachment contents<br>
+-	 *     mimeType - the attachment MIME type
++	 * Uploads an attachment's file with POST /api/ingest/file, in CHUNK-sized
++	 * pieces. attachment: {data (typed array), key, filename, mimeType}.
+ 	 */
+ 	this.uploadAttachment = async function(attachment) {
+-		const REQUIRED_PROPERTIES = ["data", "key", "md5", "mimeType"];
+-		for (const property of REQUIRED_PROPERTIES) {
++		for (const property of ["data", "key"]) {
+ 			if (!attachment[property]) {
+ 				throw new Error('Required property "' + property + '" not defined');
+ 			}
+ 		}
+-		
+-		if (/[^a-zA-Z0-9]/.test(attachment.key)) {
+-			throw new Error('Attachment key is invalid');
+-		}
+-		
+-		var data = {
+-			"md5":attachment.md5,
+-			"filename":attachment.filename,
+-			"filesize":attachment.data.byteLength,
+-			"mtime":(+new Date),
+-			"contentType":attachment.mimeType
+-		};
+-		if (attachment.charset) data.charset = attachment.charset;
+-		var dataString = [];
+-		for (const [key, value] of Object.entries(data)) {
+-			dataString.push(`${key}=${encodeURIComponent(value)}`);
+-		}
+-		data = dataString.join("&");
+-		
+-		const userInfo = await Zotero.API.getUserInfo()
+-		if (!userInfo) {
+-			// We should always have authorization credentials, since an item needs to
+-			// be created before we can upload data. Thus, this code is probably
+-			// unreachable, but it's here just in case.
+-			throw new Error("No authorization credentials available");
+-		}
+-		
+-		const url = config.API_URL + "users/" + userInfo['auth-userID'] + "/items/" + attachment.key + "/file";
+-		let options = {
+-			body: data,
+-			headers: {
+-				"Content-Type": "application/x-www-form-urlencoded",
+-				"If-None-Match": "*",
+-				"Zotero-API-Key": userInfo['auth-token_secret'],
+-				"Zotero-API-Version": "3"
++		if (!/^[A-Z0-9]{8}$/.test(attachment.key)) {
++			throw new Error("Attachment key is invalid");
++		}
++		let bytes = attachment.data instanceof Uint8Array ? attachment.data : new Uint8Array(attachment.data);
++		let size = bytes.byteLength;
++		if (!size) return attachment;
++		let filename = String(attachment.filename || "attachment").replace(/[\/\\]/g, "_");
++		let mtime = Date.now();
++		for (let offset = 0; offset < size; offset += CHUNK) {
++			let piece = bytes.slice(offset, Math.min(offset + CHUNK, size));
++			let query = new URLSearchParams({ key: attachment.key, filename, size: String(size), offset: String(offset), mtime: String(mtime) });
++			let reply = await request("POST", "/api/ingest/file?" + query, piece, "application/octet-stream");
++			if (offset + CHUNK >= size && !(reply && reply.done)) {
++				throw new Error(`PRMA did not finish the file ${filename}.`);
+ 			}
+-		};
+-		let xhr = await Zotero.HTTP.request("POST", url, options);
+-		try {
+-			var response = JSON.parse(xhr.responseText);
+-		} catch(e) {
+-			throw new Error("Error parsing JSON from server");
+-		}
+-		
+-		// { "exists": 1 } implies no further action necessary
+-		if (response.exists) {
+-			Zotero.debug("OAuth: Attachment exists; no upload necessary");
+-			return attachment;
+ 		}
+-		
+-		Zotero.debug("OAuth: Upload authorized");
+-		
+-		// Append prefix and suffix to data array
+-		var prefixLength = Zotero.Utilities.getStringByteLength(response.prefix),
+-			suffixLength = Zotero.Utilities.getStringByteLength(response.suffix),
+-			uploadData = new Uint8Array(attachment.data.byteLength + prefixLength
+-				+ suffixLength);
+-		Zotero.Utilities.stringToUTF8Array(response.prefix, uploadData, 0);
+-		uploadData.set(new Uint8Array(attachment.data), prefixLength);
+-		Zotero.Utilities.stringToUTF8Array(response.suffix, uploadData,
+-			attachment.data.byteLength+prefixLength);
+-		
+-		await Zotero.HTTP.request("POST", response.url, {
+-			headers: {
+-				"Zotero-API-Key": userInfo['auth-token_secret'],
+-				"Zotero-API-Version": "3",
+-				"Content-Type": response.contentType
+-			},
+-			body: uploadData.buffer
+-		})
+-		// Upload complete; register it
+-		options = {
+-			body: `upload=${response.uploadKey}`,
+-			headers: {
+-				"Content-Type": "application/x-www-form-urlencoded",
+-				"If-None-Match": "*",
+-				"Zotero-API-Key": userInfo['auth-token_secret'],
+-				"Zotero-API-Version": "3"
+-			},
+-			successCodes: false
+-		};
+-		await Zotero.HTTP.request("POST", url, options);
+-		Zotero.debug("Zotero API: Upload registered");
++		Zotero.debug(`PRMA: uploaded ${filename} (${size} bytes)`);
+ 		return attachment;
+ 	};
+-}
+\ No newline at end of file
++}
+diff --git a/src/common/connector.js b/src/common/connector.js
+index 84f1ddb..678f2f5 100644
+--- a/src/common/connector.js
++++ b/src/common/connector.js
+@@ -28,7 +28,7 @@ Zotero.Connector = new function() {
+ 	const CONNECTOR_API_VERSION = 3;
+ 	const PASSIVE_METHODS = new Set(['ping', 'getTranslatorCode', 'getTranslators', 'getClientHostnames']);
+ 	
+-	this.isOnline = (Zotero.isSafari || Zotero.isFirefox) ? false : null;
++	this.isOnline = false; // PRMA Connector never talks to desktop Zotero
+ 	this.clientVersion = '';
+ 	this.prefs = {
+ 		reportActiveURL: true
+@@ -40,6 +40,7 @@ Zotero.Connector = new function() {
+ 	 *     request was skipped without localhost access, leaving Zotero's status unknown
+ 	 */
+ 	this.checkIsOnline = async function({active=false, permissionPromptShown=false}={}, tab=null) {
++		return false; // PRMA Connector never talks to desktop Zotero
+ 		let hadLocalhostPermission = true;
+ 		if (Zotero.isSafari && active) {
+ 			hadLocalhostPermission = await browser.permissions.contains({
+@@ -158,6 +159,8 @@ Zotero.Connector = new function() {
+ 	 * @param {Function} callback - Function to be called when requests complete.
+ 	 */
+ 	this.callMethod = async function(options, data = null, tab = null) {
++		// PRMA Connector never talks to desktop Zotero
++		throw new Zotero.Connector.CommunicationError('Connector: PRMA Connector does not use desktop Zotero');
+ 		if (typeof options == 'string') {
+ 			options = {method: options};
+ 		}
+diff --git a/src/common/itemSaver.js b/src/common/itemSaver.js
+index f20b72d..aeac5c4 100644
+--- a/src/common/itemSaver.js
++++ b/src/common/itemSaver.js
+@@ -92,15 +92,8 @@ ItemSaver.prototype = {
+ 	 */
+ 	saveItems: async function (items, attachmentCallback, itemsDoneCallback=()=>0) {
+ 		Zotero.debug(`ItemSaver.saveItems: Saving ${items.length} items`);
+-		try {
+-			return await this._saveToZotero(items, attachmentCallback, itemsDoneCallback);
+-		}
+-		catch (e) {
+-			if (e.status == 0) {
+-				return this._saveToServer(items, attachmentCallback, itemsDoneCallback);
+-			}
+-  			throw e;
+-		}
++		// PRMA Connector: always save to PRMA (Zotero.API), never to desktop Zotero.
++		return this._saveToServer(items, attachmentCallback, itemsDoneCallback);
+ 	},
+ 	
+ 	_saveToZotero: async function (items, attachmentCallback, itemsDoneCallback=()=>0) {
+diff --git a/src/common/itemSaver_background.js b/src/common/itemSaver_background.js
+index 015205b..d760023 100644
+--- a/src/common/itemSaver_background.js
++++ b/src/common/itemSaver_background.js
+@@ -187,6 +187,8 @@ Zotero.ItemSaver._createServerAttachmentItem = async function(attachment) {
+ 		url: attachment.url,
+ 		tags: Array.isArray(attachment.tags) ? attachment.tags : []
+ 	}];
++	if (attachment.mimeType) item[0].contentType = attachment.mimeType;
++	if (attachment.filename) item[0].filename = attachment.filename;
+ 	if (attachment.parentKey) {
+ 		item[0].parentItem = attachment.parentKey;
+ 	}
+diff --git a/src/common/messages.js b/src/common/messages.js
+index 85c0a6e..e1ff769 100644
+--- a/src/common/messages.js
++++ b/src/common/messages.js
+@@ -261,6 +261,8 @@ var MESSAGES = {
+ 	},
+ 	API: {
+ 		authorize: true,
++		createItem: true,
++		testConnection: true,
+ 		onAuthorizationComplete: false,
+ 		clearCredentials: false,
+ 		getUserInfo: true,
+diff --git a/src/common/preferences/preferences.html b/src/common/preferences/preferences.html
+index 1bbdb9d..a910e29 100644
+--- a/src/common/preferences/preferences.html
++++ b/src/common/preferences/preferences.html
+@@ -39,26 +39,18 @@
+ 		</div>
+ 		<div id="content-general" class="content">
+ 			<div class="group">
+-				<div class="group-title" data-l10n-id="preferences_zoteroStatus" data-l10n-client-name>Zotero Status</div>
+-				<div class="group-content" id="client-status"></div>
+-			</div>
+-			<div class="group">
+-				<div class="group-title" data-l10n-id="preferences_saveToOnlineLibrary">Save to Zotero.org</div>
+-				<div class="group-content">
+-					<div id="general-authorization-not-authorized">
+-						<p data-l10n-id="preferences_onlineLibrary_notAuthorized" data-l10n-client-name>Zotero Connector is not currently authorized to save items to zotero.org. You will be prompted for authorization if you try to save items while Zotero is not open.</p>
+-					</div>
+-					<div id="general-authorization-authorized" style="display:none">
+-						<p id="general-authorization-authorized-message"></p>
+-						<p>
+-							<input type="button" value="Clear Credentials" id="general-button-clear-credentials" data-l10n-id="preferences_onlineLibrary_clearCredentials"/>
+-						</p>
+-						<p>
+-							<label><input type="checkbox" data-pref="automaticSnapshots"/>&nbsp;<span data-l10n-id="preferences_onlineLibrary_automaticSnapshots">Automatically take snapshots when saving items</span></label>
+-							<label><input type="checkbox" data-pref="downloadAssociatedFiles"/>&nbsp;<span data-l10n-id="preferences_onlineLibrary_downloadAssociatedFiles">Automatically download associated PDFs and other files when saving items</span></label>
+-							<label><input type="checkbox" data-pref="automaticTags"/>&nbsp;<span data-l10n-id="preferences_onlineLibrary_automaticTags">Automatically tag items with keywords and subject headings</span></label>
+-						</p>
+-					</div>
++				<div class="group-title">Paper Reference Manager</div>
++				<div class="group-content" id="prma-settings">
++					<p>Papers you save go to your PRMA library: your own, if you connected one on PRMA's Account screen, else the server's (admin keys only).</p>
++					<p><label style="display:block">PRMA address<br><input type="url" id="prma-url" size="45" placeholder="https://prma.example.org" autocomplete="off" spellcheck="false"></label></p>
++					<p><label style="display:block">API key (PRMA: Account &rarr; API keys)<br><input type="password" id="prma-key" size="45" autocomplete="off" spellcheck="false"></label></p>
++					<p><input type="button" id="prma-test" value="Test connection"> <span id="prma-status"></span></p>
++					<p>
++						<label><input type="checkbox" data-pref="downloadAssociatedFiles"/>&nbsp;<span data-l10n-id="preferences_onlineLibrary_downloadAssociatedFiles">Automatically download associated PDFs and other files when saving items</span></label>
++						<label><input type="checkbox" data-pref="automaticSnapshots"/>&nbsp;<span data-l10n-id="preferences_onlineLibrary_automaticSnapshots">Automatically take snapshots when saving items</span></label>
++						<label><input type="checkbox" data-pref="automaticTags"/>&nbsp;<span data-l10n-id="preferences_onlineLibrary_automaticTags">Automatically tag items with keywords and subject headings</span></label>
++					</p>
++					<p class="prma-credit">PRMA Connector is built from the <a href="https://github.com/zotero/zotero-connectors" target="_blank">Zotero Connector</a> (GNU AGPL v3): Zotero's translators find each page's metadata and PDF.</p>
+ 				</div>
+ 			</div>
+ 			<div class="group" style="display: none" id="intercept-and-import">
+@@ -71,7 +63,7 @@
+ 		<div id="content-proxies" class="content"></div>
+ 		<div id="content-advanced" class="content">
+ 			<div class="group">
+-				<div class="group-title" data-l10n-id="preferences_reportErrors">Report Errors</div>
++				<div class="group-title">Errors</div>
+ 				<div class="group-content">
+ 					<div id="advanced-no-errors">
+ 						<span data-l10n-id="preferences_reportErrors_none">No errors have been logged.</span>
+@@ -80,7 +72,7 @@
+ 						<p data-l10n-id="preferences_reportErrors_subtitle" data-l10n-client-name>The following errors have occurred since the Zotero Connector was started:</p>
+ 						<p><textarea id="advanced-textarea-errors" style="width:100%; height:10em;" readonly="true"></textarea></p>
+ 					</div>
+-					<p><input type="button" id="advanced-button-report-errors" value="Submit Report" data-l10n-id="preferences_reportErrors_submit"/></p>
++					<p style="display:none"><input type="button" id="advanced-button-report-errors" value="Submit Report" data-l10n-id="preferences_reportErrors_submit"/></p>
+ 				</div>
+ 			</div>
+ 			<div class="group">
+@@ -97,7 +89,7 @@
+ 					<p>
+ 						<input type="button" id="advanced-button-view-output" value="View Output" data-l10n-id="preferences_debugOutput_view"/>
+ 						<input type="button" id="advanced-button-clear-output" value="Clear Output" data-l10n-id="preferences_debugOutput_clear"/>
+-						<input type="button" id="advanced-button-submit-output" value="Submit Output" data-l10n-id="preferences_debugOutput_submit"/>
++						<input type="button" style="display:none" id="advanced-button-submit-output" value="Submit Output" data-l10n-id="preferences_debugOutput_submit"/>
+ 					</p>
+ 					<p><textarea id="advanced-textarea-debug" style="width:100%; height:10em; display:none" readonly="true"></textarea></p>
+ 				</div>
+@@ -105,7 +97,7 @@
+ 			<div class="group">
+ 				<div class="group-title" data-l10n-id="preferences_translators">Translators</div>
+ 				<div class="group-content">
+-					<label><input type="checkbox" id="advanced-checkbox-report-translator-failure"/> <span data-l10n-id="preferences_translators_reportErrors">Report broken site translators to zotero.org</span></label>
++					<label style="display:none"><input type="checkbox" id="advanced-checkbox-report-translator-failure"/> <span data-l10n-id="preferences_translators_reportErrors">Report broken site translators to zotero.org</span></label>
+ 					<p>
+ 						<input type="button" id="advanced-button-reset-translators" value="Reset Translators" data-l10n-id="preferences_translators_reset"/>
+ 						<!--BEGIN DEBUG-->
+@@ -114,7 +106,7 @@
+ 					</p>
+ 				</div>
+ 			</div>
+-			<div class="group" id="advanced-group-google-docs">
++			<div class="group" id="advanced-group-google-docs" style="display:none">
+ 				<div class="group-title" data-l10n-id="preferences_googleDocs">Google Docs Integration</div>
+ 				<div class="group-content">
+ 					<div id="google-docs-pref">
+diff --git a/src/common/preferences/preferences.jsx b/src/common/preferences/preferences.jsx
+index 34f949b..de62ae0 100644
+--- a/src/common/preferences/preferences.jsx
++++ b/src/common/preferences/preferences.jsx
+@@ -164,17 +164,66 @@ var Zotero_Preferences = {
+ Zotero_Preferences.General = {
+ 	init: function() {
+ 
++		// PRMA Connector: importing BibTeX/RIS files needs desktop Zotero, so that group stays hidden.
+ 		let elem = document.getElementById('intercept-and-import');
+-		elem.style.display = null;
+ 		this.mimeTypeHandlingComponent = React.createElement(Zotero_Preferences.Components.MIMETypeHandling, null);
+ 		ReactDOM.render(this.mimeTypeHandlingComponent, elem.querySelectorAll('.group-content')[0]);
+ 
+-		ReactDOM.render(React.createElement(Zotero_Preferences.Components.ClientStatus, null),
+-			document.getElementById("client-status"));
+-		document.getElementById("general-button-clear-credentials").onclick = Zotero_Preferences.General.clearCredentials;
++		Zotero_Preferences.General.initPRMA();
+ 
+-		Zotero.API.getUserInfo().then(Zotero_Preferences.General.updateAuthorization);
++	},
+ 
++	/**
++	 * PRMA address and API key. Saved as they are typed; Test connection asks
++	 * GET /api/ingest/target where papers would go.
++	 */
++	initPRMA: async function() {
++		const url = document.getElementById("prma-url");
++		const key = document.getElementById("prma-key");
++		const status = document.getElementById("prma-status");
++		url.value = await Zotero.Prefs.getAsync("prma.url") || "";
++		key.value = await Zotero.Prefs.getAsync("prma.key") || "";
++		url.addEventListener("input", () => {
++			Zotero.Prefs.set("prma.url", url.value.trim().replace(/\/+$/, ""));
++			status.textContent = "";
++		});
++		key.addEventListener("input", () => {
++			Zotero.Prefs.set("prma.key", key.value.trim());
++			status.textContent = "";
++		});
++		document.getElementById("prma-test").addEventListener("click", async () => {
++			const address = url.value.trim().replace(/\/+$/, "");
++			if (address) {
++				let origin;
++				try {
++					origin = new URL(address).origin + "/*";
++				}
++				catch (e) {
++					status.textContent = "That address is not a URL.";
++					return;
++				}
++				// Chrome may need the host granted explicitly (http://*/* is optional there).
++				try {
++					if (browser.permissions && !(await browser.permissions.contains({ origins: [origin] }))) {
++						await browser.permissions.request({ origins: [origin] });
++					}
++				}
++				catch (e) {}
++			}
++			status.textContent = "Checking\u2026";
++			const reply = await Zotero.API.testConnection();
++			if (!reply.ok) {
++				status.textContent = reply.reason;
++			}
++			else if (!reply.writable) {
++				status.textContent = "Connected, but papers cannot be stored: " + reply.reason;
++			}
++			else {
++				status.textContent = reply.kind === "own"
++					? "Connected. Papers go to your own library."
++					: "Connected. Papers go to the server's library.";
++			}
++		});
+ 	},
+ 
+ 	/**
+diff --git a/src/common/ui/ProgressWindow.jsx b/src/common/ui/ProgressWindow.jsx
+index 8855329..6a69214 100644
+--- a/src/common/ui/ProgressWindow.jsx
++++ b/src/common/ui/ProgressWindow.jsx
+@@ -223,9 +223,9 @@ Zotero.UI.ProgressWindow = class ProgressWindow extends React.PureComponent {
+ 		if (!targets) {
+ 			state.targetSelectorShown = false;
+ 		}
+-		let targetName = target?.name || "zotero.org";
+ 		// Alert that the item is being saved or has already been saved
+-		let alert = this.done ? Zotero.getString("progressWindow_alreadySaved") : `${text} ${targetName}`;
++		let alert = this.done ? Zotero.getString("progressWindow_alreadySaved")
++			: (target?.name ? `${text} ${target.name}` : text);
+ 		document.getElementById("messageAlert").textContent = alert; 
+ 		this.existingTags = tags;
+ 		this.setState(state, () => {
+@@ -1008,13 +1008,7 @@ Zotero.UI.ProgressWindow = class ProgressWindow extends React.PureComponent {
+ 		var contents = "";
+ 		
+ 		if (err === "translationError") {
+-			let url = "https://www.zotero.org/support/troubleshooting_translator_issues";
+-			let pageName = Zotero.getString('progressWindow_error_troubleshootingTranslatorIssues');
+-			let pageLink = `<a href="${url}" title="${url}">${pageName}</a>`;
+-			let html = {
+-				__html: Zotero.getString("progressWindow_error_translation", pageLink)
+-			};
+-			contents = <span dangerouslySetInnerHTML={html}/>;
++			contents = Zotero.getString("progressWindow_error_translation");
+ 		}
+ 		else if (err === "fallback") {
+ 			let t1 = `<b>${args[0]}</b>`
+@@ -1034,30 +1028,13 @@ Zotero.UI.ProgressWindow = class ProgressWindow extends React.PureComponent {
+ 			contents = Zotero.getString('progressWindow_error_clientRequired', ZOTERO_CONFIG.CLIENT_NAME);
+ 		}
+ 		else if (err === "upgradeClient") {
+-			let clientName = ZOTERO_CONFIG.CLIENT_NAME;
+-			let url = ZOTERO_CONFIG.CLIENT_DOWNLOAD_URL;
+-			let pageName = Zotero.getString('progressWindow_error_upgradeClient_latestVersion');
+-			let pageLink = `<a href="${url}">${pageName}</a>`;
+-			let html = {
+-				__html: Zotero.getString("progressWindow_error_upgradeClient", [clientName, pageLink])
+-			};
+-			contents = <span dangerouslySetInnerHTML={html}/>;
++			contents = Zotero.getString("progressWindow_error_upgradeClient", ZOTERO_CONFIG.CLIENT_NAME);
+ 		}
+ 		else if (err === "siteAccessLimits") {
+-			const translator = `<b>${args[0]}</b>`;
+-			const siteAccessURL = "https://www.zotero.org/support/kb/site_access_limits";
+-			const siteAccessTitle = Zotero.getString('progressWindow_error_siteAccessLimits');
+-			let siteAccessLink = `<a href="${siteAccessURL}" title="${siteAccessTitle}">${siteAccessTitle}</a>`;
+-			let html = {
+-				__html: Zotero.getString("progressWindow_error_siteAccessLimitsError", [translator, siteAccessLink])
+-			};
+-			contents = <span dangerouslySetInnerHTML={html}/>;
++			contents = Zotero.getString("progressWindow_error_siteAccessLimitsError", args[0]);
+ 		}
+ 		else if (err === "unexpectedError") {
+-			let url = "https://www.zotero.org/support/getting_help";
+-			contents = <span dangerouslySetInnerHTML={{
+-				__html: Zotero.getString('progressWindow_error_unexpected', url)
+-			}}/>;
++			contents = Zotero.getString('progressWindow_error_unexpected');
+ 		}
+ 
+ 		return (
+diff --git a/src/common/zotero.js b/src/common/zotero.js
+index 30fea4a..d358955 100644
+--- a/src/common/zotero.js
++++ b/src/common/zotero.js
+@@ -344,10 +344,12 @@ Zotero.Prefs = new function() {
+ 		"interceptKnownFileTypes": true,
+ 		"allowedCSLExtensionHosts": ["^https://raw\\.githubusercontent\\.com/", "^https://gitee\\.com/.+/raw/"],
+ 		"allowedInterceptHosts": [],
+-		"firstUse": true,
+-		"firstSaveToServer": true,
++		"firstUse": false,
++		"firstSaveToServer": false,
++		"prma.url": "",
++		"prma.key": "",
+ 		"suppressAllHostsRecommendation": false,
+-		"reportTranslationFailure": true,
++		"reportTranslationFailure": false,
+ 		"singleFileConfig": {},
+ 		"translatorMetadata": [],
+ 		
+@@ -359,7 +361,7 @@ Zotero.Prefs = new function() {
+ 		"proxies.proxies": [],
+ 		"proxies.loopPreventionTimestamp": 0,
+ 		
+-		"integration.googleDocs.enabled": true,
++		"integration.googleDocs.enabled": false,
+ 		"integration.googleDocs.useV2API": false,
+ 		
+ 		"shortcuts.cite": {ctrlKey: true, altKey: true, key: 'c'}
+diff --git a/src/common/zotero_config.js b/src/common/zotero_config.js
+index cf3b634..57b4a67 100644
+--- a/src/common/zotero_config.js
++++ b/src/common/zotero_config.js
+@@ -24,7 +24,7 @@
+ */
+ 
+ const ZOTERO_CONFIG = {
+-	CLIENT_NAME: 'Zotero',
++	CLIENT_NAME: 'PRMA',
+ 	DOMAIN_NAME: 'zotero.org',
+ 	SETTINGS_URL: 'https://repo.zotero.org/settings',
+ 	REPOSITORY_URL: 'https://repo.zotero.org/repo/',
+diff --git a/src/messages.json b/src/messages.json
+index 5fead43..e56540e 100644
+--- a/src/messages.json
++++ b/src/messages.json
+@@ -61,17 +61,17 @@
+ 	},
+ 
+ 	"extension_description": {
+-		"message": "Save references to Zotero from your web browser"
++		"message": "Save papers to Paper Reference Manager (PRMA) from your web browser"
+ 	},
+ 	"extension_defaultTitle": {
+-		"message": "Save to Zotero"
++		"message": "Save to PRMA"
+ 	},
+ 	"browserAction_status_online": {
+-		"message": "$1 is Online",
++		"message": "Ready to save to $1",
+ 		"description": "$1 is the client name (e.g., Zotero)"
+ 	},
+ 	"browserAction_status_offline": {
+-		"message": "$1 is Offline",
++		"message": "Ready to save to $1",
+ 		"description": "$1 is the client name (e.g., Zotero)"
+ 	},
+ 	"browserAction_saveWebpageWithSnapshot": {
+@@ -97,7 +97,7 @@
+ 		"message": "Saved!"
+ 	},
+ 	"browserAction_saveFailed": {
+-		"message": "Saving failed. Is $1 running?",
++		"message": "Saving failed. Check the PRMA address and API key in the $1 Connector settings.",
+ 		"description": "$1 is the client name (e.g., Zotero)"
+ 	},
+ 	"contextMenu_saveWithNote": {
+@@ -109,7 +109,7 @@
+ 		"description": "$1 is the client name (e.g., Zotero)"
+ 	},
+ 	"browserAction_incompatibleVersion": {
+-		"message": "$1 Connector $2 is incompatible with the running version of the $1 client$3. $1 Connector will continue to operate, but functionality that relies upon the $1 client may be unavailable.\n\nPlease ensure that you have installed the latest version of these components. See https://www.zotero.org/download for more details.",
++		"message": "$1 Connector $2 is not compatible with this PRMA server$3.",
+ 		"description": "$1 is the client name (e.g., Zotero); $2 is the Connector version; $3 is the client version in parentheses or an empty string"
+ 	},
+ 
+@@ -117,7 +117,7 @@
+ 		"message": "Build Expired"
+ 	},
+ 	"expiredBetaBuild_message": {
+-		"message": "This $1 Connector beta build has expired. Please download the latest version from zotero.org.",
++		"message": "This $1 Connector build has expired. Please install the latest build.",
+ 		"description": "$1 is the client name (e.g., Zotero)"
+ 	},
+ 	"contentTypeHandler_addStyle": {
+@@ -161,7 +161,7 @@
+ 		"message": "Saving to"
+ 	},
+ 	"progressWindow_savingToOnlineLibrary": {
+-		"message": "Saving to zotero.org"
++		"message": "Saving to PRMA"
+ 	},
+ 	"progressWindow_saveAsWebpage": {
+ 		"message": "Save as Webpage"
+@@ -215,10 +215,10 @@
+ 		"message": "Add a note"
+ 	},
+ 	"progressWindow_error_translation": {
+-		"message": "An error occurred while saving this item. See $1 for more information."
++		"message": "An error occurred while saving this item. The site's translator may need updating; try again later."
+ 	},
+ 	"progressWindow_error_siteAccessLimitsError": {
+-		"message": "An error occurred while saving this item. $1 may limit the number of items you can save at once. See $2 for more information.",
++		"message": "An error occurred while saving this item. $1 may limit the number of items you can save at once. Wait a while and try again.",
+ 		"description": "The placeholders are for the failing translator label (e.g., Google Scholar) and the Site Access Limits link"
+ 	},
+ 	"progressWindow_error_troubleshootingTranslatorIssues": {
+@@ -232,25 +232,25 @@
+ 		"description": "The placeholders will contain the names of Zotero translators (e.g., JSTOR or Embedded Metadata)."
+ 	},
+ 	"progressWindow_error_upgradeClient": {
+-		"message": "This feature is not supported by your version of $1. Please upgrade to the $2.",
++		"message": "This feature is not available in $1.",
+ 		"description": "$2 will be a link with the localized text 'latest version'."
+ 	},
+ 	"progressWindow_error_upgradeClient_latestVersion": {
+ 		"message": "latest version"
+ 	},
+ 	"progressWindow_error_noTranslator": {
+-		"message": "No items could be saved because this website is not supported by any $1 translator. If $1 is not open, try opening it to increase the number of supported sites.",
++		"message": "No items could be saved because this website is not supported by any translator.",
+ 		"description": "$1 is the client name (e.g., Zotero)"
+ 	},
+ 	"progressWindow_error_collectionNotEditable": {
+-		"message": "The currently selected collection is not editable. Please select a different collection in $1.",
++		"message": "The selected library is not editable.",
+ 		"description": "$1 is the client name (e.g., Zotero)"
+ 	},
+ 	"progressWindow_error_clientRequired": {
+-		"message": "This item could not be saved because $1 is not open or is unreachable. Please open $1 and try again."
++		"message": "This item could not be saved to $1. Check the PRMA address and API key in the connector settings."
+ 	},
+ 	"progressWindow_error_unexpected": {
+-		"message": "An error occurred while saving this item. Try again, and if the issue persists see <a href=\"$1\" title=\"$1\">Getting Help</a> for more information.",
++		"message": "An error occurred while saving this item. Check the PRMA address and API key in the connector settings, then try again.",
+ 		"description": "$1 is the URL of the Getting Help page"
+ 	},
+ 	"progressWindow_OA_searching": {
+@@ -289,21 +289,21 @@
+ 		"message": "$1 is currently available."
+ 	},
+ 	"preferences_zoteroStatus_unavailable": {
+-		"message": "$1 is currently unavailable. If $1 is open, see the <a href=\"$2\">troubleshooting page</a>.",
++		"message": "$1 is currently unavailable.",
+ 		"description": "$1 is the client name (e.g., Zotero); $2 is the URL of the troubleshooting page"
+ 	},
+ 	"preferences_zoteroStatus_update": {
+ 		"message": "Update Status"
+ 	},
+ 	"preferences_saveToOnlineLibrary": {
+-		"message": "Save to Zotero.org"
++		"message": "Save to PRMA"
+ 	},
+ 	"preferences_onlineLibrary_notAuthorized": {
+-		"message": "$1 Connector is not currently authorized to save items to zotero.org. You will be prompted for authorization if you try to save items while $1 is not open.",
++		"message": "Enter your PRMA address and API key to save papers.",
+ 		"description": "$1 is the client name (e.g., Zotero)"
+ 	},
+ 	"preferences_onlineLibrary_authorized": {
+-		"message": "$1 Connector will save items to zotero.org as $2 when $1 is not open.",
++		"message": "$1 Connector will save items to PRMA as $2.",
+ 		"description": "$1 is the client name (e.g., Zotero); $2 is a username"
+ 	},
+ 	"preferences_onlineLibrary_clearCredentials": {
+@@ -351,7 +351,7 @@
+ 		"message": "Debug Output Logging"
+ 	},
+ 	"preferences_debugOutput_description": {
+-		"message": "Debug output can help $1 developers diagnose problems. Debug logging may slow down your browser, so you should generally leave it disabled unless a $1 developer requests debug output.",
++		"message": "Debug output can help diagnose problems. Debug logging may slow down your browser, so you should generally leave it disabled.",
+ 		"description": "$1 is the client name (e.g., Zotero)"
+ 	},
+ 	"preferences_debugOutput_enable": {
+@@ -376,7 +376,7 @@
+ 		"message": "Translators"
+ 	},
+ 	"preferences_translators_reportErrors": {
+-		"message": "Report broken site translators to zotero.org"
++		"message": "Report broken site translators"
+ 	},
+ 	"preferences_translators_reset": {
+ 		"message": "Reset Translators"
+@@ -403,7 +403,7 @@
+ 		"message": "Proxy Settings"
+ 	},
+ 	"preferences_proxySettings_description": {
+-		"message": "$1 will transparently redirect requests through saved proxies. See the <a href=\"$2\">proxy documentation</a> for more information.",
++		"message": "$1 will transparently redirect requests through saved proxies.",
+ 		"description": "$1 is the client name (e.g., Zotero); $2 is the URL of the proxy documentation"
+ 	},
+ 	"preferences_proxySettings_configured": {
+@@ -419,7 +419,7 @@
+ 		"message": "Automatically detect new proxies"
+ 	},
+ 	"preferences_proxySettings_disableByDomain": {
+-		"message": "Disable proxy redirection when my domain name contains (available when $1 is running)",
++		"message": "Disable proxy redirection when my domain name contains",
+ 		"description": "$1 is the client name (e.g., Zotero)"
+ 	},
+ 	"preferences_proxySettings_redirectLoop": {
+@@ -541,10 +541,10 @@
+ 		"message": "You’ve installed the $1 Connector!"
+ 	},
+ 	"firstRun_text1": {
+-		"message": "The $1 Connector enables you to <a href=\"$2\">save items to $1</a> from your browser in a single click."
++		"message": "The $1 Connector saves papers from your browser to $1 in a single click."
+ 	},
+ 	"firstRun_text2": {
+-		"message": "If you haven’t yet, <a href=\"$2\">download</a> the $1 application for the best experience."
++		"message": "Open the connector's settings and enter your PRMA address and API key to get started."
+ 	},
+ 	"firstRun_acceptButton": {
+ 		"message": "Got it",
+@@ -552,21 +552,21 @@
+ 	},
+ 	
+ 	"error_connection_isAppRunning": {
+-		"message": "Is $1 Running?"
++		"message": "Cannot reach $1"
+ 	},
+ 	"error_connection_save": {
+-		"message": "The $1 was unable to communicate with the $2 desktop application. The Connector can save some pages directly to your $3 account, but for best results you should make sure $2 is open before attempting to save.",
++		"message": "The $1 could not reach $2. Check the PRMA address and API key in the connector settings.",
+ 		"description": "$1 will contain the localized string 'Zotero Connector'. $2 will contain the app name. $3 will contain the domain name."
+ 	},
+ 	"error_connection_downloadOrTroubleshoot": {
+-		"message": "You can <a href=\"$1\">download $2</a> or <a href=\"$3\">troubleshoot the connection</a> if necessary."
++		"message": ""
+ 	},
+ 	"error_connection_enableSavingToOnlineLibrary": {
+ 		"message": "Enable Saving to Online Library"
+ 	},
+ 	
+ 	"reports_report_submitted": {
+-		"message": "Your error report has been submitted.\n\nReport ID: $1\n\nPlease post a message to the Zotero Forums with this Report ID, a description of the problem, and any steps necessary to reproduce it.\n\nError reports are not reviewed unless referred to in the forums."
++		"message": "Your error report has been submitted.\n\nReport ID: $1"
+ 	},
+ 	
+ 	"reports_debug_output_submitted": {
+@@ -574,7 +574,7 @@
+ 	},
+ 
+ 	"reports_submission_failed": {
+-		"message": "An error occurred submitting your report.\n\n$1\n\nPlease check your internet connection. If the problem persists, post a message to the Zotero Forums.",
++		"message": "An error occurred submitting your report.\n\n$1\n\nPlease check your internet connection.",
+ 		"description": "$1 will be the error message sent to the Zotero servers"
+ 	},
+ 	
+@@ -686,26 +686,26 @@
+ 		"message": "Open Extension Preferences"
+ 	},
+ 	"permissions_siteAccess_message_intro": {
+-		"message": "<p>Zotero Connector requires permission to run on all websites to function properly.</p>"
++		"message": "<p>PRMA Connector requires permission to run on all websites to function properly.</p>"
+ 	},
+ 	"permissions_siteAccess_message": {
+ 		"message": "<p>To enable this, change the \"Site Access\" setting to \"On all sites\" in the Extension Preferences page.</p>"
+ 	},
+ 	"permissions_siteAccess_message_safari_functionality": {
+-		"message": "<p>For full Zotero Connector functionality, including updating of the save button for each webpage, more reliable saving, and proxy redirection, allow Zotero Connector to run on all websites.</p>"
++		"message": "<p>For full PRMA Connector functionality, including updating of the save button for each webpage, more reliable saving, and proxy redirection, allow PRMA Connector to run on all websites.</p>"
+ 	},
+ 	"permissions_siteAccess_message_safari": {
+ 		"message": "<p>To enable this, open Safari Settings, select <b>Websites</b> at the top, select <b>$1</b> in the sidebar, and change the <b>For other websites</b> option to <b>Allow</b>.</p>",
+ 		"description": "$1 is the connector name (e.g., Zotero Connector)"
+ 	},
+ 	"permissions_siteAccess_message_localhost_required": {
+-		"message": "<p>To communicate with Zotero, Zotero Connector requires access to <b>127.0.0.1</b>, an address that refers to your own computer.</p>"
++		"message": "<p>PRMA Connector requires access to your PRMA server.</p>"
+ 	},
+ 	"permissions_siteAccess_message_repo_required": {
+-		"message": "<p>Access to <b>repo.zotero.org</b> is required to download translators when Zotero is unavailable.</p>"
++		"message": "<p>Access to <b>repo.zotero.org</b> is required to download the site translators that find each page's metadata and PDF.</p>"
+ 	},
+ 	"permissions_siteAccess_message_api_required": {
+-		"message": "<p>Access to <b>api.zotero.org</b> is required to save to your online Zotero library when Zotero is unavailable.</p>"
++		"message": "<p>Access to your PRMA server is required to save papers.</p>"
+ 	},
+ 	"permissions_siteAccess_message_domain_safari": {
+ 		"message": "<p>To enable this, open Safari Settings, select <b>Websites</b> at the top, select <b>$1</b> in the sidebar, and set $2 to <b>Allow</b>.</p>",
+@@ -723,11 +723,11 @@
+ 		"message": "<p>Safari may now ask whether to allow this access. Choose <b>Always Allow</b> to continue.</p>"
+ 	},
+ 	"permissions_siteAccess_message_allHosts_nativePrompt_safari": {
+-		"message": "<p>For full Zotero Connector functionality, including updating of the save button for each webpage, more reliable saving, and proxy redirection, allow Zotero Connector to run on all websites by checking <b>Remember for other websites</b> in the same dialog.</p>",
++		"message": "<p>For full PRMA Connector functionality, including updating of the save button for each webpage, more reliable saving, and proxy redirection, allow PRMA Connector to run on all websites by checking <b>Remember for other websites</b> in the same dialog.</p>",
+ 		"description": "All-websites recommendation shown when Safari's own permission dialog is expected to follow"
+ 	},
+ 	"permissions_siteAccess_message_saveToServer": {
+-		"message": "<p>Alternatively, $1 can save some pages directly to your $2 account.</p>",
++		"message": "<p>Alternatively, $1 can save some pages directly to $2.</p>",
+ 		"description": "$1 will contain the localized string 'Zotero Connector'. $2 will contain the domain name."
+ 	}
+ }

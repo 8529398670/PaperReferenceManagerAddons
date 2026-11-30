@@ -1,0 +1,80 @@
+# PRMA Connector (browser extension)
+
+PRMA Connector saves the paper on the page you are reading to Paper Reference Manager. It works in Chrome (and other Chromium browsers) and Firefox. You don't need desktop Zotero.
+
+It is the [Zotero Connector](https://github.com/zotero/zotero-connectors) with one change: papers go to PRMA instead of desktop Zotero or zotero.org. So it finds things the way Zotero does. Zotero's site translators (about 700, kept up to date from Zotero's translator repository) read each page's metadata, DOI and PDF link. That includes Google Scholar and other result lists, where you pick the papers to save. The PDF is downloaded with your browser's cookies, so papers you can open through a library proxy or subscription are saved too.
+
+## Install
+
+Build it first (see below), or get the built files from whoever builds it.
+
+**Chrome, Edge, Brave:**
+1. Unzip `prma-connector-chrome.zip`, or use the `dist/prma-connector-chrome/` folder.
+2. Open `chrome://extensions`, turn on **Developer mode** (top right), click **Load unpacked**, and pick the folder.
+3. Keep the folder where it is: Chrome loads the extension from it each time. To update, replace the folder and click the reload arrow on the extension's card.
+
+**Firefox:** open `prma-connector-firefox-signed.xpi` in Firefox (drag it onto a window, or use **Add-ons → gear → Install Add-on From File…**). Only the signed `.xpi` installs permanently. The unsigned one can only be loaded for testing, from `about:debugging` → **This Firefox** → **Load Temporary Add-on**, and it is gone after a restart.
+
+## Settings
+
+1. In PRMA, make an API key: **Account → API keys**. A user key is enough if you connected your own library.
+2. Open the extension's settings: right-click its toolbar button → **Options** (Chrome) or **Manage Extension → Preferences** (Firefox).
+3. Enter PRMA's address (for example `https://prma.example.org`) and paste the key. Both save as you type.
+4. Click **Test connection**. It says which library your papers will go to.
+
+Each person uses their own address and key. Nothing is built into the extension.
+
+## Saving
+
+Click the toolbar button, or press Ctrl+Shift+S, on an article page. Hover over the button to see what Zotero found (the translator it will use, or a plain web page). The paper, its notes, its PDF and a snapshot of the page go to PRMA, under one Zotero key each. The paper is searchable in PRMA seconds later. The options under **Test connection** turn the PDF download, the snapshot, and the automatic keyword tags on or off.
+
+Which library it goes to is decided by PRMA, the same way as for the Zotero plugin (`zotero-plugin/README.md`):
+- your own ZoteroWebDAV library, if you connected one on PRMA's **Account** screen;
+- otherwise the server's library, which needs `library.source: remote` and an **admin** key.
+
+The extension never contacts desktop Zotero or zotero.org. It reads translators from `repo.zotero.org` (as the Zotero Connector does) and talks only to your PRMA and the pages you save from.
+
+## Building
+
+```bash
+scripts/build_browser_connector.sh
+```
+
+It needs git, node and npm, jq, zip and rsvg-convert. It checks out the Zotero Connector at the commit in `UPSTREAM` into `.build/zotero-connectors/` (gitignored), applies `patches/prma.patch`, puts PRMA's icon in place of Zotero's (including on the toolbar button), and builds:
+
+- `dist/prma-connector-chrome/` and `dist/prma-connector-chrome.zip`
+- `dist/prma-connector-firefox.xpi` (unsigned)
+
+The version is upstream's release plus the build number in `VERSION`, for example `5.0.218.1`. The first three parts must stay upstream's. Zotero's translator repository chooses translators by them, and it sends none to a version it doesn't know.
+
+### Signing for Firefox
+
+Firefox only installs signed add-ons. Signing is done once per version, by one person, on addons.mozilla.org as an **unlisted** add-on. That is free, the add-on isn't listed publicly, and signing takes minutes. After that, anyone can install the signed `.xpi`.
+
+1. Make an AMO account. Then go to **Developer Hub → Tools → Manage API Keys** and generate credentials.
+2. Put them in `browser-connector/amo-key` (gitignored): the JWT issuer on line 1, the JWT secret on line 2.
+3. Bump `VERSION`, because AMO signs each version only once.
+4. Run `scripts/build_browser_connector.sh --sign`. It writes `dist/prma-connector-firefox-signed.xpi`.
+
+## What the patch changes
+
+All of it is in `patches/prma.patch`:
+
+- `src/common/api.js` is rewritten. `createItem` posts to `POST /api/ingest/items`, `uploadAttachment` sends the file in 4 MiB pieces to `POST /api/ingest/file`, and `testConnection` asks `GET /api/ingest/target`. The key is sent as `Authorization: Bearer` from the background script and is never logged.
+- `itemSaver.js` and `connector.js` always take the connector's "save to server" path and never call desktop Zotero on `127.0.0.1:23119`.
+- `messages.js` and `gulpfile.js` make pages ask the background script for every save. Pages never get the key.
+- The settings page has the PRMA address, key and Test connection in place of the zotero.org sign-in. Zotero-desktop-only options are hidden.
+- The manifests and English strings say PRMA Connector, with its own Firefox id. The Google Docs integration is removed (PRMA has its own Google Docs add-on).
+- `zotero_config.js` sets `CLIENT_NAME` to `PRMA`, so the toolbar tooltip, context menu and save window say "Save to PRMA" and "Saving to PRMA". Messages about desktop Zotero, zotero.org and Zotero's forums are reworded for PRMA, and the save window's error messages no longer link to zotero.org.
+- Nothing is sent to zotero.org: reporting broken translators is off by default and hidden, and the settings page no longer offers to submit error reports or debug output. Translators still come from `repo.zotero.org`.
+
+### Moving to a newer Zotero Connector
+
+1. In `.build/zotero-connectors`, run `git fetch` and check out the new release tag.
+2. Run `git submodule update --init`, then `git apply -3 ../../browser-connector/patches/prma.patch`. Fix any conflicts.
+3. Write the patch back: `git diff -- . ':!icons' > ../../browser-connector/patches/prma.patch`.
+4. Put the new commit in `UPSTREAM`, set `VERSION` to `1`, and rebuild.
+
+## License
+
+The Zotero Connector is free software under the GNU Affero General Public License v3, and so is PRMA Connector. Each build includes the license as `COPYING`. The source is this folder plus the upstream commit in `UPSTREAM`.

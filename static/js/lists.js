@@ -355,7 +355,7 @@ const Lists = {
       removeTag: ( key , name ) => this.removeTag( [ key ] , name ),
       setCell: ( key , column , value , previous ) => this.setCell( key , column , value , previous ),
       anchor: ( key ) => ListTools.toggleAnchor( key ),
-      copy: ( text ) => this.copy( text ),
+      copy: ( text , title ) => this.copy( text , title ),
       setSection: ( key , section ) => this.toSection( [ key ] , section ),
       dropOnSection: ( key , section ) => this.toSection( this.dragged( key ) , section , 1 ),
       target: ( section ) => this.target( section ),
@@ -372,14 +372,23 @@ const Lists = {
     Dom.text( Dom.get( "list-state" ) , text || ( key ? I18n.get( key ) : "" ) );
   },
 
-  async copy( text ) {
-    const holder = Dom.el( "span" , { text: text , class: "visually-hidden" } );
-    document.body.appendChild( holder );
+  // The clipboard first (Dom.copyText). A browser that refuses even that gets
+  // a dialog with the text selected, so Ctrl+C / Cmd+C copies it; a click
+  // never silently does nothing.
+  async copy( text , title , done ) {
+    if ( !text ) return;
     try {
-      await Dom.copy( holder );
-    } finally {
-      holder.remove();
-    }
+      await Dom.copyText( text );
+      Dom.toast( done || I18n.get( "ui.copied" ) , "ok" );
+      return;
+    } catch ( error ) { /* falls through to the dialog */ }
+    const box = Dom.el( "textarea" , { class: "form-control" , attrs: { rows: text.length > 80 ? "4" : "2" , readonly: "" } } );
+    box.value = text;
+    const shown = ListModal.open( title || I18n.get( "lists.copy_dialog" ) , () => ( {
+      body: [ Dom.el( "p" , { class: "form-text" , text: I18n.get( "ui.copy_hint" ) } ) , box ],
+    } ) );
+    Dom.get( "list-modal" ).addEventListener( "shown.bs.modal" , () => { box.focus(); box.select(); } , { once: true } );
+    await shown;
   },
 
   // ---- citations, in the background -------------------------------------------

@@ -408,7 +408,7 @@ const BoardView = {
       class: "btn btn-link btn-sm p-0 board-copy",
       attrs: { type: "button" , "data-focus": role , title: I18n.get( labelKey + "_help" ) },
       text: I18n.get( labelKey ),
-      on: { click: () => handlers.copy( text ) },
+      on: { click: () => handlers.copy( text , I18n.get( labelKey + "_dialog" ) ) },
     } );
     return Dom.el( "div" , { class: "board-cite" , children: [
       Dom.el( "span" , { class: "board-cite-text" , text: cite.intext } ),

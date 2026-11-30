@@ -54,7 +54,7 @@ const ListManage = {
   link() {
     const slug = this.lists.slug;
     const text = window.location.origin + "/lists/" + encodeURIComponent( slug );
-    this.lists.copy( text ).then( () => Dom.toast( I18n.get( "lists.link_copied" ) , "ok" ) ).catch( () => {} );
+    this.lists.copy( text , null , I18n.get( "lists.link_copied" ) );
   },
 
   // ---- making, renaming, deleting -------------------------------------------------------

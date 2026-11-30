@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# Build PRMA Connector, the browser extension (browser-connector/), for
+# Chrome and Firefox.
+#
+#   scripts/build_browser_connector.sh          build
+#   scripts/build_browser_connector.sh --sign   build, then sign the Firefox
+#                                               .xpi on addons.mozilla.org
+#                                               (unlisted)
+#
+# It is the Zotero Connector (github.com/zotero/zotero-connectors, GNU AGPL
+# v3) at the commit in browser-connector/UPSTREAM, with
+# browser-connector/patches/*.patch applied: papers are saved to PRMA's
+# /api/ingest routes instead of desktop Zotero or zotero.org. Zotero's
+# translators still find each page's metadata and PDF.
+#
+# Writes:
+#   dist/prma-connector-chrome/       Chrome: Load unpacked (Developer mode)
+#   dist/prma-connector-chrome.zip    the same, zipped to hand out
+#   dist/prma-connector-firefox.xpi   Firefox, unsigned (about:debugging only)
+#   dist/prma-connector-firefox-signed.xpi   with --sign: installs anywhere
+#
+# --sign reads the AMO API key from browser-connector/amo-key (two lines:
+# JWT issuer, then JWT secret; addons.mozilla.org -> Developer Hub -> Manage
+# API Keys). That file is gitignored. browser-connector/VERSION is PRMA's
+# build number, appended to upstream's version: bump it before signing again,
+# since AMO signs each version once.
+#
+# Needs git, node + npm, jq, zip, rsvg-convert. The upstream checkout and its
+# node_modules live in .build/zotero-connectors (gitignored) and are reused.
+set -euo pipefail
+cd "$( dirname "${BASH_SOURCE[0]}" )/.."
+root=$( pwd )
+sign=0
+[ "${1:-}" = "--sign" ] && sign=1
+
+for tool in git node npm jq zip rsvg-convert; do
+  command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 1; }
+done
+
+here="$root/browser-connector"
+commit=$( tr -d '[:space:]' < "$here/UPSTREAM" )
+build=$( tr -d '[:space:]' < "$here/VERSION" )
+src="$root/.build/zotero-connectors"
+
+# 1. The upstream source at the pinned commit, clean.
+if [ ! -d "$src/.git" ]; then
+  mkdir -p "$root/.build"
+  git clone -q https://github.com/zotero/zotero-connectors.git "$src"
+fi
+cd "$src"
+if ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
+  git fetch -q origin
+fi
+git reset -q --hard
+git clean -q -fdx -e node_modules -e build
+git checkout -q --detach "$commit"
+git submodule update -q --init
+git submodule foreach -q 'git reset -q --hard && git clean -q -fdx'
+# The version is upstream's release plus PRMA's build number, 5.0.218.1 say.
+# Zotero's translator repository picks its translators by the first three
+# parts (a version it does not know gets none), so they must stay upstream's.
+upstream=$( git describe --tags --abbrev=0 "$commit" )
+version="$upstream.$build"
+
+# 2. PRMA's changes.
+for patch in "$here"/patches/*.patch; do
+  git apply --whitespace=nowarn "$patch"
+done
+
+# PRMA's icon in place of Zotero's: the extension's own icons here, the
+# toolbar's after the build.
+render() {  # render SIZE OUTPUT
+  local art="$root/static/icon.svg"
+  if [ "$1" -le 16 ]; then art="$root/misc/icons/icon-small.svg"; fi
+  rsvg-convert -w "$1" -h "$1" "$art" -o "$2"
+}
+for size in 16 32 64 128; do render "$size" "icons/Icon-$size.png"; done
+
+# 3. Build.
+if [ ! -d node_modules ] || [ package-lock.json -nt node_modules ]; then
+  npm ci --no-audit --no-fund >/dev/null
+fi
+./build.sh -p b -v "$version" >/dev/null
+
+# Only the English strings are PRMA's; other languages would say "Zotero".
+for dir in build/manifestv3 build/firefox; do
+  find "$dir/_locales" -mindepth 1 -maxdepth 1 -type d ! -name en -exec rm -rf {} +
+  cp "$src/COPYING" "$dir/COPYING"
+  # The toolbar button always shows PRMA's icon, whatever was found on the page
+  # (its tooltip still says). Only the saving, saved and failed icons stay.
+  for icon in "$dir"/images/toolbar/*.png; do
+    case "${icon##*/}" in
+      loading[.@]*|tick[.@]*|cross[.@]*) ;;
+      *@16.png) render 16 "$icon" ;;
+      *@48.png) render 48 "$icon" ;;
+      *) render 32 "$icon" ;;
+    esac
+  done
+  # Zotero's "Z", shown on the button when saving is unavailable.
+  render 16 "$dir/images/zotero-z-16px.png"
+  render 32 "$dir/images/zotero-z-32px.png"
+  render 32 "$dir/images/zotero-z-32px-offline.png"
+done
+
+# 4. Package.
+dist="$root/dist"
+mkdir -p "$dist"
+rm -rf "$dist/prma-connector-chrome" "$dist/prma-connector-chrome.zip" "$dist/prma-connector-firefox.xpi"
+cp -R build/manifestv3 "$dist/prma-connector-chrome"
+( cd "$dist/prma-connector-chrome" && zip -q -r -X "$dist/prma-connector-chrome.zip" . )
+( cd build/firefox && zip -q -r -X "$dist/prma-connector-firefox.xpi" . )
+echo "wrote dist/prma-connector-chrome/, dist/prma-connector-chrome.zip and dist/prma-connector-firefox.xpi (version $version, Zotero Connector ${commit:0:10})"
+
+# 5. Optional: sign the Firefox build (unlisted, so it is not public).
+if [ "$sign" = 1 ]; then
+  keyfile="$here/amo-key"
+  [ -f "$keyfile" ] || { echo "missing $keyfile: line 1 JWT issuer, line 2 JWT secret" >&2; exit 1; }
+  issuer=$( sed -n 1p "$keyfile" | tr -d '[:space:]' )
+  secret=$( sed -n 2p "$keyfile" | tr -d '[:space:]' )
+  out="$root/.build/signed"
+  rm -rf "$out"
+  npx --yes web-ext@8 sign --channel=unlisted --source-dir build/firefox \
+    --artifacts-dir "$out" --api-key "$issuer" --api-secret "$secret"
+  signed=$( ls "$out"/*.xpi | head -1 )
+  cp "$signed" "$dist/prma-connector-firefox-signed.xpi"
+  echo "wrote dist/prma-connector-firefox-signed.xpi"
+fi
