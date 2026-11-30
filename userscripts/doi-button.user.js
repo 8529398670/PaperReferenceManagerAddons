@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DOI Button
 // @namespace    asdf
-// @version      0.23
+// @version      0.24
 // @description  Adds DOI Buttons
 // @author       asdf
 // @grant        GM.xmlHttpRequest
@@ -239,7 +239,7 @@
 "use strict";
 
 /* ---------------- CONFIG ---------------- */
-const SCIHUB_BASE = "https://sci-hub.st/";
+const SCIHUB_BASE = "https://sci-hub.ru/";
 const WSU_PROXY   = "https://doi-org.ezproxy.libraries.wright.edu/";          // DOI form
 const WSU_LOGIN   = "https://login.ezproxy.libraries.wright.edu/login?url=";  // raw-URL form
 // The Paper Reference Manager server, and an API key minted on its API keys
