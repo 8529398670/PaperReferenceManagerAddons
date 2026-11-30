@@ -40,7 +40,7 @@ const SummariesView = {
       if ( data.state === "failed" && data.error && data.key === this.paperKey ) Dom.toast( data.error , "error" );
       soon();
     } );
-    window.addEventListener( "hashchange" , () => { if ( Nav.current() === "summaries" ) this.loadRollup(); } );
+    window.addEventListener( "nav" , () => { if ( Nav.current() === "summaries" ) this.loadRollup(); } );
     this.loadStatus().then( () => { if ( Nav.current() === "summaries" ) this.loadRollup(); } );
   },
 
@@ -98,7 +98,7 @@ const SummariesView = {
     const text = ( value ) => Dom.el( "div" , { class: "small rollup-cell" , text: value || "" } );
     const columns = [
       { id: "title" , label: "table.col_title" , sort: true , firstDesc: false , lock: true , width: 18 , cell: ( row ) => Dom.el( "a" , {
-        class: "paper-title" , text: row.title , attrs: { href: "#paper/" + encodeURIComponent( row.key ) } } ) },
+        class: "paper-title" , text: row.title , attrs: { href: "/paper/" + encodeURIComponent( row.key ) } } ) },
       { id: "year" , label: "table.col_year" , sort: true , align: "end" , width: 5 , cell: ( row ) => row.year || "" },
       { id: "hashtags" , label: "summaries.col_hashtags" , width: 12 , cell: ( row ) => text( row.hashtags ) },
     ];

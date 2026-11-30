@@ -61,19 +61,27 @@ const App = {
 
   renderSignedOut() {
     Dom.show( Dom.get( "signed-out" ) , true );
-    // A failed login lands here with ?login=invalid rather than explaining
-    // what was wrong with the link -- see routes/auth.go.
-    const params = new URLSearchParams( window.location.search );
-    if ( params.get( "login" ) === "invalid" ) {
+    // A failed login lands here on /signed-out/invalid rather than explaining
+    // what was wrong with the link -- see routes/auth.go. A sign-in that took
+    // too long is /signed-out/expired, a session that ended /signed-out/ended.
+    const reason = this.signedOutReason();
+    if ( reason === "invalid" ) {
       const banner = Dom.get( "invalid-link" );
       if ( I18n.get( "signed_out.invalid_link" ) !== "" ) Dom.show( banner , true );
     }
-    if ( params.get( "login" ) === "expired" ) {
+    if ( reason === "expired" ) {
       Dom.show( Dom.get( "sign-in-expired" ) , I18n.get( "signed_out.sign_in_expired" ) !== "" );
     }
-    if ( params.get( "login" ) === "ended" ) {
+    if ( reason === "ended" ) {
       Dom.show( Dom.get( "session-ended" ) , I18n.get( "signed_out.session_ended" ) !== "" );
     }
+  },
+
+  // "ended" on /signed-out/ended, "" anywhere else. The ?login=<reason> of
+  // older links still counts.
+  signedOutReason() {
+    const match = /^\/signed-out\/([a-z]+)\/?$/.exec( window.location.pathname );
+    return match ? match[ 1 ] : new URLSearchParams( window.location.search ).get( "login" ) || "";
   },
 
   // A login link is /login/<credential>, and the server answers it with this
@@ -118,7 +126,7 @@ const App = {
         window.location.replace( "/" );
       } catch ( error ) {
         if ( error.status === 400 ) {
-          window.location.replace( "/?login=invalid" );
+          window.location.replace( "/signed-out/invalid" );
           return;
         }
         // Anything else (rate limited, network) leaves the link unspent,

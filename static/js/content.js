@@ -176,7 +176,7 @@ const Content = {
     const k = encodeURIComponent( key );
     if ( what === "montage" ) return "/api/figures/image?n=0&key=" + k;
     if ( what === "md" || what === "methods" ) return "/api/paper/text?part=" + what + "&key=" + k;
-    return "#paper/" + k + "/" + what;
+    return "/paper/" + k + "/" + what;
   },
 
   // A badge that opens what it names (href from Content.href); a file opens
@@ -254,7 +254,7 @@ const Content = {
     const link = Dom.el( "a" , {
       class: "paper-title paper-title-link",
       text: paper.title || paper.key,
-      attrs: { href: "#paper/" + encodeURIComponent( paper.key ) },
+      attrs: { href: "/paper/" + encodeURIComponent( paper.key ) },
     } );
     link.addEventListener( "click" , () => {
       PaperView.context = context || null;

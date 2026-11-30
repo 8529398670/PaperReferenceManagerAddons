@@ -33,7 +33,7 @@ const Missing = {
       event.preventDefault();
       this.confirmAdd().catch( ( error ) => Dom.toast( error.message , "error" ) );
     } );
-    Dom.onPress( Dom.get( "missing-clear-paper" ) , () => { window.location.hash = "#missing"; } );
+    Dom.onPress( Dom.get( "missing-clear-paper" ) , () => { Nav.go( "/missing" ); } );
     this.works = new DataTable( {
       name: "missing",
       holder: Dom.get( "missing-works" ),
@@ -55,7 +55,7 @@ const Missing = {
     this.paintFilter = DataTable.filters( Dom.get( "missing-filter" ) ,
       () => ( Dom.get( "missing-show-skipped" ).checked ? 1 : 0 ),
       () => { Dom.get( "missing-show-skipped" ).checked = false; this.refresh(); } );
-    window.addEventListener( "hashchange" , () => this.route() );
+    window.addEventListener( "nav" , () => this.route() );
     // The pool grows as OpenAlex results land; refetch when the screen is
     // looked at, and live while it is (not mid-scroll, which would lose pages).
     const refresh = Content.throttle( () => {
@@ -70,7 +70,7 @@ const Missing = {
   },
 
   route( first ) {
-    const hash = window.location.hash.replace( /^#/ , "" );
+    const hash = Nav.route();
     if ( hash.split( "/" )[ 0 ] !== "missing" ) return;
     let paper = "";
     if ( hash.startsWith( "missing/" ) ) {
@@ -242,7 +242,7 @@ const Missing = {
     if ( !paper ) return;
     const link = Dom.get( "missing-paper-link" );
     Dom.text( link , paper.title || paper.key );
-    link.setAttribute( "href" , "#paper/" + encodeURIComponent( paper.key ) );
+    link.setAttribute( "href" , "/paper/" + encodeURIComponent( paper.key ) );
   },
 
   links( work ) {

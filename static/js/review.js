@@ -70,14 +70,14 @@ const ReviewView = {
     };
     Content.on( "paper" , ( data ) => { if ( data.stage === "review" ) soon.library(); } );
     Content.on( "review_pool" , () => soon.missing() );
-    window.addEventListener( "hashchange" , () => this.route() );
+    window.addEventListener( "nav" , () => this.route() );
     this.route();
   },
 
-  // #review or #review/missing: which pool, loaded when first shown.
+  // /review or /review/missing: which pool, loaded when first shown.
   route() {
     if ( Nav.current() !== "review" ) return;
-    const pool = window.location.hash.replace( /^#/ , "" ).split( "/" )[ 1 ] === "missing" ? "missing" : "library";
+    const pool = Nav.route().split( "/" )[ 1 ] === "missing" ? "missing" : "library";
     if ( pool !== this.pool ) {
       this.pool = pool;
       this.open.clear();

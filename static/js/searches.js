@@ -43,7 +43,7 @@ const Searches = {
       columns: this.columns(),
       sort: [ { col: "rank" , desc: false } ],
     } );
-    window.addEventListener( "hashchange" , () => { if ( Nav.current() === "searches" && !this.loaded ) this.load(); } );
+    window.addEventListener( "nav" , () => { if ( Nav.current() === "searches" && !this.loaded ) this.load(); } );
     if ( Nav.current() === "searches" ) this.load();
   },
 
@@ -295,7 +295,7 @@ const Searches = {
       { id: "conn" , label: "missing.col_conn" , sort: true , align: "end" , width: 7 , when: () => !library() , cell: ( row ) => String( row.conn || 0 ) },
       { id: "title" , label: "table.col_title" , sort: true , firstDesc: false , flex: true , lock: true , width: 22 , cell: ( row ) => (
         library()
-          ? Dom.el( "a" , { class: "paper-title" , text: row.title || row.key , attrs: { href: "#paper/" + encodeURIComponent( row.key ) } } )
+          ? Dom.el( "a" , { class: "paper-title" , text: row.title || row.key , attrs: { href: "/paper/" + encodeURIComponent( row.key ) } } )
           : Dom.el( "span" , { class: "paper-title" , text: row.title || row.wid } )
       ) },
       { id: "authors" , label: "table.col_authors" , width: 12 , cellClass: "small" , cell: ( row ) => PaperLinks.authors( row.authors ) },

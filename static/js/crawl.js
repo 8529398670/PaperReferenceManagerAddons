@@ -182,7 +182,7 @@ const CrawlView = {
         const how = I18n.get( row.how === "cites" ? "crawl.how_cites" : "crawl.how_cited_by" );
         const title = row.from_title || row.from;
         const target = row.from_key
-          ? Dom.el( "a" , { text: title , attrs: { href: "#paper/" + encodeURIComponent( row.from_key ) } } )
+          ? Dom.el( "a" , { text: title , attrs: { href: "/paper/" + encodeURIComponent( row.from_key ) } } )
           : Dom.el( "span" , { text: title } );
         return Dom.el( "span" , { children: [ Dom.el( "span" , { text: how + " " } ) , target ] } );
       } },

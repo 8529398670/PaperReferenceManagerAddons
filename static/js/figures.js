@@ -78,7 +78,7 @@ const FiguresView = {
     Content.on( "paper" , ( data ) => {
       if ( data.stage === "figures" && data.state === "done" ) soon();
     } );
-    window.addEventListener( "hashchange" , () => {
+    window.addEventListener( "nav" , () => {
       if ( Nav.current() === "figures" && ( this.stale || !this.answer ) ) this.reload();
     } );
     if ( Nav.current() === "figures" ) this.reload();

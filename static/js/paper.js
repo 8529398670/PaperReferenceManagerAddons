@@ -20,7 +20,7 @@ const PaperView = {
 
   init() {
     Dom.show( Dom.get( "paper-panel" ) , true );
-    window.addEventListener( "hashchange" , () => this.route() );
+    window.addEventListener( "nav" , () => this.route() );
     const reload = Content.throttle( () => this.load( false ) , 3000 );
     Content.on( "paper" , ( data ) => {
       if ( data.key !== this.key || Nav.current() !== "paper" ) return;
@@ -31,10 +31,10 @@ const PaperView = {
     this.route();
   },
 
-  // #paper/<key>, or #paper/<key>/<card> to open it at one of its cards
+  // /paper/<key>, or /paper/<key>/<card> to open it at one of its cards
   // (network, stages, figures, sections, found): the badges link there.
   keyOfHash() {
-    const hash = window.location.hash.replace( /^#/ , "" );
+    const hash = Nav.route();
     if ( !hash.startsWith( "paper/" ) ) return "";
     try {
       return decodeURIComponent( hash.slice( "paper/".length ).split( "/" )[ 0 ] );
@@ -44,7 +44,7 @@ const PaperView = {
   },
 
   cardOfHash() {
-    const hash = window.location.hash.replace( /^#/ , "" );
+    const hash = Nav.route();
     return hash.startsWith( "paper/" ) ? hash.slice( "paper/".length ).split( "/" )[ 1 ] || "" : "";
   },
 
@@ -157,7 +157,7 @@ const PaperView = {
         if ( index ) on.appendChild( document.createTextNode( ", " ) );
         on.appendChild( Dom.el( "a" , {
           text: I18n.get( "paper.on_list" ).replace( "{name}" , () => list.name ).replace( "{position}" , list.position ),
-          attrs: { href: "#lists/" + encodeURIComponent( list.slug ) },
+          attrs: { href: "/lists/" + encodeURIComponent( list.slug ) },
         } ) );
       } );
     }
@@ -171,7 +171,7 @@ const PaperView = {
     Dom.get( "paper-prev" ).disabled = index === 0;
     Dom.get( "paper-next" ).disabled = index === context.keys.length - 1;
     const back = Dom.get( "paper-back" );
-    back.setAttribute( "href" , "#lists/" + encodeURIComponent( context.slug ) );
+    back.setAttribute( "href" , "/lists/" + encodeURIComponent( context.slug ) );
     Dom.text( back , I18n.get( "paper.back_to" ).replace( "{name}" , () => context.name ).replace( "{n}" , index + 1 ).replace( "{total}" , context.keys.length ) );
   },
 
@@ -179,7 +179,7 @@ const PaperView = {
     const context = this.context;
     if ( !context ) return;
     const next = context.keys[ context.keys.indexOf( this.key ) + delta ];
-    if ( next ) window.location.hash = "#paper/" + encodeURIComponent( next );
+    if ( next ) Nav.go( "/paper/" + encodeURIComponent( next ) );
   },
 
   drawStages( stages , worker ) {
@@ -277,7 +277,7 @@ const PaperView = {
     ] } ) );
     holder.appendChild( Dom.el( "a" , {
       class: "btn btn-outline-primary btn-sm",
-      attrs: { href: "#missing/" + encodeURIComponent( paper.key ) },
+      attrs: { href: "/missing/" + encodeURIComponent( paper.key ) },
       children: [ Dom.el( "i" , { class: "bi bi-diagram-3" , attrs: { "aria-hidden": "true" } } ) , Dom.el( "span" , { text: " " + I18n.get( "paper.network_missing" ) } ) ],
     } ) );
   },

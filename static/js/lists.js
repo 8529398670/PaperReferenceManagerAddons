@@ -76,7 +76,7 @@ const Lists = {
       this.draw();
     } );
     this.compactOnScroll();
-    window.addEventListener( "hashchange" , () => {
+    window.addEventListener( "nav" , () => {
       // After Nav has shown the screen, so the board has its size.
       if ( this.drawLater && Nav.current() === "lists" ) setTimeout( () => this.draw() , 0 );
     } );
@@ -263,7 +263,7 @@ const Lists = {
     const view = this.view;
     if ( !view ) return;
     // Not while another screen shows: the board is drawn when it is next
-    // opened (the hashchange in init), so the Library is not kept waiting.
+    // opened (the nav event in init), so the Library is not kept waiting.
     if ( Nav.current() !== "lists" ) {
       this.drawLater = true;
       return;

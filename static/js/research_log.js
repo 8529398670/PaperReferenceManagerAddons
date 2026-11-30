@@ -106,7 +106,7 @@ const ResearchLog = {
       { id: "date" , label: "research_log.col_date" , sort: true , width: 7 , cellClass: "small" , value: ( p ) => this.dateValue( p.date ) , cell: ( p ) => p.date || "" },
       { id: "title" , label: "table.col_title" , sort: true , firstDesc: false , flex: true , lock: true , width: 22 , cell: ( p ) => (
         p.key
-          ? Dom.el( "a" , { class: "paper-title" , text: p.title , attrs: { href: "#paper/" + encodeURIComponent( p.key ) } } )
+          ? Dom.el( "a" , { class: "paper-title" , text: p.title , attrs: { href: "/paper/" + encodeURIComponent( p.key ) } } )
           : Dom.el( "span" , { class: "paper-title" , text: p.title } )
       ) },
       { id: "doi" , label: "research_log.col_doi" , sort: true , width: 12 , cellClass: "small text-break" , cell: ( p ) => (
@@ -131,7 +131,7 @@ const ResearchLog = {
         } );
         const look = Dom.el( "a" , {
           class: "btn btn-outline-secondary btn-sm",
-          attrs: { href: "#missing" , title: I18n.get( "research_log.open_missing" ) , "aria-label": I18n.get( "research_log.open_missing" ) },
+          attrs: { href: "/missing" , title: I18n.get( "research_log.open_missing" ) , "aria-label": I18n.get( "research_log.open_missing" ) },
           children: [ Dom.el( "i" , { class: "bi bi-search-heart" , attrs: { "aria-hidden": "true" } } ) ],
           on: { click: () => { Dom.get( "missing-search" ).value = p.doi || '"' + p.title + '"'; Missing.tab = "all"; Missing.dirty = true; } },
         } );

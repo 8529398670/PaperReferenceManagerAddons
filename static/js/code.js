@@ -48,7 +48,7 @@ const CodeView = {
     } , 30000 );
     Content.on( "enrich" , soon );
     Content.on( "paper" , ( data ) => { if ( data.stage === "code" || data.stage === "review" ) soon(); } );
-    window.addEventListener( "hashchange" , () => {
+    window.addEventListener( "nav" , () => {
       if ( Nav.current() === "code" && ( this.stale || !this.loaded ) ) this.load();
     } );
     if ( Nav.current() === "code" ) this.load();
@@ -203,13 +203,13 @@ const CodeView = {
   reviewCell( state ) {
     if ( !state ) return Dom.el( "span" , { class: "text-body-secondary" , text: "–" , attrs: { title: I18n.get( "code.review_none_title" ) } } );
     const tone = { included: "text-bg-success" , borderline: "text-bg-warning" , excluded: "text-bg-secondary" , failed: "text-bg-danger" }[ state ] || "text-bg-light border";
-    return Dom.el( "a" , { class: "badge text-decoration-none " + tone , text: I18n.get( "code.review_" + state ) , attrs: { href: "#review" } } );
+    return Dom.el( "a" , { class: "badge text-decoration-none " + tone , text: I18n.get( "code.review_" + state ) , attrs: { href: "/review" } } );
   },
 
   listsCell( lists ) {
     return Dom.el( "span" , { class: "small" , children: lists.map( ( list , index ) => Dom.el( "span" , { children: [
       index ? document.createTextNode( ", " ) : null,
-      Dom.el( "a" , { text: list.name + " #" + list.position , attrs: { href: "#lists/" + encodeURIComponent( list.slug ) } } ),
+      Dom.el( "a" , { text: list.name + " #" + list.position , attrs: { href: "/lists/" + encodeURIComponent( list.slug ) } } ),
     ].filter( Boolean ) } ) ) } );
   },
 

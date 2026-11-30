@@ -11,7 +11,7 @@ const ListManage = {
 
   init( lists ) {
     this.lists = lists;
-    window.addEventListener( "hashchange" , () => this.fromHash() );
+    window.addEventListener( "nav" , () => this.fromHash() );
     Dom.onPress( Dom.get( "list-copy-to" ) , () => this.copyTo() );
   },
 
@@ -19,10 +19,10 @@ const ListManage = {
     return "/api/lists/" + encodeURIComponent( slug ) + ( tail || "" );
   },
 
-  // ---- links: #lists/<slug> ---------------------------------------------------------
+  // ---- links: /lists/<slug> ---------------------------------------------------------
 
   hashSlug() {
-    const match = window.location.hash.match( /^#lists\/(.+)$/ );
+    const match = Nav.route().match( /^lists\/(.+)$/ );
     if ( !match ) return null;
     try {
       return decodeURIComponent( match[ 1 ] );
@@ -35,14 +35,13 @@ const ListManage = {
   // can be copied, bookmarked or reloaded. replaceState: switching lists is
   // not a browser history step.
   showInHash( slug ) {
-    if ( !/^#lists(\/|$)/.test( window.location.hash ) ) return;
-    const want = "#lists/" + encodeURIComponent( slug );
-    if ( window.location.hash !== want ) window.history.replaceState( null , "" , want );
+    if ( !/^lists(\/|$)/.test( Nav.route() ) ) return;
+    Nav.replace( "/lists/" + encodeURIComponent( slug ) );
   },
 
   fromHash() {
     const slug = this.hashSlug();
-    if ( window.location.hash === "#lists" && this.lists.slug ) this.showInHash( this.lists.slug );
+    if ( Nav.route() === "lists" && this.lists.slug ) this.showInHash( this.lists.slug );
     if ( !slug || slug === this.lists.slug ) return;
     this.lists.open( slug ).catch( ( error ) => this.cannotOpen( error ) );
   },
@@ -54,7 +53,7 @@ const ListManage = {
 
   link() {
     const slug = this.lists.slug;
-    const text = window.location.origin + window.location.pathname + "#lists/" + encodeURIComponent( slug );
+    const text = window.location.origin + "/lists/" + encodeURIComponent( slug );
     this.lists.copy( text ).then( () => Dom.toast( I18n.get( "lists.link_copied" ) , "ok" ) ).catch( () => {} );
   },
 

@@ -60,7 +60,7 @@ const StatusView = {
       counts();
     };
     Content.on( "queue" , later );
-    window.addEventListener( "hashchange" , () => {
+    window.addEventListener( "nav" , () => {
       if ( Nav.current() === "status" && ( this.stale || !this.counts ) ) this.load();
     } );
     if ( Nav.current() === "status" ) this.load();

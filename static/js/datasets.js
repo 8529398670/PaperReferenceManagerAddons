@@ -69,7 +69,7 @@ const DatasetsView = {
     } , 30000 );
     Content.on( "enrich" , soon );
     Content.on( "paper" , ( data ) => { if ( data.stage === "datasets" || data.stage === "review" ) soon(); } );
-    window.addEventListener( "hashchange" , () => {
+    window.addEventListener( "nav" , () => {
       if ( Nav.current() === "datasets" && ( this.stale || !this.loaded ) ) this.load();
     } );
     if ( Nav.current() === "datasets" ) this.load();
@@ -253,7 +253,7 @@ const DatasetsView = {
       { id: "data" , label: "datasets.col_data" , width: 24 , sort: true , value: ( row ) => row.data.length + row.names.length ,
         cell: ( row ) => this.dataCell( row ) , text: ( row ) => row.data.map( ( link ) => link.url ).concat( row.names.map( ( n ) => n.name ) ).join( "\n" ) },
       { id: "code" , label: "datasets.col_code" , sort: true , align: "end" , width: 5 , value: ( row ) => row.code_n || null ,
-        cell: ( row ) => row.code_n ? Dom.el( "a" , { text: String( row.code_n ) , attrs: { href: "#code" , title: I18n.get( "datasets.code_link_title" ) } , on: { click: () => this.showCode( row ) } } ) : "" ,
+        cell: ( row ) => row.code_n ? Dom.el( "a" , { text: String( row.code_n ) , attrs: { href: "/code" , title: I18n.get( "datasets.code_link_title" ) } , on: { click: () => this.showCode( row ) } } ) : "" ,
         text: ( row ) => row.code_n || "" },
       { id: "lists" , label: "datasets.col_list" , width: 10 , sort: true , value: ( row ) => row.lists.length || null , cell: ( row ) => CodeView.listsCell( row.lists ) ,
         text: ( row ) => row.lists.map( ( l ) => l.name + " #" + l.position ).join( ", " ) },

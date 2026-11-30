@@ -51,7 +51,7 @@ const ReviewRules = {
     this.checkSoon = Content.throttle( () => this.check() , 600 );
     const progress = Content.throttle( () => this.loadProgress() , 4000 );
     Content.on( "queue" , () => { if ( Nav.current() === "review-rules" ) progress(); } );
-    window.addEventListener( "hashchange" , () => {
+    window.addEventListener( "nav" , () => {
       if ( Nav.current() === "review-rules" && !this.snap ) this.load();
     } );
     window.addEventListener( "beforeunload" , ( event ) => {
@@ -428,7 +428,7 @@ const ReviewRules = {
       const link = Dom.el( "a" , {
         class: "nav-link" + ( tab === this.tab ? " active" : "" ),
         text: this.t( "tab_" + tab ),
-        attrs: Object.assign( { href: "#review-rules" , "data-rr-tab": tab } , tab === this.tab ? { "aria-current": "true" } : {} ),
+        attrs: Object.assign( { href: "/review-rules" , "data-rr-tab": tab } , tab === this.tab ? { "aria-current": "true" } : {} ),
         on: { click: ( event ) => { event.preventDefault(); this.show( tab ); } },
       } );
       list.appendChild( Dom.el( "li" , { class: "nav-item" , children: [ link ] } ) );
