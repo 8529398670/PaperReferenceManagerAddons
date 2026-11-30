@@ -1,0 +1,108 @@
+// PRMA Citations for Google Docs: the connection, the text, and the server
+// functions the add-on's pages call through google.script.run.
+//
+// Everyone runs their own Paper Reference Manager, so the add-on carries no
+// address. Each person enters their PRMA's address and an API key once, in
+// Style & settings; both are kept in their own user properties for this
+// add-on (with their Google account, in every document), never in a
+// document.
+//
+// The calls to PRMA are made by the add-on's pages, in the person's browser
+// (Client.html), not by Apps Script: a published add-on's own fetches can
+// only reach addresses fixed in its manifest. PRMA lets those pages in with
+// a narrow CORS rule (GdocsCors in app/core/middleware.py). Apps Script only
+// reads and writes the document.
+"use strict";
+
+const SERVER_PROP = "prma.server";
+const KEY_PROP = "prma.apiKey";
+const SERVER_PATTERN = /^https:\/\/[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$/;
+const API_KEY_PATTERN = /^[\x21-\x7e]{8,500}$/;
+
+// -- text (STRINGS: language.yaml's gdocs block, in the generated Strings.js) --
+
+function t_( key , values ) {
+  let node = STRINGS;
+  String( key ).split( "." ).forEach( function ( part ) { node = node && typeof node === "object" ? node[ part ] : undefined; } );
+  let text = typeof node === "string" ? node : "";
+  Object.keys( values || {} ).forEach( function ( name ) { text = text.split( "{" + name + "}" ).join( String( values[ name ] ) ); } );
+  return text;
+}
+
+// -- the connection ------------------------------------------------------------------
+
+function connection_() {
+  const props = PropertiesService.getUserProperties();
+  return { server: props.getProperty( SERVER_PROP ) || "" , key: props.getProperty( KEY_PROP ) || "" };
+}
+
+function connected_() {
+  const now = connection_();
+  return Boolean( now.server && now.key );
+}
+
+// The address as PRMA's origin: https, a host name, maybe a port, no path.
+function cleanServer_( value ) {
+  const server = String( value || "" ).trim().replace( /\/+$/ , "" );
+  if ( !SERVER_PATTERN.test( server ) ) throw new Error( t_( "errors.bad_server" ) );
+  return server.toLowerCase();
+}
+
+// -- what the pages call (google.script.run) ---------------------------------------
+
+// The person's own address and key, for their own page to call PRMA with.
+function connection() {
+  return connection_();
+}
+
+// Saves the address, and the key unless it is left blank (keep the one
+// saved). Returns whether both are now set.
+function saveConnection( server , key ) {
+  const props = PropertiesService.getUserProperties();
+  const clean = cleanServer_( server );
+  const newKey = String( key || "" ).trim();
+  if ( newKey ) {
+    if ( !API_KEY_PATTERN.test( newKey ) ) throw new Error( t_( "errors.bad_key" ) );
+    props.setProperty( KEY_PROP , newKey );
+  } else if ( !props.getProperty( KEY_PROP ) ) {
+    throw new Error( t_( "errors.bad_key" ) );
+  }
+  props.setProperty( SERVER_PROP , clean );
+  return connected_();
+}
+
+function forgetConnection() {
+  const props = PropertiesService.getUserProperties();
+  props.deleteProperty( KEY_PROP );
+  props.deleteProperty( SERVER_PROP );
+  return true;
+}
+
+function sidebarState() {
+  const now = connection_();
+  return { server: now.server , hasKey: Boolean( now.key ) , style: docStyle_() };
+}
+
+function setDocStyle( style ) {
+  saveDocStyle_( String( style || "" ).slice( 0 , 200 ) );
+  return true;
+}
+
+// The two halves of a refresh, with PRMA asked in between by the page.
+function docClusters() {
+  return docClusters_();
+}
+
+function applyRender( reply , asked ) {
+  return applyRender_( reply , asked );
+}
+
+// The picker's Insert: the style first when the document had none, then
+// the citation as a placeholder; the picker then refreshes the document.
+function insertCitation( keys , style , editId , editName ) {
+  const clean = cleanKeys_( keys );
+  if ( !clean.length ) throw new Error( t_( "errors.no_papers" ) );
+  if ( style ) saveDocStyle_( String( style ).slice( 0 , 200 ) );
+  placeCitation_( clean , editId ? String( editId ) : "" , editName ? String( editName ) : "" );
+  return true;
+}

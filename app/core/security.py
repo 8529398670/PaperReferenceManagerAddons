@@ -205,7 +205,8 @@ def resolve_actor(store: Store, cfg: Config, cookies: dict[str, str], authorizat
 
     The CSRF rule below stays sound: a header is never ambient -- a page on
     another site cannot add one without a CORS preflight this server does not
-    answer -- and a request that skips the token check by carrying a key
+    answer (the one exception, GdocsCors in app/core/middleware.py, allows
+    only Google's add-on sandbox, and never with cookies) -- and a request that skips the token check by carrying a key
     needed that key to begin with."""
     if _has_bearer(authorization):
         return _resolve_api_key(store, cfg, authorization)

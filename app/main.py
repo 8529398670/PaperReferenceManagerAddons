@@ -23,7 +23,7 @@ from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 from app.core import assets, bootstrap, config, config_live, db, graceful, housekeeping, jobs, language, live_reload, logs, server_lock
 from app.core import sse
 from app.core.maintenance import Maintenance
-from app.core.middleware import EXCEPTION_HANDLERS, AppVersion, NoStore, RateLimit, SecurityHeaders
+from app.core.middleware import EXCEPTION_HANDLERS, AppVersion, GdocsCors, NoStore, RateLimit, SecurityHeaders
 from app.core.request_id import RequestID
 from app.core.request_log import RequestLog
 from app.core.security import LoadActor, ViewOnly
@@ -227,6 +227,7 @@ def build_app(
             Middleware(SecurityHeaders, settings=settings),
             Middleware(RequestBodyLimitMiddleware, max_body_size=cfg.body_limit_bytes),
             Middleware(RateLimit, settings=settings, logger=logger),
+            Middleware(GdocsCors),
             Middleware(LoadActor, store=store, settings=settings),
             Middleware(RequestLog, settings=settings, logger=logger),
             Middleware(ViewOnly),

@@ -2070,7 +2070,7 @@
         "readOnlyHint": true,
         "title": "Cite a whole document"
       },
-      "description": "A document's citations rendered together, as a word processor needs them: numeric styles number papers by first appearance and reuse the number, several papers cited at one place make one citation, papers that would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. Papers come from your library (the same one GET /api/papers searches). The Word add-in (/word/) calls this.",
+      "description": "A document's citations rendered together, as a word processor needs them: numeric styles number papers by first appearance and reuse the number, several papers cited at one place make one citation, papers that would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. Papers come from your library (the same one GET /api/papers searches). The Word add-in (/word/) and the Google Docs add-on call this.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -2083,6 +2083,10 @@
               "type": "array"
             },
             "type": "array"
+          },
+          "format": {
+            "description": "\"runs\" also gives each citation and bibliography entry as runs, [{text, italic, bold, superscript, subscript, smallCaps}], for a client that cannot parse HTML (the Google Docs add-on). Default: html only.",
+            "type": "string"
           },
           "style": {
             "description": "A CSL style from GET /api/cite/styles. Default: library.cite_style.",

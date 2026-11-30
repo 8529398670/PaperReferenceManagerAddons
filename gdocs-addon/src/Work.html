@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+<head>
+  <base target="_top" />
+  <meta charset="utf-8" />
+  <?!= include_( "Style" ) ?>
+</head>
+<body>
+  <main class="page">
+    <p id="status" role="status"></p>
+    <ul id="missing" class="small" hidden></ul>
+    <div class="bar">
+      <span class="grow"></span>
+      <button id="close" type="button" data-t="work.close" hidden></button>
+    </div>
+  </main>
+  <script type="application/json" id="boot"><?!= boot ?></script>
+  <?!= include_( "Client" ) ?>
+  <script>
+  // The menu's Refresh and Insert bibliography: renders the document, then
+  // closes itself, or stays open to say what went wrong or what is missing.
+  "use strict";
+
+  async function run() {
+    Prma.apply( document );
+    const close = document.getElementById( "close" );
+    close.addEventListener( "click" , function () { google.script.host.close(); } );
+    if ( !BOOT.connected ) {
+      Prma.status( "status" , Prma.t( "errors.no_key" ) , false );
+      close.hidden = false;
+      return;
+    }
+    Prma.status( "status" , Prma.t( "pane.working" ) );
+    try {
+      const out = await Prma.refresh();
+      if ( !( out.missing || [] ).length ) {
+        google.script.host.close();
+        return;
+      }
+      Prma.status( "status" , Prma.t( "work.missing" , { citations: out.count } ) , false );
+      const list = document.getElementById( "missing" );
+      out.missing.forEach( function ( key ) { list.appendChild( Prma.el( "li" , "" , key ) ); } );
+      list.hidden = false;
+    } catch ( error ) {
+      Prma.status( "status" , error.message , false );
+    }
+    close.hidden = false;
+  }
+
+  run();
+  </script>
+</body>
+</html>

@@ -5,6 +5,7 @@ Then the route, the add-in's manifest and the /word/ headers."""
 from __future__ import annotations
 
 import unittest
+from typing import Any
 import xml.etree.ElementTree as ET
 
 from app.boards import cite
@@ -67,6 +68,18 @@ class RenderDocumentTest(unittest.TestCase):
         self.assertTrue(cite.render_document("chicago-fullnote-bibliography", [["ADAMS"]], RECORDS)["note"])
         self.assertEqual(cite.render_document("nature", [["ADAMS"]], RECORDS)["clusters"][0]["html"], "<sup>1</sup>")
 
+    def test_html_runs_keep_the_formatting(self) -> None:
+        plain = {"italic": False, "bold": False, "superscript": False, "subscript": False, "smallCaps": False}
+        self.assertEqual(cite.html_runs("<sup>1</sup>"), [{**plain, "text": "1", "superscript": True}])
+        runs = cite.html_runs('Adams J. <i>Gamma &amp; <i>Delta</i></i>. <span style="font-variant:small-caps;">Ed</span>')
+        # Italics inside italics come out upright, and join the plain text after them.
+        self.assertEqual([r["text"] for r in runs], ["Adams J. ", "Gamma & ", "Delta. ", "Ed"])
+        self.assertEqual([r["italic"] for r in runs], [False, True, False, False])
+        self.assertTrue(runs[3]["smallCaps"])
+        self.assertEqual(cite.html_runs(""), [])
+        # Unclosed or stray tags never lose text.
+        self.assertEqual("".join(r["text"] for r in cite.html_runs("a <b>b</i> c")), "a b c")
+
     def test_no_style_or_no_citations(self) -> None:
         out = cite.render_document("", [["ADAMS"]], RECORDS)
         self.assertEqual((texts(out), out["bibliography"]), ([""], []))
@@ -89,6 +102,13 @@ class CiteDocumentRouteTest(LibraryCase):
         self.assertEqual([c["text"] for c in out["clusters"]][:2], ["(1)", "(1,2)"])
         self.assertEqual([e["key"] for e in out["bibliography"]], [mindalign, woolrich])
         self.assertEqual(out["missing"], [nodoi["zkey"], "NOSUCHKEY"])
+        self.assertNotIn("runs", out["clusters"][0])
+        status, out = self.call("POST", "/api/cite/document", key=self.user_key, body={**body, "format": "runs"})
+        self.assertEqual(status, 200)
+        self.assertEqual("".join(r["text"] for r in out["clusters"][1]["runs"]), "(1,2)")
+        self.assertEqual(out["clusters"][3]["runs"], [])
+        self.assertTrue(all("runs" in e and e["runs"] for e in out["bibliography"]))
+        self.assertEqual(self.call("POST", "/api/cite/document", key=self.user_key, body={**body, "format": "rtf"})[0], 400)
 
     def test_unknown_style_falls_back_and_limits_hold(self) -> None:
         status, out = self.call("POST", "/api/cite/document", key=self.user_key, body={"style": "../etc/passwd", "clusters": [[WOOLRICH]]})
@@ -125,6 +145,38 @@ class WordAddinTest(LibraryCase):
         self.assertIn("frame-ancestors 'none'", page.headers["content-security-policy"])
         self.assertNotIn("appsforoffice", page.headers["content-security-policy"])
         self.assertEqual(page.headers["x-frame-options"], "DENY")
+
+
+GDOCS = "https://n-abc123def-0lu-script.googleusercontent.com"
+
+
+class GdocsCorsTest(LibraryCase):
+    """The Google Docs add-on calls the citation routes from Google's sandbox
+    origin, with an API key; nothing else gets CORS."""
+
+    def preflight(self, path: str, origin: str = GDOCS, method: str = "POST", headers: str = "authorization, content-type") -> Any:
+        return self.client.options(path, headers={"origin": origin, "access-control-request-method": method, "access-control-request-headers": headers})
+
+    def test_preflight_for_the_add_on_only(self) -> None:
+        ok = self.preflight("/api/cite/document")
+        self.assertEqual(ok.status_code, 204)
+        self.assertEqual(ok.headers["access-control-allow-origin"], GDOCS)
+        self.assertNotIn("access-control-allow-credentials", ok.headers)
+        self.assertEqual(self.preflight("/api/cite/document", headers="authorization, x-other").status_code, 403)
+        self.assertEqual(self.preflight("/api/cite/document", method="DELETE").status_code, 403)
+        for origin in ("https://evil.example", "https://x.googleusercontent.com", GDOCS + ".evil.example", "http://n-abc-script.googleusercontent.com"):
+            self.assertNotIn("access-control-allow-origin", self.preflight("/api/cite/document", origin=origin).headers)
+        self.assertNotIn("access-control-allow-origin", self.preflight("/api/account").headers)
+
+    def test_replies_readable_only_with_a_key(self) -> None:
+        with_key = self.client.get("/api/cite/styles", headers={"origin": GDOCS, "authorization": f"Bearer {self.user_key}"})
+        self.assertEqual(with_key.status_code, 200)
+        self.assertEqual(with_key.headers["access-control-allow-origin"], GDOCS)
+        self.assertIn("Origin", with_key.headers["vary"])
+        without = self.client.get("/api/cite/styles", headers={"origin": GDOCS})
+        self.assertNotIn("access-control-allow-origin", without.headers)
+        other = self.client.get("/api/cite/styles", headers={"origin": "https://evil.example", "authorization": f"Bearer {self.user_key}"})
+        self.assertNotIn("access-control-allow-origin", other.headers)
 
 
 if __name__ == "__main__":

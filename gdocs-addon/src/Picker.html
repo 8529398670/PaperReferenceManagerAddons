@@ -1,0 +1,225 @@
+<!doctype html>
+<html>
+<head>
+  <base target="_top" />
+  <meta charset="utf-8" />
+  <?!= include_( "Style" ) ?>
+</head>
+<body>
+  <main class="page">
+    <div id="style-step" class="note info" hidden>
+      <p class="small" style="margin: 0 0 6px" data-t="picker.style_first"></p>
+      <select id="style"></select>
+    </div>
+    <div id="no-key" class="note warn small" data-t="picker.no_key" hidden></div>
+    <input id="search" type="search" autocomplete="off" spellcheck="false" data-t-placeholder="picker.search_placeholder" />
+    <div id="chosen-box" class="chips" hidden>
+      <span class="small muted" data-t="picker.selected"></span>
+      <span id="chosen" class="chips"></span>
+    </div>
+    <div class="label" id="list-label"></div>
+    <ul id="papers"></ul>
+    <div class="bar">
+      <span id="hint" class="small muted grow" data-t="picker.hint"></span>
+      <button id="cancel" type="button" data-t="picker.cancel"></button>
+      <button id="insert" type="button" class="action" disabled></button>
+    </div>
+  </main>
+  <script type="application/json" id="boot"><?!= boot ?></script>
+  <?!= include_( "Client" ) ?>
+  <script>
+  // The Add/Edit citation dialog. Empty search: the papers added to the
+  // library most recently. Typing searches the library. Clicking a paper
+  // adds it to the citation; Enter (or Insert) places it and renders the
+  // document. When the document has no style yet, the style is picked here.
+  "use strict";
+
+  const Picker = {
+    chosen: [],          // keys, in citing order
+    known: {},           // key -> paper, for the chips
+    needStyle: false,
+    editing: false,
+    busy: false,
+    placed: false,
+    timer: 0,
+    asked: 0,
+
+    label( paper ) {
+      const line = Prma.paperLine( paper );
+      return line.who ? line.who : line.title;
+    },
+
+    drawChosen() {
+      const box = document.getElementById( "chosen" );
+      box.replaceChildren();
+      Picker.chosen.forEach( function ( key ) {
+        const chip = Prma.el( "span" , "chip" );
+        chip.appendChild( Prma.el( "span" , "" , Picker.label( Picker.known[ key ] || { key: key } ) ) );
+        const remove = Prma.el( "button" , "" , "×" );
+        remove.type = "button";
+        remove.setAttribute( "aria-label" , Prma.t( "picker.remove" ) );
+        remove.addEventListener( "click" , function () {
+          Picker.chosen = Picker.chosen.filter( function ( other ) { return other !== key; } );
+          Picker.drawChosen();
+          document.querySelectorAll( "#papers li.paper" ).forEach( function ( item ) {
+            if ( item.dataset.key === key ) item.classList.remove( "active" );
+          } );
+        } );
+        chip.appendChild( remove );
+        box.appendChild( chip );
+      } );
+      document.getElementById( "chosen-box" ).hidden = Picker.chosen.length === 0;
+      const button = document.getElementById( "insert" );
+      button.textContent = Prma.t( Picker.busy ? "picker.inserting" : Picker.editing ? "picker.update" : "picker.insert" );
+      button.disabled = Picker.busy || !Picker.ready();
+    },
+
+    ready() {
+      if ( Picker.needStyle && !document.getElementById( "style" ).value ) return false;
+      return Picker.chosen.length > 0;
+    },
+
+    drawPapers( papers , label ) {
+      document.getElementById( "list-label" ).textContent = label;
+      const list = document.getElementById( "papers" );
+      list.replaceChildren();
+      if ( !papers.length ) {
+        list.appendChild( Prma.el( "li" , "small muted" , Prma.t( "picker.no_results" ) ) );
+        return;
+      }
+      papers.forEach( function ( paper ) {
+        const id = Prma.paperId( paper );
+        if ( !id ) return;
+        Picker.known[ id ] = paper;
+        const line = Prma.paperLine( paper );
+        const item = Prma.el( "li" , "paper" );
+        item.tabIndex = 0;
+        item.dataset.key = id;
+        if ( Picker.chosen.includes( id ) ) item.classList.add( "active" );
+        item.appendChild( Prma.el( "div" , "paper-title" , line.title ) );
+        item.appendChild( Prma.el( "div" , "paper-meta" , [ line.who , line.journal ].filter( Boolean ).join( " · " ) ) );
+        function toggle() {
+          if ( Picker.chosen.includes( id ) ) {
+            Picker.chosen = Picker.chosen.filter( function ( key ) { return key !== id; } );
+            item.classList.remove( "active" );
+          } else {
+            Picker.chosen.push( id );
+            item.classList.add( "active" );
+          }
+          Picker.drawChosen();
+          document.getElementById( "search" ).focus();
+        }
+        item.addEventListener( "click" , toggle );
+        item.addEventListener( "keydown" , function ( event ) {
+          if ( event.key === " " ) {
+            event.preventDefault();
+            toggle();
+          }
+        } );
+        list.appendChild( item );
+      } );
+    },
+
+    async load( query ) {
+      const ticket = ++Picker.asked;
+      document.getElementById( "list-label" ).textContent = Prma.t( "picker.loading" );
+      try {
+        let papers;
+        if ( !query ) {
+          papers = ( await Prma.api( "/api/papers/recent?limit=30" ) ).papers;
+        } else {
+          const q = encodeURIComponent( query.slice( 0 , 300 ) );
+          papers = ( await Prma.api( "/api/papers?limit=25&q=" + q ) ).papers;
+          // A half-remembered title, typos and all, or a DOI.
+          if ( !papers.length ) papers = ( await Prma.api( "/api/papers?limit=25&mode=title&q=" + q ) ).papers;
+        }
+        if ( ticket !== Picker.asked ) return;
+        Picker.drawPapers( papers || [] , Prma.t( query ? "picker.results" : "picker.recent" ) );
+      } catch ( error ) {
+        if ( ticket !== Picker.asked ) return;
+        document.getElementById( "list-label" ).textContent = error.message;
+      }
+    },
+
+    async loadStyles() {
+      const select = document.getElementById( "style" );
+      select.replaceChildren( new Option( Prma.t( "pane.style_none" ) , "" ) );
+      try {
+        const reply = await Prma.api( "/api/cite/styles" );
+        reply.styles.filter( function ( style ) { return style.ok; } ).forEach( function ( style ) { select.appendChild( new Option( style.title , style.id ) ); } );
+        if ( reply.default ) select.value = reply.default;
+      } catch ( error ) {
+        // load() shows the error.
+      }
+      Picker.drawChosen();
+    },
+
+    async loadChosen() {
+      await Promise.all( Picker.chosen.map( async function ( key ) {
+        try {
+          Picker.known[ key ] = ( await Prma.api( "/api/paper?key=" + encodeURIComponent( key ) ) ).paper;
+        } catch ( error ) {
+          Picker.known[ key ] = { key: key , title: key };
+        }
+      } ) );
+      Picker.drawChosen();
+    },
+
+    async submit() {
+      if ( Picker.busy || !Picker.ready() ) return;
+      Picker.busy = true;
+      Picker.drawChosen();
+      const style = Picker.needStyle ? document.getElementById( "style" ).value : "";
+      try {
+        // Placed once only: a retry after a failed render only renders.
+        if ( !Picker.placed ) {
+          await Prma.call( "insertCitation" , Picker.chosen.slice() , style , BOOT.editId || "" , BOOT.editName || "" );
+          Picker.placed = true;
+        }
+        await Prma.refresh();
+        google.script.host.close();
+      } catch ( error ) {
+        Picker.busy = false;
+        Picker.drawChosen();
+        const hint = document.getElementById( "hint" );
+        hint.textContent = error.message;
+        hint.classList.add( "bad" );
+      }
+    },
+
+    start() {
+      Prma.apply( document );
+      Picker.chosen = ( BOOT.keys || [] ).filter( function ( key ) { return Prma.KEY_PATTERN.test( key ); } );
+      Picker.editing = Picker.chosen.length > 0;
+      Picker.needStyle = Boolean( BOOT.needStyle );
+      document.getElementById( "style-step" ).hidden = !Picker.needStyle;
+      document.getElementById( "no-key" ).hidden = Boolean( BOOT.connected );
+      const search = document.getElementById( "search" );
+      search.addEventListener( "input" , function () {
+        window.clearTimeout( Picker.timer );
+        Picker.timer = window.setTimeout( function () { Picker.load( search.value.trim() ); } , 300 );
+      } );
+      document.addEventListener( "keydown" , function ( event ) {
+        if ( event.key === "Enter" && !event.isComposing ) {
+          event.preventDefault();
+          Picker.submit();
+        } else if ( event.key === "Escape" ) {
+          google.script.host.close();
+        }
+      } );
+      document.getElementById( "style" ).addEventListener( "change" , Picker.drawChosen );
+      document.getElementById( "insert" ).addEventListener( "click" , Picker.submit );
+      document.getElementById( "cancel" ).addEventListener( "click" , function () { google.script.host.close(); } );
+      Picker.drawChosen();
+      search.focus();
+      if ( !BOOT.connected ) return;
+      if ( Picker.needStyle ) Picker.loadStyles();
+      if ( Picker.editing ) Picker.loadChosen();
+      Picker.load( "" );
+    },
+  };
+
+  Picker.start();
+  </script>
+</body>
+</html>

@@ -867,7 +867,7 @@ Whether rules load (every pattern compiles, every value has the right type): a w
 
 ## cite_document
 
-A document's citations rendered together, as a word processor needs them: numeric styles number papers by first appearance and reuse the number, several papers cited at one place make one citation, papers that would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. Papers come from your library (the same one GET /api/papers searches). The Word add-in (/word/) calls this.
+A document's citations rendered together, as a word processor needs them: numeric styles number papers by first appearance and reuse the number, several papers cited at one place make one citation, papers that would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. Papers come from your library (the same one GET /api/papers searches). The Word add-in (/word/) and the Google Docs add-on call this.
 
 |  |  |
 |---|---|
@@ -880,6 +880,7 @@ A document's citations rendered together, as a word processor needs them: numeri
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `clusters` | array of array of string | yes |  | The document's citations in the order they appear, each a list of the papers cited together, named by key, Zotero key (zkey) or DOI, e.g. [["ABCD1234"], ["EFGH5678", "ABCD1234"]]. Replies name them the same way. At most 2000, of at most 50 papers each. |
+| `format` | string | no |  | "runs" also gives each citation and bibliography entry as runs, [{text, italic, bold, superscript, subscript, smallCaps}], for a client that cannot parse HTML (the Google Docs add-on). Default: html only. |
 | `style` | string | no |  | A CSL style from GET /api/cite/styles. Default: library.cite_style. |
 
 ## cite_papers

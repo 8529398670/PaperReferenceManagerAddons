@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ipaddress
 import posixpath
+import re
 import sys
 import time
 from collections import deque
@@ -120,6 +121,75 @@ def _for_word(headers: Mapping[str, str]) -> dict[str, str]:
 
 WORD_PLAIN_HEADERS = _for_word(PLAIN_HEADERS)
 WORD_SECURE_HEADERS = _for_word(SECURE_HEADERS)
+
+
+# The Google Docs add-on (gdocs-addon/) is the one cross-origin caller. Its
+# dialog and sidebar run in Google's sandbox, on an origin like
+# https://n-abc123-0lu-script.googleusercontent.com, and call PRMA from the
+# browser: Apps Script's own fetches are limited to addresses fixed when the
+# add-on is published, and each person points the add-on at their own PRMA.
+# So these few read-only citation routes answer CORS for that origin pattern
+# only, for requests carrying an API key (Authorization: Bearer). Cookies are
+# never allowed (no Access-Control-Allow-Credentials), so a signed-in browser
+# session cannot be used from there; a page there needs the key itself.
+GDOCS_ORIGIN = re.compile(r"^https://[a-z0-9-]{1,200}-script\.googleusercontent\.com$")
+GDOCS_PATHS = frozenset({
+    "/api/cite/document",
+    "/api/cite/styles",
+    "/api/papers",
+    "/api/papers/recent",
+    "/api/paper",
+    "/api/library/status",
+})
+GDOCS_METHODS = frozenset({"GET", "POST"})
+GDOCS_HEADERS = frozenset({"authorization", "content-type", "accept"})
+
+
+class GdocsCors:
+    """Answers the add-on's preflights and lets it read the replies. Anything
+    else -- another origin, another path, another method, a header beyond the
+    three -- gets no CORS headers at all, exactly as before."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope.get("path") not in GDOCS_PATHS:
+            await self.app(scope, receive, send)
+            return
+        headers = Headers(scope=scope)
+        origin = headers.get("origin", "")
+        if not GDOCS_ORIGIN.match(origin):
+            await self.app(scope, receive, send)
+            return
+        method = scope.get("method", "")
+        if method == "OPTIONS":
+            wanted = headers.get("access-control-request-method", "").upper()
+            asked = {h.strip().lower() for h in headers.get("access-control-request-headers", "").split(",") if h.strip()}
+            if wanted in GDOCS_METHODS and asked <= GDOCS_HEADERS:
+                response = Response(status_code=204, headers={
+                    "access-control-allow-origin": origin,
+                    "access-control-allow-methods": "GET, POST",
+                    "access-control-allow-headers": "authorization, content-type, accept",
+                    "access-control-max-age": "600",
+                    "vary": "Origin",
+                })
+            else:
+                response = Response(status_code=403)
+            await response(scope, receive, send)
+            return
+        if method not in GDOCS_METHODS or not headers.get("authorization", "").strip():
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_cors(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                out = MutableHeaders(scope=message)
+                out["access-control-allow-origin"] = origin
+                out.append("vary", "Origin")
+            await send(message)
+
+        await self.app(scope, receive, send_with_cors)
 
 
 class SecurityHeaders:

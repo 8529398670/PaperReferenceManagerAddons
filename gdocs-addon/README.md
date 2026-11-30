@@ -1,0 +1,98 @@
+# PRMA Citations (Google Docs add-on)
+
+Cite papers from your Paper Reference Manager library while you write in Google Docs, and build the bibliography from them. It does what the Word add-in (`word-addin/README.md`) does, in the same way. Citations are rendered by the same `POST /api/cite/document` call and the same CSL styles in `config/citation-styles/`.
+
+It is a Google Workspace **Editor add-on**. It carries no PRMA address: each person points it at their own Paper Reference Manager. That PRMA must be reachable over https from the person's browser, and it must be new enough to allow the add-on (see "How it works").
+
+## Using it
+
+The add-on adds **Extensions → PRMA Citations** to Google Docs:
+
+- **Add/Edit citation.** The first time in a document, it asks for the citation style. The style is saved with the document, and everyone who uses the add-on on it shares that style. Then a picker opens on the papers you added most recently. Type to search by title, author or DOI. Click papers to add them to the citation, then press Enter. To edit a citation, put the cursor inside it (or just after it) first.
+- **Insert bibliography.** Puts the bibliography at the cursor, in its own paragraph. If the document already has one, it brings it up to date.
+- **Refresh citations.** Renders every citation and the bibliography again. It also lists papers that could not be cited. Press it after moving or deleting citations, so numbered styles renumber.
+- **Style & settings.** Opens a sidebar where you change the style (everything re-renders), refresh, and connect to PRMA.
+
+Notes:
+
+- With a note style (Chicago full note), each citation goes in a footnote. Switching between a note style and an in-text one moves them on the next refresh.
+- A paper that is not in your library, or has no author, shows as `[missing: KEY]`.
+- Each citation is a **named range** called `PRMA:CITE:` followed by the papers' Zotero keys, joined by `|`. The bibliography is named `PRMA:BIB`. Don't type inside them: a refresh rewrites their text.
+- A list of keys longer than a range name can hold (256 characters) is kept in a document property instead.
+- Copying citations into another document copies only their text. Named ranges don't survive copy and paste, so the copies aren't refreshed.
+- Every tab of a tabbed document is handled. Citations are numbered in tab order.
+
+## Connecting
+
+1. Make an API key in your PRMA under **Account → API keys**. A user key is enough.
+2. In Google Docs, open **Extensions → PRMA Citations → Style & settings**.
+3. Enter your PRMA's address, the https address you open it at, with nothing after the host name or port. Paste the key.
+4. Press **Save**, then **Test connection**.
+
+The address and key are kept with your Google account, in this add-on's own user storage, so they are there in every document. They never go into a document. Other people who use the add-on on the same document can't see them, and they each connect to their own PRMA. **Forget** removes both.
+
+## Building and installing
+
+The code is in `gdocs-addon/src/`. `scripts/gdocs_addon.sh` builds it into `gdocs-addon/build/`, adding `Strings.js`, which is the `gdocs:` block of `config/language.yaml`. `clasp` uploads the build. Nothing in it names a PRMA server.
+
+### One-time setup
+
+1. Turn on the Apps Script API for your Google account at https://script.google.com/home/usersettings.
+2. Sign in to clasp. This opens a browser:
+
+   ```bash
+   npx @google/clasp login
+   ```
+
+3. Create the Apps Script project. This writes `gdocs-addon/.clasp.json`, which is not committed:
+
+   ```bash
+   cd gdocs-addon && npx @google/clasp create --type standalone --title "PRMA Citations" --rootDir build
+   ```
+
+4. Build and upload:
+
+   ```bash
+   scripts/gdocs_addon.sh push
+   ```
+
+After a change, run `scripts/gdocs_addon.sh push` again.
+
+### Trying it yourself (test deployment)
+
+In the Apps Script editor (`npx @google/clasp open`), go to **Deploy → Test deployments → Editor add-on**. Add a test with "Installed and enabled" and pick a Google Doc, then press **Execute**. The doc opens with **Extensions → PRMA Citations**. The first command asks you to authorise the add-on. A test deployment works only for you, and only on the doc you picked.
+
+### Letting other people use it (unlisted Marketplace listing)
+
+Google only lets an add-on run for other accounts once it is published on the Google Workspace Marketplace. **Unlisted** means only people with the link can find it.
+
+1. In Google Cloud Console, create a project. In the Apps Script editor, go to **Project Settings → Google Cloud Platform project** and switch the script to that project's number.
+2. In that Cloud project, set up the **OAuth consent screen** (External). Add the two scopes from `src/appsscript.json`. While the app is in "Testing", add each person's Google account as a test user. That works for up to 100 people, with no verification.
+3. Enable the **Google Workspace Marketplace SDK**. Under **App Configuration**, choose **Editor add-on → Docs add-on**, and give it the script ID and the version number of a deployment. Make the deployment with **Deploy → New deployment → Add-on** in the Apps Script editor.
+4. Under **Store Listing**, set visibility to **Unlisted**, then publish. Share the listing's link. Each person installs it from there and connects it to their own PRMA, with their own API key.
+
+The `documents` scope is a sensitive scope. Until Google verifies the app, people will see an "unverified app" warning when they authorise it, and they continue through **Advanced**. Google requires verification only to go beyond test users or to list the add-on publicly.
+
+## How it works
+
+- **Who calls PRMA.** The calls to PRMA come from the add-on's pages (the picker, the sidebar, and a small progress dialog), in the person's browser. Apps Script does not make them.
+  - Apps Script could only reach addresses fixed in the published add-on's manifest (`urlFetchWhitelist`), and here every person has their own PRMA.
+  - So the menu's **Refresh citations** and **Insert bibliography** open a small dialog that does the work and closes itself.
+- **What PRMA allows.** PRMA lets those pages in with one narrow CORS rule (`GdocsCors` in `app/core/middleware.py`):
+  - only Google's add-on page origin (`https://…-script.googleusercontent.com`);
+  - only the six read-only routes the add-on uses;
+  - only with an API key, never with cookies.
+
+  A PRMA older than this rule shows "could not be reached".
+- **A refresh** goes in three steps:
+  1. Apps Script reads the citations (`docClusters`).
+  2. The page asks PRMA to render them (`POST /api/cite/document` with `format: "runs"`, so nothing parses HTML in Apps Script).
+  3. Apps Script writes the reply back (`applyRender`). If the document changed in between, or the citations first had to move into or out of footnotes, the page simply asks again.
+- **Files:**
+  - `src/Main.js`: the menu and its commands. `onOpen` runs before anything is authorised, so the menu labels come from the bundled strings.
+  - `src/Api.js`: each person's PRMA address and key (user properties), and the functions the pages call through `google.script.run`.
+  - `src/Doc.js`: the document model.
+    - DocumentApp finds the cursor, and a unique marker is put there.
+    - The Docs REST API (the advanced Docs service) finds that marker's index, reads the named ranges, footnotes and tabs, and writes each refresh as one `batchUpdate`.
+  - `src/Client.html`: what the pages share, including the calls to PRMA and the refresh.
+  - `src/Picker.html`, `src/Sidebar.html`, `src/Work.html`, `src/Style.html`: the pages.

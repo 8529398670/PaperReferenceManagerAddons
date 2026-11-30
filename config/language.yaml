@@ -2369,6 +2369,73 @@ gsheet:
   syncing: "Syncing with the sheet."
 
 # The Word add-in (static/word/, app/routes/word.py).
+gdocs:
+  menu:
+    name: PRMA Citations
+    cite: Add/Edit citation
+    bibliography: Insert bibliography
+    refresh: Refresh citations
+    pane: Style & settings
+  pane:
+    title: PRMA Citations
+    style_heading: Citation style
+    style_help: Saved in this document. Changing it re-renders every citation and the bibliography.
+    style_none: Choose a style…
+    style_saved: Style saved. Citations updated.
+    working: Updating the document…
+    connection_heading: Connection
+    server_label: Your PRMA address
+    server_placeholder: https://prma.example.org
+    server_help: The https address of your own Paper Reference Manager, as you open it in a browser.
+    key_label: API key
+    key_help: Make one in Paper Reference Manager under Account → API keys, and paste it here. The address and key are kept with your Google account, for this add-on only, never in a document.
+    key_placeholder: Paste your API key
+    save: Save
+    forget: Forget
+    test: Test connection
+    testing: Checking…
+    test_ok: "Connected: {papers} papers in your library."
+    test_failed: "Could not connect: {error}"
+    key_saved: Saved.
+    key_forgotten: Address and key removed.
+    missing_heading: Papers that could not be cited
+    missing_help: These keys are cited in the document but are not in your library, or have no author.
+    actions_heading: This document
+    refresh: Refresh citations and bibliography
+    refreshed: "Updated {citations} citations."
+  picker:
+    title: Add citation
+    title_edit: Edit citation
+    style_first: This document has no citation style yet. Pick one first; you can change it later in Extensions → PRMA Citations → Style & settings.
+    search_placeholder: Search title, author, DOI…
+    recent: Recently added
+    results: Results
+    no_results: No papers match.
+    loading: Loading…
+    selected: Citing
+    insert: Insert
+    update: Update citation
+    inserting: Inserting…
+    cancel: Cancel
+    remove: Remove
+    no_key: Connect first — open Extensions → PRMA Citations → Style & settings and enter your PRMA address and API key.
+    hint: Click papers to add them. Enter inserts.
+  errors:
+    no_key: Not connected to Paper Reference Manager. Open Extensions → PRMA Citations → Style & settings and enter your PRMA address and API key.
+    unauthorized: The API key was refused. Paste a new one in Style & settings.
+    network: "Paper Reference Manager could not be reached at {server}. Check the address in Style & settings, and that your PRMA is up to date (it must allow the Google Docs add-on)."
+    bad_key: That does not look like an API key.
+    bad_server: "Enter your PRMA's address as https://host or https://host:port, with nothing after it."
+    busy: The document kept changing while citations were updated. Try again.
+    no_papers: Pick at least one paper.
+    no_cursor: Click in the document where it should go, then try again.
+    bib_in_note: The bibliography goes in the text of the document, not in a footnote.
+    missing_label: "[missing: {keys}]"
+  work:
+    title: PRMA Citations
+    close: Close
+    missing: "Updated {citations} citations. These papers could not be cited (not in your library, or no author):"
+  bibliography_placeholder: "[Bibliography: no citations yet]"
 word:
   manifest:
     provider: Paper Reference Manager

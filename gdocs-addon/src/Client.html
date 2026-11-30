@@ -1,0 +1,125 @@
+<script>
+// What the add-on's pages share: text, calls to the add-on's own server
+// functions (google.script.run), calls to the person's PRMA, the refresh,
+// and small DOM helpers. Text is only ever set with textContent.
+//
+// PRMA is called from here, in the browser, with the address and API key
+// the person saved (Api.js): cross-origin, key only, never cookies.
+"use strict";
+
+const BOOT = JSON.parse( document.getElementById( "boot" ).textContent );
+
+const Prma = {
+  SEPARATOR: "|",
+  KEY_PATTERN: /^[^\s|]{1,300}$/,
+
+  t( key , values ) {
+    let node = BOOT.strings;
+    String( key ).split( "." ).forEach( function ( part ) { node = node && typeof node === "object" ? node[ part ] : undefined; } );
+    let text = typeof node === "string" ? node : "";
+    Object.keys( values || {} ).forEach( function ( name ) { text = text.split( "{" + name + "}" ).join( String( values[ name ] ) ); } );
+    return text;
+  },
+
+  // Fills every [data-t] element's text and [data-t-placeholder] placeholder.
+  apply( root ) {
+    root.querySelectorAll( "[data-t]" ).forEach( function ( node ) { node.textContent = Prma.t( node.getAttribute( "data-t" ) ); } );
+    root.querySelectorAll( "[data-t-placeholder]" ).forEach( function ( node ) { node.placeholder = Prma.t( node.getAttribute( "data-t-placeholder" ) ); } );
+  },
+
+  // A server function, as a promise.
+  call( name ) {
+    const args = Array.prototype.slice.call( arguments , 1 );
+    return new Promise( function ( resolve , reject ) {
+      const runner = google.script.run.withSuccessHandler( resolve ).withFailureHandler( function ( error ) {
+        reject( error instanceof Error ? error : new Error( String( error && error.message || error ) ) );
+      } );
+      runner[ name ].apply( runner , args );
+    } );
+  },
+
+  // -- the person's PRMA ---------------------------------------------------------
+
+  link: null,
+
+  async connection( fresh ) {
+    if ( !Prma.link || fresh ) Prma.link = await Prma.call( "connection" );
+    return Prma.link;
+  },
+
+  async api( path , json ) {
+    const link = await Prma.connection();
+    if ( !link.server || !link.key ) throw Object.assign( new Error( Prma.t( "errors.no_key" ) ) , { kind: "no_key" } );
+    const headers = { Accept: "application/json" , Authorization: "Bearer " + link.key };
+    const options = { method: json === undefined ? "GET" : "POST" , headers: headers , credentials: "omit" , cache: "no-store" , mode: "cors" , redirect: "error" };
+    if ( json !== undefined ) {
+      headers[ "Content-Type" ] = "application/json";
+      options.body = JSON.stringify( json );
+    }
+    let response;
+    try {
+      response = await fetch( link.server + path , options );
+    } catch ( error ) {
+      throw Object.assign( new Error( Prma.t( "errors.network" , { server: link.server } ) ) , { kind: "network" } );
+    }
+    if ( response.status === 401 || response.status === 403 ) throw Object.assign( new Error( Prma.t( "errors.unauthorized" ) ) , { kind: "unauthorized" } );
+    let data = null;
+    try {
+      data = await response.json();
+    } catch ( error ) {
+      data = null;
+    }
+    if ( !response.ok ) {
+      const message = data && ( data.error || data.message || data.detail );
+      throw new Error( typeof message === "string" ? message : "HTTP " + response.status );
+    }
+    if ( data === null ) throw Object.assign( new Error( Prma.t( "errors.network" , { server: link.server } ) ) , { kind: "network" } );
+    return data;
+  },
+
+  // Renders every citation and the bibliography: the document's citations
+  // from Apps Script, PRMA's rendering from here, written back by Apps
+  // Script. A round repeats when the document changed in between or the
+  // citations moved into or out of footnotes. Returns {count, missing}.
+  async refresh() {
+    for ( let round = 0 ; round < 4 ; round++ ) {
+      const state = await Prma.call( "docClusters" );
+      const reply = await Prma.api( "/api/cite/document" , { style: state.style , clusters: state.clusters , format: "runs" } );
+      const out = await Prma.call( "applyRender" , reply , state.clusters );
+      if ( !out.again ) return out;
+    }
+    throw new Error( Prma.t( "errors.busy" ) );
+  },
+
+  // -- DOM ------------------------------------------------------------------------
+
+  el( tag , className , text ) {
+    const node = document.createElement( tag );
+    if ( className ) node.className = className;
+    if ( text != null ) node.textContent = String( text );
+    return node;
+  },
+
+  // What a citation names a paper by: its Zotero key, short and the same
+  // as in Zotero; its PRMA key (a DOI) only when it has none.
+  paperId( paper ) {
+    return String( paper.zkey || paper.key || "" );
+  },
+
+  paperLine( paper ) {
+    const authors = Array.isArray( paper.authors ) ? paper.authors : [];
+    let who = authors.length ? String( authors[ 0 ] ) : "";
+    if ( authors.length > 2 ) who += " et al.";
+    else if ( authors.length === 2 ) who += " & " + String( authors[ 1 ] );
+    const year = paper.year ? " (" + paper.year + ")" : "";
+    return { who: who + year , title: String( paper.title || paper.key || "" ) , journal: String( paper.journal || "" ) };
+  },
+
+  status( id , text , ok ) {
+    const node = document.getElementById( id );
+    node.textContent = text || "";
+    node.classList.toggle( "bad" , ok === false );
+    node.classList.toggle( "ok" , ok === true );
+  },
+};
+</script>

@@ -326,6 +326,62 @@ def _html_to_text(html: str) -> str:
     return re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", "", html))).strip()
 
 
+_RUN_FLAGS = ("italic", "bold", "superscript", "subscript", "smallCaps")
+
+
+def html_runs(html: str) -> list[dict[str, Any]]:
+    """citeproc's HTML as runs of plain text with flags: [{text, italic, bold,
+    superscript, subscript, smallCaps}], for a client that writes formatted
+    text and cannot parse HTML (the Google Docs add-on). The same reading as
+    the Word add-in's Prma.runs: <i>/<em> toggle italics (italics inside
+    italics come out upright), <b>/<strong> bold, <sup>, <sub>, and a span
+    styled small-caps. Other tags only pass their text through."""
+    from html.parser import HTMLParser
+
+    out: list[dict[str, Any]] = []
+    blank = {flag: False for flag in _RUN_FLAGS}
+
+    class Reader(HTMLParser):
+        def __init__(self) -> None:
+            super().__init__(convert_charrefs=True)
+            self.stack: list[tuple[str, dict[str, bool]]] = [("", blank)]
+
+        def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            flags = dict(self.stack[-1][1])
+            if tag in ("i", "em"):
+                flags["italic"] = not flags["italic"]
+            elif tag in ("b", "strong"):
+                flags["bold"] = True
+            elif tag == "sup":
+                flags["superscript"] = True
+            elif tag == "sub":
+                flags["subscript"] = True
+            elif tag == "span" and "small-caps" in (dict(attrs).get("style") or ""):
+                flags["smallCaps"] = True
+            if tag not in ("br", "img", "hr", "wbr"):
+                self.stack.append((tag, flags))
+
+        def handle_endtag(self, tag: str) -> None:
+            for depth in range(len(self.stack) - 1, 0, -1):
+                if self.stack[depth][0] == tag:
+                    del self.stack[depth:]
+                    return
+
+        def handle_data(self, data: str) -> None:
+            if not data:
+                return
+            flags = self.stack[-1][1]
+            if out and all(out[-1][flag] == flags[flag] for flag in _RUN_FLAGS):
+                out[-1]["text"] += data
+            else:
+                out.append({"text": data, **flags})
+
+    reader = Reader()
+    reader.feed(str(html or ""))
+    reader.close()
+    return out
+
+
 def render_document(style_id: str, clusters: list[list[str]], records: dict[str, dict[str, Any] | None]) -> dict[str, Any]:
     """A document's citation clusters, in document order, and its bibliography.
 

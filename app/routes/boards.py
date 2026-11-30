@@ -761,6 +761,10 @@ class CiteDocumentBody(RequestType):
         "way. At most 2000, of at most 50 papers each."
     ), extra={"error": "clusters must be a list of lists of paper keys"})]
     style: Annotated[str, Meta(description="A CSL style from GET /api/cite/styles. Default: library.cite_style.")] = ""
+    format: Annotated[str, Meta(description=(
+        '"runs" also gives each citation and bibliography entry as runs, [{text, italic, bold, superscript, '
+        'subscript, smallCaps}], for a client that cannot parse HTML (the Google Docs add-on). Default: html only.'
+    ))] = ""
 
 
 class CiteDocumentReply(Reply):
@@ -768,10 +772,10 @@ class CiteDocumentReply(Reply):
     note: Annotated[bool, Meta(description="A note style (e.g. Chicago full note): each citation belongs in a footnote.")]
     hanging: Annotated[bool, Meta(description="The style indents each bibliography entry's later lines (a hanging indent).")]
     clusters: Annotated[list[dict[str, Any]], Meta(description=(
-        "One per cluster sent, in order: {html, text, missing}. html keeps the style's italics and superscripts; "
-        "missing lists the cluster's keys that could not be cited."
+        "One per cluster sent, in order: {html, text, missing}, plus runs when format is \"runs\". html keeps the "
+        "style's italics and superscripts; missing lists the cluster's keys that could not be cited."
     ))]
-    bibliography: Annotated[list[dict[str, Any]], Meta(description="Every cited paper once, in the style's order: {key, html, text}.")]
+    bibliography: Annotated[list[dict[str, Any]], Meta(description="Every cited paper once, in the style's order: {key, html, text}, plus runs when format is \"runs\".")]
     missing: Annotated[list[str], Meta(description="Keys that could not be cited: not in your library, or no author and no editor.")]
 
 
@@ -782,7 +786,8 @@ class CiteDocumentReply(Reply):
         "A document's citations rendered together, as a word processor needs them: numeric styles number papers by "
         "first appearance and reuse the number, several papers cited at one place make one citation, papers that "
         "would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. "
-        "Papers come from your library (the same one GET /api/papers searches). The Word add-in (/word/) calls this."
+        "Papers come from your library (the same one GET /api/papers searches). The Word add-in (/word/) and the "
+        "Google Docs add-on call this."
     ),
     mcp="cite_document", read_only=True,
 )
@@ -791,6 +796,8 @@ def post_cite_document(request: Request, body: CiteDocumentBody) -> CiteDocument
         raise Refused(400, f"at most {MAX_DOC_CLUSTERS} clusters")
     if any(len(cluster) > MAX_CLUSTER_KEYS for cluster in body.clusters):
         raise Refused(400, f"at most {MAX_CLUSTER_KEYS} keys in a cluster")
+    if body.format not in ("", "html", "runs"):
+        raise Refused(400, 'format must be "html" or "runs"')
     clusters = [[str(k).strip() for k in cluster if str(k).strip()] for cluster in body.clusters]
     catalogue = get_catalogue(request)
     by_zkey: dict[str, Any] | None = None
@@ -822,6 +829,9 @@ def post_cite_document(request: Request, body: CiteDocumentBody) -> CiteDocument
     for entry in out["bibliography"]:
         entry["key"] = named_as.get(entry["key"], entry["key"])
     out["missing"] = back(out["missing"])
+    if body.format == "runs":
+        for item in out["clusters"] + out["bibliography"]:
+            item["runs"] = cite.html_runs(item["html"])
     return CiteDocumentReply(style=resolved, **out)
 
 

@@ -1,0 +1,149 @@
+<!doctype html>
+<html>
+<head>
+  <base target="_top" />
+  <meta charset="utf-8" />
+  <?!= include_( "Style" ) ?>
+</head>
+<body>
+  <main class="sidebar">
+    <section>
+      <h2 data-t="pane.style_heading"></h2>
+      <select id="style"></select>
+      <p class="small muted" data-t="pane.style_help"></p>
+      <p id="style-status" class="small" role="status"></p>
+    </section>
+
+    <section>
+      <h2 data-t="pane.actions_heading"></h2>
+      <button id="refresh" type="button" data-t="pane.refresh"></button>
+      <p id="refresh-status" class="small" role="status"></p>
+      <div id="missing-box" hidden>
+        <div class="small" style="font-weight: 500" data-t="pane.missing_heading"></div>
+        <p class="small muted" data-t="pane.missing_help"></p>
+        <ul id="missing" class="small"></ul>
+      </div>
+    </section>
+
+    <section>
+      <h2 data-t="pane.connection_heading"></h2>
+      <label for="server" class="small" data-t="pane.server_label"></label>
+      <input id="server" type="url" autocomplete="off" spellcheck="false" data-t-placeholder="pane.server_placeholder" />
+      <p class="small muted" data-t="pane.server_help"></p>
+      <label for="key" class="small" data-t="pane.key_label"></label>
+      <input id="key" type="password" autocomplete="off" spellcheck="false" data-t-placeholder="pane.key_placeholder" />
+      <p class="small muted" data-t="pane.key_help"></p>
+      <div class="bar" style="flex-wrap: wrap">
+        <button id="save-key" type="button" class="action" data-t="pane.save"></button>
+        <button id="test" type="button" data-t="pane.test"></button>
+        <button id="forget-key" type="button" data-t="pane.forget"></button>
+      </div>
+      <p id="key-status" class="small" role="status"></p>
+    </section>
+  </main>
+  <script type="application/json" id="boot"><?!= boot ?></script>
+  <?!= include_( "Client" ) ?>
+  <script>
+  // The Style & settings sidebar: the document's citation style, a refresh
+  // that lists papers that could not be cited, and this person's API key.
+  "use strict";
+
+  const MASK = "••••••••";
+
+  const Pane = {
+    async loadStyles( current ) {
+      const select = document.getElementById( "style" );
+      select.replaceChildren( new Option( Prma.t( "pane.style_none" ) , "" ) );
+      try {
+        const reply = await Prma.api( "/api/cite/styles" );
+        reply.styles.filter( function ( style ) { return style.ok; } ).forEach( function ( style ) { select.appendChild( new Option( style.title , style.id ) ); } );
+        Prma.status( "style-status" , "" );
+      } catch ( error ) {
+        Prma.status( "style-status" , error.message , false );
+      }
+      select.value = current || "";
+    },
+
+    async refresh() {
+      Prma.status( "refresh-status" , Prma.t( "pane.working" ) );
+      const reply = await Prma.refresh();
+      Prma.status( "refresh-status" , Prma.t( "pane.refreshed" , { citations: reply.count } ) , true );
+      const list = document.getElementById( "missing" );
+      list.replaceChildren();
+      ( reply.missing || [] ).forEach( function ( key ) { list.appendChild( Prma.el( "li" , "" , key ) ); } );
+      document.getElementById( "missing-box" ).hidden = !( reply.missing || [] ).length;
+    },
+
+    async start() {
+      Prma.apply( document );
+      let state = { server: "" , hasKey: false , style: "" };
+      try {
+        state = await Prma.call( "sidebarState" );
+      } catch ( error ) {
+        Prma.status( "key-status" , error.message , false );
+      }
+      const server = document.getElementById( "server" );
+      const key = document.getElementById( "key" );
+      server.value = state.server;
+      key.value = state.hasKey ? MASK : "";
+
+      document.getElementById( "style" ).addEventListener( "change" , async function ( event ) {
+        try {
+          await Prma.call( "setDocStyle" , event.target.value );
+          state.style = event.target.value;
+          await Pane.refresh();
+          Prma.status( "style-status" , Prma.t( "pane.style_saved" ) , true );
+        } catch ( error ) {
+          Prma.status( "style-status" , error.message , false );
+          Prma.status( "refresh-status" , "" );
+        }
+      } );
+      document.getElementById( "refresh" ).addEventListener( "click" , async function () {
+        try {
+          await Pane.refresh();
+        } catch ( error ) {
+          Prma.status( "refresh-status" , error.message , false );
+        }
+      } );
+      document.getElementById( "save-key" ).addEventListener( "click" , async function () {
+        const typed = key.value.trim();
+        try {
+          await Prma.call( "saveConnection" , server.value , typed === MASK ? "" : typed );
+          await Prma.connection( true );
+          server.value = Prma.link.server;
+          key.value = MASK;
+          Prma.status( "key-status" , Prma.t( "pane.key_saved" ) , true );
+          Pane.loadStyles( document.getElementById( "style" ).value || state.style );
+        } catch ( error ) {
+          Prma.status( "key-status" , error.message , false );
+        }
+      } );
+      document.getElementById( "forget-key" ).addEventListener( "click" , async function () {
+        try {
+          await Prma.call( "forgetConnection" );
+          await Prma.connection( true );
+          server.value = "";
+          key.value = "";
+          Prma.status( "key-status" , Prma.t( "pane.key_forgotten" ) , true );
+        } catch ( error ) {
+          Prma.status( "key-status" , error.message , false );
+        }
+      } );
+      document.getElementById( "test" ).addEventListener( "click" , async function () {
+        Prma.status( "key-status" , Prma.t( "pane.testing" ) );
+        try {
+          const reply = await Prma.api( "/api/library/status" );
+          Prma.status( "key-status" , Prma.t( "pane.test_ok" , { papers: reply.papers } ) , true );
+        } catch ( error ) {
+          Prma.status( "key-status" , Prma.t( "pane.test_failed" , { error: error.message } ) , false );
+        }
+      } );
+      if ( state.server && state.hasKey ) Pane.loadStyles( state.style );
+      else document.getElementById( "style" ).replaceChildren( new Option( Prma.t( "pane.style_none" ) , "" ) );
+    },
+  };
+
+  Pane.start();
+  </script>
+</body>
+</html>
