@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The app icon's master: scripts/build_icons.sh renders every PNG from it. -->
+  <rect width="64" height="64" rx="14" fill="#2b5797"/>
+  <g id="art">
+    <rect x="21" y="8" width="31" height="41" rx="4" fill="#7fa0d4"/>
+    <rect x="12" y="15" width="32" height="42" rx="4" fill="#fff" stroke="#2b5797" stroke-width="3"/>
+    <path d="M27 14h11v26l-5.5-5-5.5 5z" fill="#f2b134"/>
+    <g fill="#2b5797">
+      <rect x="18" y="43" width="20" height="3.5" rx="1.75"/>
+      <rect x="18" y="49" width="13" height="3.5" rx="1.75"/>
+    </g>
+  </g>
+</svg>

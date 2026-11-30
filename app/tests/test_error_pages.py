@@ -44,7 +44,10 @@ class NotFoundTests(ErrorPageCase):
             self.assertIn('id="users-table"', response.text, path)
 
     def test_favicon_and_robots_exist(self) -> None:
-        self.assertEqual(self.fetch("/favicon.ico").status_code, 200)
+        for path in ("/favicon.ico", "/icon.svg", "/apple-touch-icon.png", "/site.webmanifest"):
+            self.assertEqual(self.fetch(path).status_code, 200, path)
+        for icon in self.fetch("/site.webmanifest").json()["icons"]:
+            self.assertEqual(self.fetch(icon["src"]).status_code, 200, icon["src"])
         robots = self.fetch("/robots.txt")
         self.assertEqual(robots.status_code, 200)
         self.assertIn("Disallow: /", robots.text)

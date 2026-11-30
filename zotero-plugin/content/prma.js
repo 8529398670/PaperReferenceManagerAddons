@@ -83,6 +83,7 @@
         scripts: [this.rootURI + "preferences.js"],
         id: PANE_ID,
         label: "PRMA Forwarder",
+        image: this.rootURI + "content/icons/icon-48.png",
       });
       this.observerID = Zotero.Notifier.registerObserver(
         { notify: (event, type, ids, extra) => this.notify(event, type, ids, extra) },

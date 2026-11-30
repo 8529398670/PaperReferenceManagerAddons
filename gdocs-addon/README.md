@@ -69,7 +69,7 @@ Google only lets an add-on run for other accounts once it is published on the Go
 1. In Google Cloud Console, create a project. In the Apps Script editor, go to **Project Settings → Google Cloud Platform project** and switch the script to that project's number.
 2. In that Cloud project, set up the **OAuth consent screen** (External). Add the two scopes from `src/appsscript.json`. While the app is in "Testing", add each person's Google account as a test user. That works for up to 100 people, with no verification.
 3. Enable the **Google Workspace Marketplace SDK**. Under **App Configuration**, choose **Editor add-on → Docs add-on**, and give it the script ID and the version number of a deployment. Make the deployment with **Deploy → New deployment → Add-on** in the Apps Script editor.
-4. Under **Store Listing**, set visibility to **Unlisted**, then publish. Share the listing's link. Each person installs it from there and connects it to their own PRMA, with their own API key.
+4. Under **Store Listing**, set visibility to **Unlisted**, upload the icons from `gdocs-addon/listing/` (32 and 128 px), then publish. Share the listing's link. Each person installs it from there and connects it to their own PRMA, with their own API key.
 
 The `documents` scope is a sensitive scope. Until Google verifies the app, people will see an "unverified app" warning when they authorise it, and they continue through **Advanced**. Google requires verification only to go beyond test users or to list the add-on publicly.
 
