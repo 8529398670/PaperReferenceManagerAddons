@@ -39,9 +39,16 @@ class MyLibrary(Reply, kw_only=True):
     last_sync: Annotated[float, Meta(description="When your library was last read, in Unix seconds. 0: not yet.")]
     server_allowed: Annotated[bool, Meta(description="Whether you may read the server's library (library.users_read_server; always for the owner and admins). false: until you connect your own, you see no papers.")] = True
     native: Annotated[bool, Meta(description="Whether your own library is kept on this server (own is true too, url empty).")] = False
+    server_source: Annotated[str, Meta(description="Where the server's library comes from (library.source): none, local, remote or native.")] = ""
 
 
 def my_library(request: Request, user: User) -> MyLibrary:
+    reply = _my_library(request, user)
+    reply.server_source = get_config(request).library.source
+    return reply
+
+
+def _my_library(request: Request, user: User) -> MyLibrary:
     source = user_library.source_of(user, get_config(request).secret_key)
     libraries = getattr(request.app.state, "libraries", None)
     allowed = libraries is None or libraries.may_read_server(user)

@@ -10,8 +10,13 @@ const AccountLibrary = {
   // The address and key the dropdown was last filled for.
   listedFor: "",
 
+  admin: false,
+
   init( me ) {
     if ( me.auth !== "session" || !me.library ) return;
+    // For admins the server's library is their own library, so it is named
+    // "My library" and the own-server choice is offered only while in use.
+    this.admin = me.role === "admin";
     Dom.show( Dom.get( "account-library-panel" ) , true );
     Dom.onSubmit( Dom.get( "account-library-form" ) , this.onSave.bind( this ) );
     for ( const radio of document.querySelectorAll( "input[name='account-library-choice']" ) ) {
@@ -25,8 +30,15 @@ const AccountLibrary = {
   },
 
   // fill: also put the stored values in the fields (not while someone types).
+  // The server's library source, worded: "ZoteroWebDAV", "Zotero folder"...
+  sourceName( state ) {
+    const source = state.server_source || "";
+    return source ? I18n.get( "account.library_source_" + source ) : "";
+  },
+
   show( state , fill ) {
     this.state = state;
+    const source = this.sourceName( state );
     const badge = Dom.get( "account-library-badge" );
     Dom.text( badge , I18n.get( state.native ? "account.library_native" : state.own ? "account.library_own" : "account.library_server" ) );
     badge.className = "badge " + ( state.own ? "text-bg-primary" : "text-bg-secondary" );
@@ -38,9 +50,13 @@ const AccountLibrary = {
     } else if ( !state.own && !state.server_allowed ) {
       line = I18n.get( "account.library_status_none" );
     } else if ( !state.own ) {
-      line = I18n.get( "account.library_status_server" ).replace( "{papers}" , String( state.papers ) );
+      line = I18n.get( this.admin ? "account.library_status_server_admin" : "account.library_status_server" )
+        .replace( "{source}" , source )
+        .replace( "{papers}" , String( state.papers ) );
     } else if ( state.native ) {
-      line = I18n.get( "account.library_status_native" ).replace( "{papers}" , String( state.papers ) );
+      line = I18n.get( this.admin && state.server_source !== "native" ? "account.library_status_native_admin" : "account.library_status_native" )
+        .replace( "{source}" , source )
+        .replace( "{papers}" , String( state.papers ) );
     } else if ( !state.ready && !state.last_sync ) {
       line = I18n.get( "account.library_status_loading" );
     } else {
@@ -59,6 +75,18 @@ const AccountLibrary = {
     Dom.show( document.querySelector( "label[for='account-library-choice-server']" ) , serverAllowed );
     if ( !serverAllowed ) badge.className = "badge text-bg-warning";
     if ( !serverAllowed && !state.own ) Dom.text( badge , I18n.get( "account.library_none" ) );
+    // Admins: the server's library is theirs; the own-server choice only
+    // shows while it is the one in use.
+    const serverLabel = document.querySelector( "label[for='account-library-choice-server'] span" );
+    serverLabel.removeAttribute( "data-i18n" );
+    const plainSource = !source || state.server_source === "native" || state.server_source === "none";
+    Dom.text( serverLabel , this.admin
+      ? ( plainSource ? I18n.get( "account.library_choice_server_admin_plain" ) : I18n.get( "account.library_choice_server_admin" ).replace( "{source}" , source ) )
+      : I18n.get( "account.library_choice_server" ) );
+    if ( this.admin && !state.own ) Dom.text( badge , I18n.get( "account.library_choice_server_admin_plain" ) );
+    const showOwn = !this.admin || ( state.own && !state.native );
+    Dom.show( Dom.get( "account-library-choice-own" ) , showOwn );
+    Dom.show( document.querySelector( "label[for='account-library-choice-own']" ) , showOwn );
     if ( fill ) {
       const choice = state.native ? "native" : state.own ? "own" : "server";
       Dom.get( "account-library-choice-" + choice ).checked = true;
@@ -164,7 +192,7 @@ const AccountLibrary = {
       return;
     }
     if ( !this.state.own ) return;
-    const ask = this.state.native ? "account.library_clear_native_confirm" : "account.library_clear_confirm";
+    const ask = this.state.native ? ( this.admin ? "account.library_clear_native_confirm_admin" : "account.library_clear_native_confirm" ) : "account.library_clear_confirm";
     if ( !( await Dom.confirm( I18n.get( ask ) ) ) ) {
       this.restoreChoice();
       return;
