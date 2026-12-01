@@ -65,6 +65,13 @@ Office loads add-ins only over **https**, so the manifest must come from an http
 
 The hosted PRMA's manifest is at `https://<your PRMA address>/word/manifest.xml`. It already names that https address. If `server.public_url` is set, it uses that.
 
+The quickest way is the install script in this folder. It downloads the manifest from your PRMA and installs it in Word, PowerPoint and Excel:
+
+- **Mac:** `./install_prma_office_addin.sh https://<your PRMA address>`. It saves the manifest in each app's `wef` folder (below) and offers to close the open Office apps (unsaved changes in them are lost).
+- **Windows:** `install_prma_office_addin.bat https://<your PRMA address>`. It saves the manifest in `%LOCALAPPDATA%\PRMA References` and registers it for your Windows account under `HKCU\Software\Microsoft\Office\16.0\WEF\Developer`, as Microsoft's own add-in tools sideload one. No administrator rights are needed. Restart Word, PowerPoint or Excel afterwards.
+
+Either script with `uninstall` removes it. To do it by hand instead:
+
 - **Mac:** save the manifest into `~/Library/Containers/com.microsoft.Word/Data/Documents/wef/` for Word, `~/Library/Containers/com.microsoft.Powerpoint/Data/Documents/wef/` for PowerPoint, and `~/Library/Containers/com.microsoft.Excel/Data/Documents/wef/` for Excel (create the `wef` folder if it is missing). Quit and reopen the app. The PRMA group appears on the Home tab. If it does not, look under **Insert → Add-ins → My Add-ins → Developer Add-ins**.
 - **Windows:** put the manifest in a folder, share that folder, and add its `\\computer\share` path in **File → Options → Trust Center → Trust Center Settings → Trusted Add-in Catalogs** with **Show in Menu** ticked. Restart Word, then go to **Insert → My Add-ins → Shared Folder**.
 - **Word on the web:** **Home → Add-ins → More Add-ins → My Add-ins → Upload My Add-in**, then pick the manifest file.
@@ -80,3 +87,10 @@ scripts/word_dev.sh sideload
 ```
 
 `word_dev.sh` puts an https front on the local PRMA at `https://localhost:25643`, with a certificate it makes in `~/.prma-word-dev-certs`. The first run asks macOS to trust it (a "PRMA Word dev CA" in your login keychain), which shows the password dialog once. To undo that, delete the CA in Keychain Access. With `sideload`, it also writes the manifest into Word's, PowerPoint's and Excel's `wef` folders. Keep it running while you use them, then quit and reopen the app.
+
+## Removing Adobe Acrobat's buttons
+
+Adobe Acrobat adds its own PDF buttons to Word, PowerPoint and Excel ("Create and Share Adobe PDF" on Mac, the Acrobat tab on Windows). These scripts turn them off without uninstalling Acrobat. Run either one again with `restore` to bring them back. An Acrobat update may turn them on again; run the script again if so.
+
+- **Mac:** `./remove_adobe_office_addins.sh`. Acrobat's startup add-ins (`linkCreation.dotm`, `SaveAsAdobePDF.ppam`, `SaveAsAdobePDF.xlam`) are moved out of Office's Startup folder into `~/Library/Group Containers/UBF8T346G9.Office/Disabled Adobe add-ins`. Nothing is deleted, and other startup add-ins (such as Zotero's) are left alone.
+- **Windows:** `remove_adobe_office_addins.bat`. It sets the PDFMaker COM add-in's `LoadBehavior` to 0 for Word, PowerPoint, Excel and Outlook. Acrobat usually registers it for all users, so right-click the file and choose **Run as administrator**. Restart the Office apps afterwards.
