@@ -49,7 +49,7 @@ done
 
 # LibreOffice extension: the same drawings at LibreOffice's toolbar sizes
 # (16 small, 26 large) and the Extension Manager's 64.
-lo="libreoffice-ext/icons"
+lo="libre-office-ext/icons"
 render "$addin_small" 16 "$lo/icon-16.png"
 render "$addin" 26 "$lo/icon-26.png"
 render "$addin" 64 "$lo/icon-64.png"

@@ -1,20 +1,18 @@
 #!/bin/bash
 # Installs the PRMA References add-in in Word, PowerPoint and Excel on macOS,
-# and saves the connection for them and for the LibreOffice extension.
+# connected to your PRMA. (LibreOffice has its own script, in libre-office-ext/.)
 #
 #   ./install_prma_office_addin.sh                              asks for everything
 #   ./install_prma_office_addin.sh https://prma.example.org     asks for the key and style
 #   ./install_prma_office_addin.sh uninstall                    removes it
 #
 # It asks for your PRMA's address, an API key (PRMA -> Account -> API keys)
-# and the reference style for new documents. Press Enter to keep what was
-# saved last time. Then it:
-# - saves them in ~/.config/prma-references/settings.json (this user only),
-#   which the LibreOffice extension reads;
-# - downloads the add-in's manifest from your PRMA (/word/manifest.xml), puts
-#   them in the add-in's page addresses, and saves it in each app's add-in
-#   folder (wef), so Word, PowerPoint and Excel start out connected, and
-#   connect again if Office loses its storage.
+# and the reference style for new documents. Press Enter to keep the answer
+# from the last install. Then it downloads the add-in's manifest from your
+# PRMA (/word/manifest.xml), puts them in the add-in's page addresses, and
+# saves it in each app's add-in folder (wef), readable by you alone, so Word,
+# PowerPoint and Excel start out connected, and connect again if Office loses
+# its storage.
 #
 # The address must be https: Office loads add-ins only over https. For a PRMA
 # running on this Mac, use scripts/word_dev.sh sideload instead.
@@ -26,7 +24,6 @@ set -u
 umask 077
 
 NAME="prma-references.xml"
-SETTINGS="$HOME/.config/prma-references/settings.json"
 WEFS=(
   "$HOME/Library/Containers/com.microsoft.Word/Data/Documents/wef"
   "$HOME/Library/Containers/com.microsoft.Powerpoint/Data/Documents/wef"
@@ -40,7 +37,7 @@ usage() {
 
 # JSON work in JavaScript for Automation, which every Mac has. Inputs come
 # in environment variables, so the key never appears on a command line.
-#   read    SETTINGS_FILE -> server, key, style (one per line)
+#   read    SETUP_B64     -> server, key, style (one per line) from a prma_setup value
 #   styles  STYLES_JSON   -> the default style id, then "id<TAB>title" lines
 #   encode  S_SERVER S_KEY S_STYLE -> the settings JSON, then it as base64url
 jxa() {
@@ -51,7 +48,12 @@ function run() {
   const mode = env( "MODE" );
   if ( mode === "read" ) {
     let data = {};
-    try { data = JSON.parse( ObjC.unwrap( $.NSString.stringWithContentsOfFileEncodingError( env( "SETTINGS_FILE" ) , $.NSUTF8StringEncoding , null ) ) || "{}" ); } catch ( e ) { data = {}; }
+    try {
+      let b64 = env( "SETUP_B64" ).replace( /-/g , "+" ).replace( /_/g , "/" );
+      while ( b64.length % 4 ) b64 += "=";
+      const bytes = $.NSData.alloc.initWithBase64EncodedStringOptions( b64 , 0 );
+      data = JSON.parse( ObjC.unwrap( $.NSString.alloc.initWithDataEncoding( bytes , $.NSUTF8StringEncoding ) ) || "{}" );
+    } catch ( e ) { data = {}; }
     return [ data.server || "" , data.key || "" , data.style || "" ].map( String ).join( "\n" );
   }
   if ( mode === "styles" ) {
@@ -92,10 +94,6 @@ if [ "${1:-}" = "uninstall" ]; then
       rm -f "$wef/$NAME" && echo "Removed $wef/$NAME" && removed=1
     fi
   done
-  if [ -f "$SETTINGS" ] && [ -t 0 ]; then
-    read -r -p "Also forget the saved PRMA address, key and style ($SETTINGS)? [y/N] " answer
-    case "$answer" in y | Y | yes) rm -f "$SETTINGS" && echo "Removed $SETTINGS" ;; esac
-  fi
   [ "$removed" = 1 ] || { echo "PRMA References is not installed."; exit 0; }
   quit_office
   exit 0
@@ -104,17 +102,34 @@ fi
 interactive=0
 [ -t 0 ] && interactive=1
 
-saved="$(SETTINGS_FILE="$SETTINGS" jxa read)"
+# The answers from the last install, read back from an installed manifest.
+previous=""
+for wef in "${WEFS[@]}"; do
+  [ -f "$wef/$NAME" ] || continue
+  previous="$(sed -n 's/.*prma_setup=\([A-Za-z0-9_-]*\).*/\1/p' "$wef/$NAME" | head -n 1)"
+  [ -n "$previous" ] && break
+done
+saved="$(SETUP_B64="$previous" jxa read)"
 saved_server="$(printf '%s\n' "$saved" | sed -n 1p)"
 saved_key="$(printf '%s\n' "$saved" | sed -n 2p)"
 saved_style="$(printf '%s\n' "$saved" | sed -n 3p)"
+
+# Answers handed over by install_prma_references.sh, which asks them once for
+# both add-ins: PRMA_SERVER, PRMA_KEY, PRMA_STYLE. With them, nothing is asked.
+ask="$interactive"
+if [ -n "${PRMA_KEY:-}" ]; then
+  ask=0
+  saved_server="${PRMA_SERVER:-$saved_server}"
+  saved_key="$PRMA_KEY"
+  saved_style="${PRMA_STYLE:-$saved_style}"
+fi
 
 # -- the address -----------------------------------------------------------------
 
 address="${1:-}"
 case "$address" in -*) usage ;; esac
 if [ -z "$address" ]; then
-  if [ "$interactive" = 1 ]; then
+  if [ "$ask" = 1 ]; then
     if [ -n "$saved_server" ]; then
       read -r -p "PRMA address [$saved_server]: " address
     else
@@ -150,7 +165,7 @@ fi
 # -- the API key -----------------------------------------------------------------
 
 key=""
-if [ "$interactive" = 1 ]; then
+if [ "$ask" = 1 ]; then
   if [ -n "$saved_key" ]; then
     read -r -s -p "API key (PRMA -> Account -> API keys) [Enter keeps the saved one]: " key
   else
@@ -186,7 +201,7 @@ while IFS=$'\t' read -r id title; do
 done < <(printf '%s\n' "$styles" | sed 1d)
 
 style="${saved_style:-$server_default}"
-if [ "$interactive" = 1 ] && [ "${#ids[@]}" -gt 0 ]; then
+if [ "$ask" = 1 ] && [ "${#ids[@]}" -gt 0 ]; then
   echo "Reference style for new documents:"
   pick=""
   for i in "${!ids[@]}"; do
@@ -212,11 +227,12 @@ fi
 # -- saving ------------------------------------------------------------------------------
 
 encoded="$(S_SERVER="$server" S_KEY="$key" S_STYLE="$style" jxa encode)"
-mkdir -p "$(dirname "$SETTINGS")"
-printf '%s\n' "$encoded" | sed -n 1p > "$SETTINGS"
-chmod 600 "$SETTINGS"
 setup="$(printf '%s\n' "$encoded" | sed -n 2p)"
-echo "Saved the address, key and style in $SETTINGS"
+
+# install_prma_references.sh reads the answers back from PRMA_ANSWERS_FILE.
+if [ -n "${PRMA_ANSWERS_FILE:-}" ]; then
+  printf '%s\n%s\n%s\n' "$server" "$key" "$style" > "$PRMA_ANSWERS_FILE"
+fi
 
 # Only the pages Office loads get the setup, not SupportUrl (which opens in a
 # browser). base64url has no characters sed or XML treat specially.
@@ -233,4 +249,4 @@ done
 
 quit_office
 echo "In each app, the PRMA group is on the Home tab. If it is missing, open Home -> Add-ins and pick PRMA References."
-echo "Word, PowerPoint, Excel and the LibreOffice extension now use this address, key and style."
+echo "Word, PowerPoint and Excel now use this address, key and style."

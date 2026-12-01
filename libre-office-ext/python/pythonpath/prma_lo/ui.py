@@ -40,9 +40,11 @@ UI = {
     "key": "API key (make one in PRMA under Account → API keys)",
     "key_saved": "A key is saved. Leave this empty to keep it.",
     "key_none": "No key saved yet.",
+    "saved_state": "Saved on this computer: {server}, with the API key ending …{tail}.",
+    "nothing_saved": "Nothing saved on this computer yet. Type the address, paste an API key and press Save.",
+    "default_style": "{title} (your default)",
     "save": "Save",
     "test": "Test connection",
-    "saved": "Saved.",
     "connected": "Connected to PRMA.",
     "this_doc": "This document",
     "style": "Reference style",
@@ -52,6 +54,10 @@ UI = {
     "missing": "Could not cite: {keys}. They are not in your library, or have no author.",
     "no_doc_style": "(no style chosen yet)",
 }
+
+
+# What the key field shows while a key is saved: never the key itself.
+KEY_MASK = "\u2022" * 8
 
 
 # -- small helpers -------------------------------------------------------------
@@ -362,7 +368,7 @@ class Settings:
         d.add("FixedText", "server_label", 6, 6, w - 12, 10, Label=UI["server"])
         d.add("Edit", "server", 6, 18, w - 12, 14, Text=saved["server"])
         d.add("FixedText", "key_label", 6, 37, w - 12, 10, Label=UI["key"])
-        d.add("Edit", "key", 6, 49, w - 12, 14, EchoChar=0x2022)
+        d.add("Edit", "key", 6, 49, w - 12, 14, EchoChar=0x2022, Text=KEY_MASK if saved["key"] else "")
         d.add("FixedText", "key_state", 6, 66, w - 12, 10, Label=UI["key_saved" if saved["key"] else "key_none"])
         d.add("Button", "save", 6, 80, 60, 14, Label=UI["save"])
         d.add("Button", "test", 72, 80, 80, 14, Label=UI["test"])
@@ -379,6 +385,14 @@ class Settings:
         d.get("apply").addActionListener(_Listener(on_action=lambda e: self.apply_style()))
         d.get("refresh").addActionListener(_Listener(on_action=lambda e: self.do_refresh()))
         d.get("close").addActionListener(_Listener(on_action=lambda e: d.end(1)))
+        self.show_saved(saved)
+
+    def show_saved(self, saved):
+        """Says what is saved, so reopening the dialog shows it."""
+        if saved["server"] and saved["key"]:
+            self.status(UI["saved_state"].format(server=saved["server"], tail=saved["key"][-4:]))
+        else:
+            self.status(UI["nothing_saved"])
 
     def status(self, text):
         self.d.get("status").getModel().Label = str(text)
@@ -388,16 +402,17 @@ class Settings:
 
     def save(self):
         server = self.d.get("server").getText()
-        key = self.d.get("key").getText().strip() or core.load_settings(self.ctx)["key"]
+        typed = self.d.get("key").getText().strip()
+        key = typed if typed and typed != KEY_MASK else core.load_settings(self.ctx)["key"]
         try:
             saved = core.save_settings(self.ctx, server, key)
         except (PrmaError, OSError) as error:
             self.status(error)
             return False
         self.d.get("server").setText(saved["server"])
-        self.d.get("key").setText("")
+        self.d.get("key").setText(KEY_MASK if saved["key"] else "")
         self.d.get("key_state").getModel().Label = UI["key_saved" if saved["key"] else "key_none"]
-        self.status(UI["saved"])
+        self.show_saved(saved)
         self.load_styles()
         return True
 
@@ -418,6 +433,12 @@ class Settings:
             found = [(current, current)] if current else []
         self.style_ids = [sid for sid, _ in found]
         titles = [title for _, title in found]
+        # A document without a style shows the default one picked; "Use
+        # this style" saves it in the document.
+        default = core.load_settings(self.ctx)["style"]
+        if not current and default in self.style_ids:
+            titles[self.style_ids.index(default)] = UI["default_style"].format(title=titles[self.style_ids.index(default)])
+            current = default
         if not current:
             self.style_ids.insert(0, "")
             titles.insert(0, UI["no_doc_style"])

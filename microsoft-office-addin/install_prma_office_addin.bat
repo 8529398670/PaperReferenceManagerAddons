@@ -1,7 +1,6 @@
 @echo off
 rem Installs the PRMA References add-in in Word, PowerPoint and Excel on Windows,
-rem and saves the PRMA address, API key and reference style for them and for
-rem the LibreOffice extension.
+rem connected to your PRMA (address, API key and reference style).
 rem
 rem   install_prma_office_addin.bat                              asks for everything
 rem   install_prma_office_addin.bat https://prma.example.org     asks for the key and style

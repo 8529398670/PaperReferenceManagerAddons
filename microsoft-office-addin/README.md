@@ -51,7 +51,7 @@ Notes:
 
 ## Connecting
 
-The install scripts (below) ask for your PRMA address, an API key (make one in PRMA under **Account → API keys**; a user key is enough) and the reference style for new documents, and build them into the installed add-in. Word, PowerPoint and Excel then start out connected, and connect again on their own if Office loses its storage. The same settings are saved for the LibreOffice extension. To change them, run the script again; Enter keeps each saved value.
+The install scripts (below) ask for your PRMA address, an API key (make one in PRMA under **Account → API keys**; a user key is enough) and the reference style for new documents, and build them into the installed add-in. Word, PowerPoint and Excel then start out connected, and connect again on their own if Office loses its storage. To change them, run the script again; Enter keeps each answer from the last install, which it reads back from the installed manifest. To install in Microsoft Office and LibreOffice together, whichever this computer has, with one set of questions, use `install_prma_references.sh` (or `.bat` on Windows) at the top of the repository.
 
 Without the scripts (Word on the web, or a manifest installed by hand):
 
@@ -63,8 +63,8 @@ How it is kept:
 
 - The address and key are kept on this computer only, in the add-in's own storage. The key is sent only to that address. Word, PowerPoint and Excel keep separate storage; the install script fills each.
 - The script puts them in the add-in's page addresses in the installed manifest, as `?prma_setup=` (base64url JSON of server, key and style), so that manifest copy is readable by you alone. Each page applies it when it differs from the one applied last, so a change made in **Style & Settings** lasts until the script is run again. PRMA's request log masks `prma_setup`. The help link (SupportUrl) does not carry it.
-- The script also saves them in `~/.config/prma-references/settings.json` (Mac) or `%APPDATA%\PRMA References\settings.json` (Windows), readable by you alone. The LibreOffice extension reads that file; Office cannot.
-- The style is still saved in each document. A document without one takes the default style instead of asking. Picking a style (in the picker or in **Style & Settings**) makes it the default for the next new document.
+- **Style & Settings** shows what is saved: the address in use, the key as dots, and a line naming the address and the key's last four characters.
+- The style is still saved in each document. A document without one takes the default style instead of asking (opening **Style & Settings** saves it in the document too). Picking a style (in the picker or in **Style & Settings**) makes it the default for the next new document.
 
 A PRMA called from another address must be new enough to allow it (`AddinCors` in `app/core/middleware.py`); an older one shows "could not be reached".
 

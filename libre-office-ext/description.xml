@@ -4,7 +4,7 @@
              xmlns:l="http://libreoffice.org/extensions/description/2011"
              xmlns:xlink="http://www.w3.org/1999/xlink">
   <identifier value="org.paperreferencemanager.prma"/>
-  <version value="1.0.0"/>
+  <version value="1.0.1"/>
   <platform value="all"/>
   <dependencies>
     <l:LibreOffice-minimal-version value="24.2" d:name="LibreOffice 24.2"/>

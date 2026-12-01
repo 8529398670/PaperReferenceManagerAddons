@@ -22,7 +22,26 @@ const Pane = {
     } catch ( error ) {
       Pane.status( "style-status" , error.message , false );
     }
+    // A document without a style takes the default one now, as Add/Edit
+    // Reference would, so the pane shows the style that is really in use.
+    if ( !Prma.docStyle() && Prma.defaultStyle() ) {
+      try {
+        await Prma.saveDocStyle( Prma.defaultStyle() );
+        Pane.status( "style-status" , Prma.t( "word.pane.style_default" ) , true );
+      } catch ( error ) {
+        // Left unchosen; picking one saves it.
+      }
+    }
     select.value = Prma.docStyle();
+  },
+
+  // What is saved on this computer, so reopening the pane shows it.
+  showSaved() {
+    const key = Prma.apiKey();
+    document.getElementById( "server" ).value = Prma.server();
+    document.getElementById( "key" ).value = key ? "••••••••" : "";
+    if ( key ) Pane.status( "key-status" , Prma.t( "word.pane.saved_state" , { server: Prma.server() , tail: key.slice( -4 ) } ) , true );
+    else Pane.status( "key-status" , Prma.t( "word.pane.nothing_saved" ) );
   },
 
   async refresh( statusId ) {
@@ -40,8 +59,7 @@ const Pane = {
     await Prma.loadText();
     I18n.apply( document );
     const server = document.getElementById( "server" );
-    server.value = Prma.savedServer();
-    document.getElementById( "key" ).value = Prma.apiKey() ? "••••••••" : "";
+    Pane.showSaved();
 
     document.getElementById( "style" ).addEventListener( "change" , async function ( event ) {
       try {
@@ -69,19 +87,14 @@ const Pane = {
         Pane.status( "key-status" , error.message , false );
         return;
       }
-      server.value = Prma.savedServer();
-      if ( value && value !== "••••••••" ) {
-        Prma.setApiKey( value );
-        document.getElementById( "key" ).value = "••••••••";
-      }
-      Pane.status( "key-status" , Prma.t( "word.pane.key_saved" ) , true );
+      if ( value && value !== "••••••••" ) Prma.setApiKey( value );
+      Pane.showSaved();
       if ( Prma.apiKey() ) Pane.loadStyles();
     } );
     document.getElementById( "forget-key" ).addEventListener( "click" , function () {
       Prma.setApiKey( "" );
       Prma.setServer( "" );
-      server.value = "";
-      document.getElementById( "key" ).value = "";
+      Pane.showSaved();
       Pane.status( "key-status" , Prma.t( "word.pane.key_forgotten" ) , true );
     } );
     document.getElementById( "test" ).addEventListener( "click" , async function () {

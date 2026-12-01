@@ -22,7 +22,7 @@ import urllib.request
 
 import uno
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 STYLE_PROPERTY = "prma.style"
 CITE_TAG = "PRMA:CITE:"
 BIB_TAG = "PRMA:BIB"

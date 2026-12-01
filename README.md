@@ -16,9 +16,9 @@ The full feature list, and how each one replaced the old app, is in [docs/FEATUR
 | `scripts/` | Run the server locally, print login links, build the add-ons |
 | `docker/` | Hardened Dockerfiles for the server and the optional worker, and the scripts that run them |
 | `browser-connector/` | **PRMA References**, a browser extension (Chrome, Firefox) that saves the paper you are reading. See its [README](browser-connector/README.md) |
-| `word-addin/` | **PRMA References** for Word (Mac, Windows, web). See its [README](word-addin/README.md) |
+| `microsoft-office-addin/` | **PRMA References** for Word, PowerPoint and Excel (Mac, Windows, web). See its [README](microsoft-office-addin/README.md) |
 | `gdocs-addon/` | **PRMA References** for Google Docs. See its [README](gdocs-addon/README.md) |
-| `libreoffice-ext/` | **PRMA References** for LibreOffice (text documents, spreadsheets, presentations). See its [README](libreoffice-ext/README.md) |
+| `libre-office-ext/` | **PRMA References** for LibreOffice (text documents, spreadsheets, presentations). See its [README](libre-office-ext/README.md) |
 | `zotero-plugin/` | **PRMA References** for Zotero, sends papers from desktop Zotero to PRMA. See its [README](zotero-plugin/README.md) |
 | `userscripts/` | DOI buttons with "already in your library" highlighting, and a Google Docs toolbar button |
 | `docs/` | The feature list |
@@ -36,6 +36,10 @@ The full feature list, and how each one replaced the old app, is in [docs/FEATUR
 - **Citing.** CSL citations and bibliographies in Word, Google Docs and LibreOffice, from the styles in `config/citation-styles/`.
 - **Accounts.** No open signup: admins hand out login links or invite links. Roles, API keys, two-factor sign-in, sessions, activity log, backups.
 - **API and MCP.** Every screen's data is on the HTTP API, and most of it is an MCP tool, so agents can search, edit lists and run the screener. See [config/api.md](config/api.md) and [config/mcp.md](config/mcp.md).
+
+## Installing the add-ins
+
+To cite from Word, PowerPoint, Excel or LibreOffice, run `./install_prma_references.sh` (Mac, Linux) or `install_prma_references.bat` (Windows) from this repository. It finds Microsoft Office and LibreOffice, asks once for your PRMA's address, an API key (PRMA → **Account → API keys**) and the reference style for new documents, and installs PRMA References in each. Each one also has its own script: `microsoft-office-addin/install_prma_office_addin.*` and `libre-office-ext/install_prma_libreoffice.*`.
 
 ## Running it
 

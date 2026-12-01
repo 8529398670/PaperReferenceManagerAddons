@@ -1,6 +1,6 @@
 # PRMA References (Google Docs add-on)
 
-Cite papers from your Paper Reference Manager library while you write in Google Docs, and build the bibliography from them. It does what the Word add-in (`word-addin/README.md`) does, in the same way. References are rendered by the same `POST /api/cite/document` call and the same CSL styles in `config/citation-styles/`.
+Cite papers from your Paper Reference Manager library while you write in Google Docs, and build the bibliography from them. It does what the Word add-in (`microsoft-office-addin/README.md`) does, in the same way. References are rendered by the same `POST /api/cite/document` call and the same CSL styles in `config/citation-styles/`.
 
 It is a Google Workspace **Editor add-on**. It carries no PRMA address: each person points it at their own Paper Reference Manager. That PRMA must be reachable over https from the person's browser, and it must be new enough to allow the add-on (see "How it works").
 

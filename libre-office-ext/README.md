@@ -1,6 +1,6 @@
 # PRMA References (LibreOffice extension)
 
-Cite papers from your Paper Reference Manager library in LibreOffice text documents, spreadsheets and presentations, and build the bibliography from them. It does what the Word, Excel and PowerPoint add-in (`word-addin/`) does, in LibreOffice Writer, Calc and Impress, on Mac, Windows and Linux.
+Cite papers from your Paper Reference Manager library in LibreOffice text documents, spreadsheets and presentations, and build the bibliography from them. It does what the Word, Excel and PowerPoint add-in (`microsoft-office-addin/`) does, in LibreOffice Writer, Calc and Impress, on Mac, Windows and Linux.
 
 It is one `.oxt` file. The code is Python, run by LibreOffice's own Python, and the references are rendered by PRMA (`POST /api/cite/document`, from the CSL styles in `config/citation-styles/`), so they come out the same as in Word and Google Docs. Needs LibreOffice 24.2 or later.
 
@@ -37,20 +37,26 @@ Each command is one step in Edit → Undo. A paper that is not in your library, 
 - With a note style, each reference is a superscript number, and that slide's notes go in a small text box along the bottom of the slide. Numbers start at 1 on each slide.
 - LibreOffice does not tell extensions where the cursor is in a text box being edited, so Add/Edit Reference types an invisible marker character at the cursor for a moment to find it, then takes it out again.
 
-## Connecting
+## Installing and connecting
 
-1. Make an API key in PRMA under **Account → API keys**. A user key is enough.
-2. If you ran the Office add-in's install script (`word-addin/install_prma_office_addin.sh` or `.bat`), you are done: LibreOffice uses the address, key and style it saved. Otherwise, in LibreOffice, open **PRMA References → Style & Settings**. Type your PRMA's address (such as `https://prma.example.org`, or `http://localhost:25620` for a PRMA on this computer) and paste the key, then press **Test connection**.
+The quickest way is the install script in this folder. It asks for your PRMA's address, an API key (make one in PRMA under **Account → API keys**; a user key is enough) and the reference style for new documents, checks them with your PRMA, and saves them. Then it offers to download the newest release and install it.
 
-The address, key and default style are kept on this computer only, readable by you alone, in one file shared with the Office add-in's install scripts: `~/.config/prma-references/settings.json` on Mac and Linux, `%APPDATA%\PRMA References\settings.json` on Windows. (An older `prma-references.json` in the LibreOffice user profile is still read when that file is missing.) The key is sent only to that address. Nothing is built into the extension: everyone uses their own PRMA and key.
+- **Mac and Linux:** `./install_prma_libreoffice.sh` (or with `https://<your PRMA address>` to skip that question). On a Mac it opens the downloaded `.oxt` in LibreOffice, which asks before installing it (press **OK**); on Linux it installs it with `unopkg`.
+- **Windows:** `install_prma_libreoffice.bat` (or with the address), with `install_prma_libreoffice.ps1` in the same folder, which does the work. It opens the downloaded `.oxt`, so LibreOffice asks before installing it.
 
-A document without a style takes the default style, so the picker does not ask. Picking a style for a document makes it the default for the next new one.
+Restart LibreOffice afterwards. To install in Microsoft Office and LibreOffice together, whichever this computer has, with one set of questions, use `install_prma_references.sh` (or `.bat` on Windows) at the top of the repository. Run the script again to change the address, key or style; Enter keeps each saved value. With `uninstall`, it forgets the saved settings (remove the extension itself in **Tools → Extension Manager**).
 
-## Installing
+Without the script: download `prma-references.oxt` from the newest **PRMA References for LibreOffice** release: https://github.com/8529398670/PaperReferenceManagerAddons/releases (the releases tagged `prma-libreoffice-…`). Double-click it, or in LibreOffice use **Tools → Extension Manager → Add**, then restart LibreOffice. A newer release installs over the old one the same way. Then open **PRMA References → Style & Settings**, type your PRMA's address (such as `https://prma.example.org`, or `http://localhost:25620` for a PRMA on this computer), paste the key, and press **Test connection**.
 
-Download `prma-references.oxt` from the latest **PRMA References for LibreOffice** release: https://github.com/8529398670/PaperReferenceManagerAddons/releases (the releases tagged `prma-libreoffice-…`). Double-click it, or in LibreOffice use **Tools → Extension Manager → Add**, then restart LibreOffice. A newer release installs over the old one the same way.
+### Where the settings are kept
 
-To build it yourself instead, then open the `.oxt` in LibreOffice:
+The address, key and default style are kept on this computer only, readable by you alone, in `~/.config/prma-references/settings.json` on Mac and Linux, or `%APPDATA%\PRMA References\settings.json` on Windows. (An older `prma-references.json` in the LibreOffice user profile is still read when that file is missing.) The key is sent only to that address. Nothing is built into the extension: everyone uses their own PRMA and key.
+
+**Style & Settings** shows what is saved: the address, the key as dots, and a line naming the address and the key's last four characters. A document without a style takes the default style, so the picker does not ask, and **Style & Settings** shows it picked as "(your default)". Picking a style for a document makes it the default for the next new one.
+
+### Building it yourself
+
+Build it, then open the `.oxt` in LibreOffice:
 
 ```bash
 scripts/build_libreoffice_ext.sh install

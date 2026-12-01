@@ -2533,7 +2533,7 @@ word:
     connection_heading: Connection
     server_label: Your PRMA address
     server_placeholder: https://prma.example.org
-    server_help: The https address of your Paper Reference Manager, as you open it in a browser. Leave it empty to use the one this add-in was installed from.
+    server_help: The https address of your Paper Reference Manager, as you open it in a browser. Empty means the one this add-in was installed from.
     key_label: API key
     key_help: Make one in Paper Reference Manager under Account → API keys, and paste it here. The address and key are kept on this computer only.
     key_placeholder: Paste your API key
@@ -2543,7 +2543,9 @@ word:
     testing: Checking…
     test_ok: "Connected: {papers} papers in your library."
     test_failed: "Could not connect: {error}"
-    key_saved: Saved.
+    saved_state: "Saved on this computer: {server}, with the API key ending …{tail}."
+    nothing_saved: Nothing saved on this computer yet. Paste an API key and press Save.
+    style_default: Your default style, now saved in this document.
     key_forgotten: Address and key removed from this computer.
     missing_heading: Papers that could not be cited
     missing_help: These keys are cited in the document but are not in your library, or have no author.
