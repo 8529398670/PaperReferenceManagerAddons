@@ -504,13 +504,16 @@ def command_import_library(store: db.Store, cfg: config.Config, args: argparse.N
     except RemoteError as error:
         raise ManageError(str(error)) from None
     report["library"] = library_id
-    for name in ("md5_mismatch", "failed"):
+    for name in ("md5_mismatch", "failed", "missing_on_server"):
         if len(report[name]) > 50:
             report[name] = report[name][:50] + [f"... {len(report[name]) - 50} more"]
     print(json.dumps(report, indent=2))
     if not args.apply:
         print("Nothing was copied: run again with --apply.", file=sys.stderr)
         return
+    if report["missing_on_server"]:
+        print("The server lists a file for each attachment in missing_on_server but holds none: there was nothing "
+              "to copy. Send those papers again from Zotero to add their files.", file=sys.stderr)
     if report["failed"] or report["md5_mismatch"]:
         print("Some files did not come over as the server has them (see failed and md5_mismatch); the library was "
               "not switched. Run again to retry them.", file=sys.stderr)

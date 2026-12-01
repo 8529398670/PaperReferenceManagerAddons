@@ -35,6 +35,7 @@ import hashlib
 import os
 import shutil
 import threading
+import time
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
@@ -373,6 +374,7 @@ def import_remote(
         "downloaded": 0,
         "md5_mismatch": [],
         "failed": [],
+        "missing_on_server": [],
         "records_changed": 0,
     }
     plan: list[tuple[str, dict[str, Any], Path, Path, str]] = []  # key, row, source path, dest path, how
@@ -407,7 +409,7 @@ def import_remote(
         expected = str(row.get("md5") or "")
         try:
             if how == "download":
-                fetch_file(remote.remote, key, dest)
+                _fetch_patiently(remote.remote, key, dest)
                 report["downloaded"] += 1
             elif how == "copy":
                 dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -417,12 +419,20 @@ def import_remote(
             actual = md5_of(dest)
             if expected and actual != expected and how != "download":
                 # A cached copy that is not the server's file: fetch it again.
-                fetch_file(remote.remote, key, dest)
+                _fetch_patiently(remote.remote, key, dest)
                 report["downloaded"] += 1
                 actual = md5_of(dest)
             if expected and actual != expected:
                 report["md5_mismatch"].append(key)
-        except (RemoteError, OSError) as error:
+        except RemoteError as error:
+            if getattr(error, "status", 0) == 404:
+                # The server lists the attachment but holds no file for it:
+                # there is nothing to copy, so nothing is lost.
+                report["missing_on_server"].append(key)
+            else:
+                report["failed"].append({"key": key, "error": str(error)})
+            continue
+        except OSError as error:
             report["failed"].append({"key": key, "error": str(error) if isinstance(error, RemoteError) else type(error).__name__})
             continue
         stat = dest.stat()
@@ -435,6 +445,19 @@ def import_remote(
             rows = {}
     native.put_files(rows)
     return report
+
+
+def _fetch_patiently(remote: Any, key: str, dest: Path, waits: tuple[int, ...] = (5, 15, 30, 60, 120)) -> None:
+    """fetch_file, waiting and trying again while the server rate limits
+    (HTTP 429) or passes on a proxy failure."""
+    for wait in (*waits, None):
+        try:
+            fetch_file(remote, key, dest)
+            return
+        except RemoteError as error:
+            if wait is None or getattr(error, "status", 0) not in (429, 502, 503, 504):
+                raise
+        time.sleep(wait)
 
 
 def _parents_first(items: dict[str, dict[str, Any]]) -> list[tuple[str, dict[str, Any]]]:

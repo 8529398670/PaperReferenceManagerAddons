@@ -74,7 +74,12 @@ Opener = Callable[[urllib.request.Request, int], tuple[int, dict[str, str], byte
 
 
 class RemoteError(Exception):
-    """A request that failed, said without the address or the key."""
+    """A request that failed, said without the address or the key. status
+    is the HTTP status the server answered, 0 when it did not answer."""
+
+    def __init__(self, message: str, status: int = 0) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 def _urlopen(request: urllib.request.Request, timeout: int) -> tuple[int, dict[str, str], bytes]:
@@ -97,12 +102,12 @@ def _describe(error: BaseException) -> str:
 
 def _status_error(status: int) -> RemoteError:
     if status in (401, 403):
-        return RemoteError(f"the remote library refused the API key (HTTP {status})")
+        return RemoteError(f"the remote library refused the API key (HTTP {status})", status)
     if status == 404:
-        return RemoteError("the remote library has no such library or file (HTTP 404)")
+        return RemoteError("the remote library has no such library or file (HTTP 404)", status)
     if status == 429:
-        return RemoteError("the remote library is rate limiting (HTTP 429)")
-    return RemoteError(f"the remote library answered HTTP {status}")
+        return RemoteError("the remote library is rate limiting (HTTP 429)", status)
+    return RemoteError(f"the remote library answered HTTP {status}", status)
 
 
 class Remote:

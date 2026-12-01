@@ -6,11 +6,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import tempfile
 import unittest
 import urllib.parse
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
+from unittest import mock
 
 from app.core import db
 from app.library import ingest, native
@@ -180,6 +183,27 @@ class ImportTest(unittest.TestCase):
         report = native.import_remote(self.remote, self.target(), apply=True, log=lambda _: None)
         self.assertEqual((report["downloaded"], report["md5_mismatch"]), (2, []))
         self.assertEqual(cached.read_bytes(), PDF)
+
+    def test_rate_limits_are_waited_out_and_files_the_server_lacks_do_not_fail(self) -> None:
+        shutil.rmtree(self.remote.files_dir / "ATTA0001")  # so both files are downloaded
+        server, limited = self.server, {"ATTA0001": 2}
+
+        def opener(request: Any, timeout: int) -> tuple[int, dict[str, str], bytes]:
+            path = urllib.parse.urlsplit(request.full_url).path
+            for key in ("ATTA0001", "ATTA0002"):
+                if key in path and path.endswith("/file"):
+                    if key == "ATTA0002":
+                        return 404, {}, b""
+                    if limited[key]:
+                        limited[key] -= 1
+                        return 429, {}, b""
+            return server(request, timeout)
+
+        self.remote.remote.opener = opener
+        with mock.patch.object(native.time, "sleep") as slept:
+            report = native.import_remote(self.remote, self.target(), apply=True, log=lambda _: None)
+        self.assertEqual(slept.call_count, 2)
+        self.assertEqual((report["downloaded"], report["failed"], report["missing_on_server"]), (1, [], ["ATTA0002"]))
 
 
 class NativeIngestTest(IngestCase):
