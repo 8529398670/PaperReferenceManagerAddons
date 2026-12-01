@@ -16,6 +16,12 @@
  * attached by hand after the Connector saved only the metadata) sends that
  * paper again once the file is on disk, uploading only the new files.
  *
+ * An edit to a paper already sent (its fields, tags, collections, or one of
+ * its notes or attachments) sends its JSON again once the edits have been
+ * quiet for QUIET_MS, with no files. What was last sent is remembered by a
+ * fingerprint, so a save that changes nothing PRMA keeps (the plugin's own
+ * prma:sent tag, a sync bumping the version) sends nothing.
+ *
  * A failed send is kept (extensions.prma.retryQueue) and tried again every
  * RETRY_MS and at startup. The API key is never logged. */
 
@@ -42,8 +48,9 @@
     rootURI: "",
     observerID: null,
     retryTimer: null,
-    pending: new Map(), // parent item id -> { first, timer, later, newKeys }
+    pending: new Map(), // parent item id -> { first, timer, later, edited, newKeys }
     sending: new Set(), // parent item keys being sent now
+    lastSent: new Map(), // parent item key -> fingerprint of the JSON last sent
     chunk: CHUNK,
 
     init({ id, version, rootURI }) {
@@ -168,7 +175,12 @@
     // -- watching for new papers -------------------------------------------
 
     notify(event, type, ids) {
-      if (event !== "add" || type !== "item" || !this.pref("autoSend")) return;
+      if (type !== "item" || !this.pref("autoSend")) return;
+      if (event === "modify") {
+        this.edited(ids);
+        return;
+      }
+      if (event !== "add") return;
       for (const id of ids) {
         const item = Zotero.Items.get(id);
         if (!item || item.libraryID !== Zotero.Libraries.userLibraryID) continue;
@@ -190,12 +202,30 @@
       }
     },
 
-    schedule(itemID, delay = QUIET_MS, laterKey = "") {
-      const entry = this.pending.get(itemID) || { first: Date.now(), timer: null, later: false, newKeys: new Set() };
+    // Papers already sent whose own fields, or a note's or attachment's, changed.
+    // A paper not sent yet is left to the add path or the menu.
+    edited(ids) {
+      for (const id of ids) {
+        const item = Zotero.Items.get(id);
+        if (!item || item.libraryID !== Zotero.Libraries.userLibraryID) continue;
+        let parent = item;
+        if (!item.isTopLevelItem()) {
+          parent = Zotero.Items.get(item.parentItemID);
+          // An annotation's parent is an attachment, not a paper: not sent.
+          if (!parent || !parent.isTopLevelItem()) continue;
+        }
+        if (!parent.isRegularItem() || parent.deleted || !parent.hasTag(SENT_TAG)) continue;
+        this.schedule(parent.id, QUIET_MS, "", true);
+      }
+    },
+
+    schedule(itemID, delay = QUIET_MS, laterKey = "", edited = false) {
+      const entry = this.pending.get(itemID) || { first: Date.now(), timer: null, later: false, edited: false, newKeys: new Set() };
       if (laterKey) {
         entry.later = true;
         entry.newKeys.add(laterKey);
       }
+      if (edited) entry.edited = true;
       if (entry.timer) clearTimeout(entry.timer);
       entry.timer = setTimeout(() => this.settle(itemID), delay);
       this.pending.set(itemID, entry);
@@ -208,20 +238,26 @@
         this.pending.delete(itemID);
         return;
       }
-      if (item.hasTag(SENT_TAG) && !entry.later) {
+      const editOnly = entry.edited && !entry.later;
+      if (item.hasTag(SENT_TAG) && !entry.later && !entry.edited) {
         this.pending.delete(itemID);
         return;
       }
-      const waiting = await this.filesMissing(item);
+      // An edit sends no files, so it does not wait for any.
+      // A send of this paper still running would swallow this one: wait for it.
+      const waiting = this.sending.has(item.key) || (!editOnly && (await this.filesMissing(item)));
       if (waiting && Date.now() - entry.first < MAX_WAIT_MS) {
         entry.timer = setTimeout(() => this.settle(itemID), RECHECK_MS);
         return;
       }
       this.pending.delete(itemID);
+      if (editOnly && this.lastSent.get(item.key) === this.fingerprint(item)) return;
       try {
         // A later addition uploads only its own files; the rest are there.
-        await this.send(item, entry.later ? entry.newKeys : null);
-        this.log(`sent ${item.key}`);
+        // An edit uploads none.
+        const onlyFiles = entry.later ? entry.newKeys : editOnly ? new Set() : null;
+        await this.send(item, onlyFiles);
+        this.log(`sent ${item.key}${editOnly ? " (edited)" : ""}`);
         if (entry.later) this.toast(`Sent the new file or note of “${this.shortTitle(item)}” to PRMA.`);
       } catch (error) {
         this.toast(`Could not send “${this.shortTitle(item)}” to PRMA: ${error.message} It will be tried again.`, true);
@@ -270,22 +306,44 @@
       }
     },
 
-    async sendNow(item, onlyFiles = null) {
-      const children = Zotero.Items.get([...item.getAttachments(), ...item.getNotes()]);
+    children(item) {
+      return Zotero.Items.get([...item.getAttachments(), ...item.getNotes()]);
+    },
+
+    // The paper, its attachments and notes as Zotero's JSON, and its collections.
+    records(item, children) {
       const parentJSON = item.toJSON();
       // The tag goes with it, so the library says it came this way.
       if (!(parentJSON.tags || []).some((t) => t.tag === SENT_TAG)) {
         parentJSON.tags = [...(parentJSON.tags || []), { tag: SENT_TAG }];
       }
-      const records = [item, ...children].map((x, i) => {
+      const items = [item, ...children].map((x, i) => {
         const data = i === 0 ? parentJSON : x.toJSON();
         data.key = x.key;
         return { key: x.key, data };
       });
       const collections = this.collectionsOf(item).map((c) => ({ key: c.key, data: Object.assign(c.toJSON(), { key: c.key }) }));
-      const reply = await this.request("POST", "/api/ingest/items", JSON.stringify({ items: records, collections }), "application/json");
+      return { items, collections };
+    },
+
+    // What PRMA would store, without the fields every save or sync changes.
+    fingerprint(item, records = null) {
+      const { items, collections } = records || this.records(item, this.children(item));
+      const strip = (data) => {
+        const copy = Object.assign({}, data);
+        for (const field of ["version", "dateModified", "md5", "mtime"]) delete copy[field];
+        return copy;
+      };
+      return JSON.stringify([items.map((r) => strip(r.data)), collections.map((c) => strip(c.data))]);
+    },
+
+    async sendNow(item, onlyFiles = null) {
+      const children = this.children(item);
+      const records = this.records(item, children);
+      const reply = await this.request("POST", "/api/ingest/items", JSON.stringify(records), "application/json");
       const failed = (reply.results || []).filter((r) => !r.ok);
       if (failed.length) throw new Error(`PRMA did not store ${failed[0].key}: ${failed[0].error}`);
+      this.lastSent.set(item.key, this.fingerprint(item, records));
       for (const att of children) {
         if (!att.isAttachment() || !this.hasFile(att)) continue;
         if (onlyFiles && !onlyFiles.has(att.key)) continue;
