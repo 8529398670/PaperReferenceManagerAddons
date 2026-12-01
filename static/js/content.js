@@ -139,7 +139,10 @@ const Content = {
       out.push( this.chip( I18n.get( "links.pdf" ) , tone.pdf , "file-earmark-pdf" , I18n.get( "links.pdf_title" ) , "/api/paper/pdf?key=" + encodeURIComponent( key ) ) );
     }
     if ( !badge || !key ) return out;
-    if ( b.figures ) out.push( this.chip( I18n.get( "content.figures" ).replace( "{n}" , b.figures ) , tone.figures , "images" , I18n.get( "links.figures_title" ) , this.href( key , "montage" ) ) );
+    if ( b.figures ) {
+      out.push( this.chip( I18n.get( "content.figures" ).replace( "{n}" , b.figures ) , tone.figures , "images" , I18n.get( "links.figures_title" ) , this.href( key , "figures" ) ) );
+      out.push( this.chip( I18n.get( "links.montage" ) , tone.figures , "grid-3x3-gap" , I18n.get( "links.montage_title" ) , this.href( key , "montage" ) ) );
+    }
     if ( b.has_text || b.methods ) out.push( this.chip( I18n.get( "links.md" ) , tone.md , "file-earmark-text" , I18n.get( "links.md_title" ) , this.href( key , "md" ) ) );
     if ( b.methods ) out.push( this.chip( I18n.get( "links.methods" ) , tone.methods , "journal-text" , I18n.get( "links.methods_title" ) , this.href( key , "methods" ) ) );
     if ( b.code ) out.push( this.chip( I18n.get( "content.code" ).replace( "{n}" , b.code ) , tone.code , "code-slash" , I18n.get( "content.found_title" ) , this.href( key , "found" ) ) );
@@ -151,7 +154,8 @@ const Content = {
   },
 
   // The links to what the stages made, as the old app had them after PDF:
-  // Figures (the montage), MD (the whole text) and Methods. Each shows once
+  // Figures (its place on the Figures screen), Montage (all its figures in
+  // one image), MD (the whole text) and Methods. Each shows once
   // there is something to open; they repaint with the badges.
   links( key , badge ) {
     const span = Dom.el( "span" , { class: "paper-links" , attrs: { "data-content-links": key } } );
@@ -163,7 +167,10 @@ const Content = {
     const key = span.getAttribute( "data-content-links" );
     const links = [];
     const b = badge || {};
-    if ( b.figures ) links.push( PaperLinks.link( this.href( key , "montage" ) , "links.figures" , "links.figures_title" ) );
+    if ( b.figures ) {
+      links.push( PaperLinks.link( this.href( key , "figures" ) , "links.figures" , "links.figures_title" ) );
+      links.push( PaperLinks.link( this.href( key , "montage" ) , "links.montage" , "links.montage_title" ) );
+    }
     if ( b.has_text || b.methods ) links.push( PaperLinks.link( this.href( key , "md" ) , "links.md" , "links.md_title" ) );
     if ( b.methods ) links.push( PaperLinks.link( this.href( key , "methods" ) , "links.methods" , "links.methods_title" ) );
     span.replaceChildren( ...links );
@@ -171,10 +178,12 @@ const Content = {
   },
 
   // Where each thing about a paper opens: a file in a new tab (montage, md,
-  // methods), or a card of its Paper screen (#paper/<key>/<card>).
+  // methods), its place on the Figures screen (/figures/<key>), or a card of
+  // its Paper screen (/paper/<key>/<card>).
   href( key , what ) {
     const k = encodeURIComponent( key );
     if ( what === "montage" ) return "/api/figures/image?n=0&key=" + k;
+    if ( what === "figures" ) return "/figures/" + k;
     if ( what === "md" || what === "methods" ) return "/api/paper/text?part=" + what + "&key=" + k;
     return "/paper/" + k + "/" + what;
   },
@@ -228,7 +237,10 @@ const Content = {
     if ( !omit.has( "methods" ) && badge.methods ) out.push( this.chip( I18n.get( "content.methods" ) , "text-bg-light border" , "check2" , I18n.get( "links.methods_title" ) , to( "methods" ) ) );
     if ( !omit.has( "code" ) && badge.code ) out.push( this.chip( I18n.get( "content.code" ).replace( "{n}" , badge.code ) , "bg-success-subtle text-success-emphasis border" , "code-slash" , I18n.get( "content.found_title" ) , to( "found" ) ) );
     if ( !omit.has( "data" ) && badge.data ) out.push( this.chip( I18n.get( "content.data" ).replace( "{n}" , badge.data ) , "bg-info-subtle text-info-emphasis border" , "database" , I18n.get( "content.found_title" ) , to( "found" ) ) );
-    if ( !omit.has( "figures" ) && badge.figures ) out.push( this.chip( I18n.get( "content.figures" ).replace( "{n}" , badge.figures ) , "text-bg-light border" , "images" , I18n.get( "links.figures_title" ) , to( "montage" ) ) );
+    if ( !omit.has( "figures" ) && badge.figures ) {
+      out.push( this.chip( I18n.get( "content.figures" ).replace( "{n}" , badge.figures ) , "text-bg-light border" , "images" , I18n.get( "links.figures_title" ) , to( "figures" ) ) );
+      out.push( this.chip( I18n.get( "links.montage" ) , "text-bg-light border" , "grid-3x3-gap" , I18n.get( "links.montage_title" ) , to( "montage" ) ) );
+    }
     ( badge.mods || [] ).forEach( ( mod ) => out.push( this.chip( mod , "bg-secondary-subtle text-secondary-emphasis border" , "" , I18n.get( "content.modality_title" ) , to( "sections" ) ) ) );
     return out;
   },

@@ -56,6 +56,7 @@ class FiguresQuery(RequestType):
     q: Annotated[str, QUERY, Meta(description="Only papers whose title, DOI or a caption contains this.")] = ""
     limit: Annotated[int, QUERY, Meta(ge=1, le=PAGE_MAX_PAPERS, description="Papers to return. Default 40.", extra={"error": PAGE_LIMIT_MESSAGE})] = 40
     offset: Annotated[int, QUERY, Meta(ge=0, description="Papers to skip: the next value of the previous page.", extra={"error": PAGE_OFFSET_MESSAGE})] = 0
+    at: Annotated[str, QUERY, Meta(description="A paper's key: the reply's at says where it sits in this order.")] = ""
 
 
 class FiguresReply(Paged):
@@ -64,6 +65,7 @@ class FiguresReply(Paged):
         "w, h, dup, picked, picked_other, match (score, terms, strong, lead, spans)."
     ))]
     figures: Annotated[int, Meta(description="How many figures the matching papers show.")]
+    at: Annotated[int | None, Meta(description="Where the paper named by at sits among the matching papers (null: not among them).")]
     counts: Annotated[dict[str, int], Meta(description="Papers under each chip: all, lead, selected, skipped, other.")]
     mods: Annotated[list[dict[str, Any]], Meta(description="The modalities of the papers shown, with counts.")]
     terms: Annotated[list[dict[str, Any]], Meta(description="The caption keywords matched, with counts (method view).")]
@@ -84,7 +86,7 @@ class FiguresReply(Paged):
 )
 def list_figures(request: Request, body: FiguresQuery) -> FiguresReply:
     found = get_figures(request).listing(
-        body.view, body.sort, body.dir == "desc", body.chip, body.mod, body.term, body.q[:200], body.offset, body.limit, catalogue=get_catalogue(request))
+        body.view, body.sort, body.dir == "desc", body.chip, body.mod, body.term, body.q[:200], body.offset, body.limit, catalogue=get_catalogue(request), at=body.at[:200])
     return FiguresReply(**found)
 
 

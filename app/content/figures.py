@@ -290,7 +290,7 @@ class Figures:
 
     def listing(
         self, view: str, sort: str = "added", desc: bool = True, chip: str = "all", mod: str = "", term: str = "",
-        text: str = "", offset: int = 0, limit: int = 40, catalogue: Any = None,
+        text: str = "", offset: int = 0, limit: int = 40, catalogue: Any = None, at: str = "",
     ) -> dict[str, Any]:
         # The viewer's library (app/library/registry.py); else every library.
         catalogue = catalogue if catalogue is not None else self.content.catalogue
@@ -390,8 +390,11 @@ class Figures:
         end = offset + len(page)
         # This page's thumbnails, made before the grid gets to them.
         self.warm([(e["key"], f["n"]) for e in page for f in e["figures"] if self.thumb_ready(e["key"], f["n"]) is None])
+        # Where one paper sits in this order (/figures/<key> scrolls to it).
+        place = next((i for i, e in enumerate(chosen) if e["key"] == at), None) if at else None
         return {
             "papers": page,
+            "at": place,
             "total": len(chosen),
             "figures": sum(len(e["figures"]) for e in chosen),
             "next": end if end < len(chosen) else None,

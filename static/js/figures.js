@@ -27,6 +27,8 @@ const FiguresView = {
   current: -1,
   answer: null,
   state: null,
+  atKey: "",
+  shownKey: "",
 
   init() {
     this.panel = Dom.get( "figures-panel" );
@@ -80,9 +82,68 @@ const FiguresView = {
       if ( data.stage === "figures" && data.state === "done" ) soon();
     } );
     window.addEventListener( "nav" , () => {
-      if ( Nav.current() === "figures" && ( this.stale || !this.answer ) ) this.reload();
+      if ( Nav.current() === "figures" ) this.enter();
     } );
-    if ( Nav.current() === "figures" ) this.reload();
+    if ( Nav.current() === "figures" ) this.enter();
+  },
+
+  // /figures/<key> (a paper's Figures badge) opens the screen at that paper;
+  // plain /figures just shows it.
+  enter() {
+    const match = Nav.route().match( /^figures\/(.+)$/ );
+    const key = match ? decodeURIComponent( match[ 1 ] ) : "";
+    if ( key ) {
+      // Already there (or on the way): the screen showing again is no reason
+      // to reload under the jump.
+      if ( key === this.shownKey ) return;
+      this.shownKey = key;
+      this.goTo( key );
+      return;
+    }
+    this.shownKey = "";
+    if ( this.stale || !this.answer ) this.reload();
+  },
+
+  // Clears the search and filters, finds the paper (in the open view, then
+  // among its skipped papers, then in All figures), loads the grid down to
+  // it and makes it the current paper.
+  async goTo( key ) {
+    this.chip = "all";
+    this.mod = "";
+    this.term = "";
+    Dom.get( "figures-search" ).value = "";
+    const tries = [ [ this.view , "all" ] , [ this.view , "skipped" ] ];
+    if ( this.view !== "all" ) tries.push( [ "all" , "all" ] , [ "all" , "skipped" ] );
+    let at = null;
+    this.atKey = key;
+    for ( const [ view , chip ] of tries ) {
+      if ( view !== this.view ) {
+        this.view = view;
+        this.remember();
+        this.paintTabs();
+      }
+      this.chip = chip;
+      await this.load( false );
+      if ( this.answer && this.answer.at != null ) {
+        at = this.answer.at;
+        break;
+      }
+    }
+    this.atKey = "";
+    if ( at == null ) {
+      Dom.toast( I18n.get( "figures.not_here" ) , "error" );
+      this.chip = "all";
+      await this.reload();
+      return;
+    }
+    for ( let guard = 0 ; this.papers.length <= at && !this.done && guard < 200 ; guard++ ) {
+      const before = this.papers.length;
+      await this.load( true , 200 );
+      if ( this.papers.length === before ) await new Promise( ( resolve ) => window.setTimeout( resolve , 100 ) );
+    }
+    this.setCurrent( at , false );
+    const block = this.grid.querySelector( '.figures-paper[data-index="' + at + '"]' );
+    if ( block ) block.scrollIntoView( { block: "start" } );
   },
 
   // -- the header folds away while scrolling down -----------------------------
@@ -193,6 +254,7 @@ const FiguresView = {
     if ( text ) params.set( "q" , text );
     if ( this.mod ) params.set( "mod" , this.mod );
     if ( this.term && this.view === "method" ) params.set( "term" , this.term );
+    if ( this.atKey ) params.set( "at" , this.atKey );
     return params;
   },
 
