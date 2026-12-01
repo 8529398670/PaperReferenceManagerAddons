@@ -55,6 +55,9 @@ class _Undo:
 
 def add_reference(ctx, host, model, parent):
     current = host.citation_at_cursor()
+    default_style = core.load_settings(ctx)["style"]
+    if not core.doc_style(model) and default_style:
+        core.save_doc_style(model, default_style)
     style_missing = not core.doc_style(model)
     picked = ui.pick(ctx, parent, current[1] if current else [], style_missing)
     if not picked:
@@ -63,6 +66,10 @@ def add_reference(ctx, host, model, parent):
     with _Undo(model):
         if style:
             core.save_doc_style(model, style)
+            try:
+                core.save_default_style(ctx, style)
+            except OSError:
+                pass
         probe = core.cite_document(ctx, core.doc_style(model), [])
         host.place_citation(keys, current[0] if current else None, bool(probe.get("note")))
         host.refresh()

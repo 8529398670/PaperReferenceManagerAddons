@@ -1,20 +1,32 @@
 #!/bin/bash
-# Installs the PRMA References add-in in Word, PowerPoint and Excel on macOS.
+# Installs the PRMA References add-in in Word, PowerPoint and Excel on macOS,
+# and saves the connection for them and for the LibreOffice extension.
 #
-#   ./install_prma_office_addin.sh https://prma.example.org   install from that PRMA
-#   ./install_prma_office_addin.sh uninstall                   remove it
+#   ./install_prma_office_addin.sh                              asks for everything
+#   ./install_prma_office_addin.sh https://prma.example.org     asks for the key and style
+#   ./install_prma_office_addin.sh uninstall                    removes it
 #
-# It downloads the add-in's manifest from your PRMA (/word/manifest.xml) and
-# saves it in each app's add-in folder (wef). The address must be https:
-# Office loads add-ins only over https. For a PRMA running on this Mac, use
-# scripts/word_dev.sh sideload instead, which puts an https front on it.
+# It asks for your PRMA's address, an API key (PRMA -> Account -> API keys)
+# and the reference style for new documents. Press Enter to keep what was
+# saved last time. Then it:
+# - saves them in ~/.config/prma-references/settings.json (this user only),
+#   which the LibreOffice extension reads;
+# - downloads the add-in's manifest from your PRMA (/word/manifest.xml), puts
+#   them in the add-in's page addresses, and saves it in each app's add-in
+#   folder (wef), so Word, PowerPoint and Excel start out connected, and
+#   connect again if Office loses its storage.
+#
+# The address must be https: Office loads add-ins only over https. For a PRMA
+# running on this Mac, use scripts/word_dev.sh sideload instead.
 #
 # Afterwards, quit and reopen the app. If the PRMA group is not on the Home
 # tab, open Home -> Add-ins and pick PRMA References.
 
 set -u
+umask 077
 
 NAME="prma-references.xml"
+SETTINGS="$HOME/.config/prma-references/settings.json"
 WEFS=(
   "$HOME/Library/Containers/com.microsoft.Word/Data/Documents/wef"
   "$HOME/Library/Containers/com.microsoft.Powerpoint/Data/Documents/wef"
@@ -22,8 +34,36 @@ WEFS=(
 )
 
 usage() {
-  echo "Usage: $0 https://your-prma-address | uninstall" >&2
+  echo "Usage: $0 [https://your-prma-address] | uninstall" >&2
   exit 2
+}
+
+# JSON work in JavaScript for Automation, which every Mac has. Inputs come
+# in environment variables, so the key never appears on a command line.
+#   read    SETTINGS_FILE -> server, key, style (one per line)
+#   styles  STYLES_JSON   -> the default style id, then "id<TAB>title" lines
+#   encode  S_SERVER S_KEY S_STYLE -> the settings JSON, then it as base64url
+jxa() {
+  MODE="$1" osascript -l JavaScript -e '
+ObjC.import("Foundation");
+function env( name ) { const v = $.NSProcessInfo.processInfo.environment.objectForKey( name ); return v.isNil() ? "" : ObjC.unwrap( v ); }
+function run() {
+  const mode = env( "MODE" );
+  if ( mode === "read" ) {
+    let data = {};
+    try { data = JSON.parse( ObjC.unwrap( $.NSString.stringWithContentsOfFileEncodingError( env( "SETTINGS_FILE" ) , $.NSUTF8StringEncoding , null ) ) || "{}" ); } catch ( e ) { data = {}; }
+    return [ data.server || "" , data.key || "" , data.style || "" ].map( String ).join( "\n" );
+  }
+  if ( mode === "styles" ) {
+    const reply = JSON.parse( env( "STYLES_JSON" ) );
+    const lines = [ String( reply.default || "" ) ];
+    ( reply.styles || [] ).filter( function ( s ) { return s.ok; } ).forEach( function ( s ) { lines.push( s.id + "\t" + s.title ); } );
+    return lines.join( "\n" );
+  }
+  const json = JSON.stringify( { server: env( "S_SERVER" ) , key: env( "S_KEY" ) , style: env( "S_STYLE" ) } );
+  const b64 = ObjC.unwrap( $.NSString.alloc.initWithUTF8String( json ).dataUsingEncoding( $.NSUTF8StringEncoding ).base64EncodedStringWithOptions( 0 ) );
+  return json + "\n" + b64.replace( /\+/g , "-" ).replace( /\//g , "_" ).replace( /=+$/ , "" );
+}'
 }
 
 # Office for Mac often hangs on a normal quit, so open apps are force quit,
@@ -43,49 +83,154 @@ quit_office() {
   done
 }
 
-[ $# -eq 1 ] || usage
+[ $# -le 1 ] || usage
 
-if [ "$1" = "uninstall" ]; then
+if [ "${1:-}" = "uninstall" ]; then
   removed=0
   for wef in "${WEFS[@]}"; do
     if [ -f "$wef/$NAME" ]; then
       rm -f "$wef/$NAME" && echo "Removed $wef/$NAME" && removed=1
     fi
   done
+  if [ -f "$SETTINGS" ] && [ -t 0 ]; then
+    read -r -p "Also forget the saved PRMA address, key and style ($SETTINGS)? [y/N] " answer
+    case "$answer" in y | Y | yes) rm -f "$SETTINGS" && echo "Removed $SETTINGS" ;; esac
+  fi
   [ "$removed" = 1 ] || { echo "PRMA References is not installed."; exit 0; }
   quit_office
   exit 0
 fi
 
-address="$1"
+interactive=0
+[ -t 0 ] && interactive=1
+
+saved="$(SETTINGS_FILE="$SETTINGS" jxa read)"
+saved_server="$(printf '%s\n' "$saved" | sed -n 1p)"
+saved_key="$(printf '%s\n' "$saved" | sed -n 2p)"
+saved_style="$(printf '%s\n' "$saved" | sed -n 3p)"
+
+# -- the address -----------------------------------------------------------------
+
+address="${1:-}"
+case "$address" in -*) usage ;; esac
+if [ -z "$address" ]; then
+  if [ "$interactive" = 1 ]; then
+    if [ -n "$saved_server" ]; then
+      read -r -p "PRMA address [$saved_server]: " address
+    else
+      read -r -p "PRMA address (https://...): " address
+    fi
+  fi
+  address="${address:-$saved_server}"
+fi
+[ -n "$address" ] || usage
 case "$address" in
   http://*) echo "The address must start with https://. Office loads add-ins only over https." >&2; exit 2 ;;
   https://*) ;;
-  -*) usage ;;
   *) address="https://$address" ;;
 esac
 address="${address%/}"
 case "$address" in
-  */manifest.xml) url="$address" ;;
-  *) url="$address/word/manifest.xml" ;;
+  */manifest.xml) url="$address"; server="${address%/word/manifest.xml}" ;;
+  *) url="$address/word/manifest.xml"; server="$address" ;;
 esac
+server="$(printf '%s' "$server" | tr '[:upper:]' '[:lower:]')"
 
-tmp="$(mktemp)"
-trap 'rm -f "$tmp"' EXIT
-if ! curl -fsSL --max-time 30 "$url" -o "$tmp"; then
+tmpdir="$(mktemp -d)"
+trap 'rm -rf "$tmpdir"' EXIT
+if ! curl -fsSL --max-time 30 "$url" -o "$tmpdir/manifest.xml"; then
   echo "Could not download $url. Check the address, and that this PRMA is running." >&2
   exit 1
 fi
-if ! grep -q "<OfficeApp" "$tmp"; then
+if ! grep -q "<OfficeApp" "$tmpdir/manifest.xml"; then
   echo "$url did not return an Office add-in manifest. Check the address." >&2
+  exit 1
+fi
+
+# -- the API key -----------------------------------------------------------------
+
+key=""
+if [ "$interactive" = 1 ]; then
+  if [ -n "$saved_key" ]; then
+    read -r -s -p "API key (PRMA -> Account -> API keys) [Enter keeps the saved one]: " key
+  else
+    read -r -s -p "API key (PRMA -> Account -> API keys): " key
+  fi
+  echo
+fi
+key="$(printf '%s' "${key:-$saved_key}" | tr -d '[:space:]')"
+if [ -z "$key" ]; then
+  echo "No API key given. Make one in PRMA under Account -> API keys, then run this again." >&2
+  exit 1
+fi
+
+# The key goes to curl in a header file, never on its command line.
+printf 'Authorization: Bearer %s\n' "$key" > "$tmpdir/auth"
+status="$(curl -sS --max-time 30 -H @"$tmpdir/auth" -H "Accept: application/json" -o "$tmpdir/styles.json" -w '%{http_code}' "$server/api/cite/styles")"
+case "$status" in
+  200) ;;
+  401 | 403) echo "PRMA refused that API key. Check it under Account -> API keys." >&2; exit 1 ;;
+  *) echo "Could not reach $server/api/cite/styles (HTTP $status)." >&2; exit 1 ;;
+esac
+
+# -- the style -----------------------------------------------------------------------
+
+styles="$(STYLES_JSON="$(cat "$tmpdir/styles.json")" jxa styles)" || { echo "PRMA's style list could not be read." >&2; exit 1; }
+server_default="$(printf '%s\n' "$styles" | sed -n 1p)"
+ids=()
+titles=()
+while IFS=$'\t' read -r id title; do
+  [ -n "$id" ] || continue
+  ids+=("$id")
+  titles+=("$title")
+done < <(printf '%s\n' "$styles" | sed 1d)
+
+style="${saved_style:-$server_default}"
+if [ "$interactive" = 1 ] && [ "${#ids[@]}" -gt 0 ]; then
+  echo "Reference style for new documents:"
+  pick=""
+  for i in "${!ids[@]}"; do
+    mark=" "
+    if [ "${ids[$i]}" = "$style" ]; then mark="*"; pick=$((i + 1)); fi
+    printf '  %s %2d) %s\n' "$mark" $((i + 1)) "${titles[$i]}"
+  done
+  while :; do
+    if [ -n "$pick" ]; then
+      read -r -p "Number [$pick]: " answer
+      answer="${answer:-$pick}"
+    else
+      read -r -p "Number: " answer
+    fi
+    if [[ "$answer" =~ ^[0-9]+$ ]] && [ "$answer" -ge 1 ] && [ "$answer" -le "${#ids[@]}" ]; then
+      style="${ids[$((answer - 1))]}"
+      break
+    fi
+    echo "Type a number from 1 to ${#ids[@]}."
+  done
+fi
+
+# -- saving ------------------------------------------------------------------------------
+
+encoded="$(S_SERVER="$server" S_KEY="$key" S_STYLE="$style" jxa encode)"
+mkdir -p "$(dirname "$SETTINGS")"
+printf '%s\n' "$encoded" | sed -n 1p > "$SETTINGS"
+chmod 600 "$SETTINGS"
+setup="$(printf '%s\n' "$encoded" | sed -n 2p)"
+echo "Saved the address, key and style in $SETTINGS"
+
+# Only the pages Office loads get the setup, not SupportUrl (which opens in a
+# browser). base64url has no characters sed or XML treat specially.
+sed -E "/SourceLocation|bt:Url/ s#(/word/(pane|commands)\.html)\"#\1?prma_setup=$setup\"#" "$tmpdir/manifest.xml" > "$tmpdir/installed.xml"
+if ! grep -q "prma_setup=" "$tmpdir/installed.xml"; then
+  echo "This PRMA's manifest has an unexpected shape; the connection was not added to it." >&2
   exit 1
 fi
 
 for wef in "${WEFS[@]}"; do
   mkdir -p "$wef"
-  cp "$tmp" "$wef/$NAME" && echo "Installed in $wef"
+  cp "$tmpdir/installed.xml" "$wef/$NAME" && chmod 600 "$wef/$NAME" && echo "Installed in $wef"
 done
 
 quit_office
 echo "In each app, the PRMA group is on the Home tab. If it is missing, open Home -> Add-ins and pick PRMA References."
-echo "Then open PRMA -> Style & Settings and paste an API key from your PRMA (Account -> API keys)."
+echo "Word, PowerPoint, Excel and the LibreOffice extension now use this address, key and style."

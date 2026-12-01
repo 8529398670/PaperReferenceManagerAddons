@@ -46,6 +46,7 @@ const Pane = {
     document.getElementById( "style" ).addEventListener( "change" , async function ( event ) {
       try {
         await Prma.saveDocStyle( event.target.value );
+        if ( event.target.value ) Prma.setDefaultStyle( event.target.value );
         await Pane.refresh( "refresh-status" );
         Pane.status( "style-status" , Prma.t( "word.pane.style_saved" ) , true );
       } catch ( error ) {

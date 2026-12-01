@@ -40,13 +40,17 @@ Each command is one step in Edit → Undo. A paper that is not in your library, 
 ## Connecting
 
 1. Make an API key in PRMA under **Account → API keys**. A user key is enough.
-2. In LibreOffice, open **PRMA References → Style & Settings**. Type your PRMA's address (such as `https://prma.example.org`, or `http://localhost:25620` for a PRMA on this computer) and paste the key, then press **Test connection**.
+2. If you ran the Office add-in's install script (`word-addin/install_prma_office_addin.sh` or `.bat`), you are done: LibreOffice uses the address, key and style it saved. Otherwise, in LibreOffice, open **PRMA References → Style & Settings**. Type your PRMA's address (such as `https://prma.example.org`, or `http://localhost:25620` for a PRMA on this computer) and paste the key, then press **Test connection**.
 
-The address and key are kept on this computer only, in `prma-references.json` in your LibreOffice user profile, readable by you alone. The key is sent only to that address. Nothing is built into the extension: everyone uses their own PRMA and key.
+The address, key and default style are kept on this computer only, readable by you alone, in one file shared with the Office add-in's install scripts: `~/.config/prma-references/settings.json` on Mac and Linux, `%APPDATA%\PRMA References\settings.json` on Windows. (An older `prma-references.json` in the LibreOffice user profile is still read when that file is missing.) The key is sent only to that address. Nothing is built into the extension: everyone uses their own PRMA and key.
+
+A document without a style takes the default style, so the picker does not ask. Picking a style for a document makes it the default for the next new one.
 
 ## Installing
 
-Build it, then open the `.oxt` in LibreOffice:
+Download `prma-references.oxt` from the latest **PRMA References for LibreOffice** release: https://github.com/8529398670/PaperReferenceManagerAddons/releases (the releases tagged `prma-libreoffice-…`). Double-click it, or in LibreOffice use **Tools → Extension Manager → Add**, then restart LibreOffice. A newer release installs over the old one the same way.
+
+To build it yourself instead, then open the `.oxt` in LibreOffice:
 
 ```bash
 scripts/build_libreoffice_ext.sh install
@@ -62,4 +66,10 @@ On Linux and Windows, `install` uses `unopkg` instead. On macOS `unopkg` cannot 
 - `python/pythonpath/prma_lo/`: `commands.py` runs the four commands for any app; `core.py` holds the text, settings, calls to PRMA and formatted runs; `ui.py` the dialogs; `writer.py`, `calc.py` and `impress.py` each know one kind of document (the `Host` interface in `commands.py`).
 - `registry/` holds the menu, toolbar and handler registration; `icons/` is written by `scripts/build_icons.sh`.
 - The version is in `description.xml` and `core.VERSION`; the build refuses to run when they differ. Bump both for a release.
+
+## Releasing
+
+1. Bump the version in `description.xml` and `core.py`, commit and push.
+2. Run `scripts/build_libreoffice_ext.sh`.
+3. Make a GitHub release tagged `prma-libreoffice-<version>` on the pushed commit, with `dist/prma-references.oxt` attached, and **not** marked as the latest release (`gh release create … --latest=false`). The browser connector's release must stay the latest: installed Firefox copies read their `updates.json` from it.
 - LibreOffice caches the Python modules, so restart LibreOffice after reinstalling a new build.

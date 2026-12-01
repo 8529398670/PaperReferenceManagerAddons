@@ -69,6 +69,15 @@ const Commands = {
     } catch ( error ) {
       current = null;
     }
+    // A document without a style takes the default one (the install
+    // script's, or the last one picked); the picker asks only when there is none.
+    if ( !Prma.docStyle() && Prma.defaultStyle() ) {
+      try {
+        await Prma.saveDocStyle( Prma.defaultStyle() );
+      } catch ( error ) {
+        // Falls back to asking in the picker.
+      }
+    }
     const needStyle = !Prma.docStyle();
     const hash = [ "keys=" + encodeURIComponent( current ? current.keys.join( Prma.SEPARATOR ) : "" ) , "style=" + ( needStyle ? "1" : "0" ) ].join( "&" );
     let done = false;
@@ -84,7 +93,10 @@ const Commands = {
       done = true;
       Commands.close( dialog );
       try {
-        if ( message.style ) await Prma.saveDocStyle( message.style );
+        if ( message.style ) {
+          await Prma.saveDocStyle( message.style );
+          Prma.setDefaultStyle( message.style );
+        }
         const keys = ( message.keys || [] ).filter( function ( key ) { return Prma.KEY_PATTERN.test( key ); } );
         if ( keys.length ) {
           const probe = await Prma.api( "/api/cite/document" , { json: { style: Prma.docStyle() , clusters: [] } } );

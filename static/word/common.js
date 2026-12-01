@@ -22,11 +22,21 @@
 // computer. The address is empty until someone types one, which means the
 // PRMA that serves these pages. The key is sent only as the Authorization
 // header to that address, and never logged.
+//
+// The install scripts can bake a setup into the installed manifest: the
+// pages' URLs carry ?prma_setup=<base64url JSON {server, key, style}>. Each
+// page applies it at load whenever it differs from the one applied last, so
+// Word, PowerPoint and Excel share one setup, and storage that Office wipes
+// is filled again. A change made in the pane lasts until the next install.
+// The style there is the default for documents that have none yet.
 "use strict";
 
 const Prma = {
   KEY_STORE: "prma.word.apiKey",
   SERVER_STORE: "prma.word.server",
+  STYLE_STORE: "prma.word.defaultStyle",
+  SETUP_STORE: "prma.word.setup",
+  SETUP_PARAM: "prma_setup",
   SERVER_PATTERN: /^https:\/\/[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$/,
   STYLE_SETTING: "prma.style",
   CITE_TAG: "PRMA:CITE:",
@@ -76,6 +86,38 @@ const Prma = {
   },
 
   // -- the PRMA address, the API key and calls ----------------------------------
+
+  // Applies the install script's setup from this page's URL (see the top).
+  applySetup() {
+    try {
+      const raw = new URLSearchParams( window.location.search ).get( this.SETUP_PARAM ) || "";
+      if ( !raw || window.localStorage.getItem( this.SETUP_STORE ) === raw ) return;
+      const text = atob( raw.replace( /-/g , "+" ).replace( /_/g , "/" ) );
+      const setup = JSON.parse( decodeURIComponent( escape( text ) ) );
+      if ( !setup || typeof setup !== "object" ) return;
+      if ( typeof setup.server === "string" ) this.setServer( setup.server );
+      if ( typeof setup.key === "string" && setup.key.trim() ) this.setApiKey( setup.key );
+      if ( typeof setup.style === "string" ) this.setDefaultStyle( setup.style );
+      window.localStorage.setItem( this.SETUP_STORE , raw );
+    } catch ( error ) {
+      // A setup that cannot be read is ignored; the pane still works.
+    }
+  },
+
+  // The style for documents that have none yet, or "".
+  defaultStyle() {
+    try {
+      return window.localStorage.getItem( this.STYLE_STORE ) || "";
+    } catch ( error ) {
+      return "";
+    }
+  },
+
+  setDefaultStyle( value ) {
+    const style = String( value || "" ).trim();
+    if ( style ) window.localStorage.setItem( this.STYLE_STORE , style );
+    else window.localStorage.removeItem( this.STYLE_STORE );
+  },
 
   // The address typed in Style & Settings, or "" for the PRMA serving these pages.
   savedServer() {
@@ -438,3 +480,5 @@ class PrmaError extends Error {
     this.kind = kind;
   }
 }
+
+Prma.applySetup();

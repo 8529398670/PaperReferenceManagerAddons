@@ -2,8 +2,10 @@
 shows, the PRMA address and API key, calls to PRMA, the document's citation
 style, and writing PRMA's formatted runs into LibreOffice text.
 
-The address and key are kept in prma-references.json in this LibreOffice
-user profile (readable by this user only). The key is sent only as the
+The address, key and default style are kept in one file per computer user,
+shared with the Office add-in's install scripts (shared_settings_path(),
+readable by this user only). An older prma-references.json in the
+LibreOffice profile is still read when that file is missing. The key is sent only as the
 Authorization header to that address, and never logged or shown.
 
 The document's style is a user-defined document property, prma.style, so it
@@ -67,18 +69,55 @@ class PrmaError(Exception):
 # -- settings ------------------------------------------------------------------
 
 
-def _settings_path(ctx):
+def _profile_settings_path(ctx):
     subst = ctx.ServiceManager.createInstanceWithContext("com.sun.star.util.PathSubstitution", ctx)
     return os.path.join(uno.fileUrlToSystemPath(subst.substituteVariables("$(user)", True)), SETTINGS_FILE)
 
 
+def shared_settings_path():
+    """The settings file the install scripts write: %APPDATA%\\PRMA References
+    on Windows, ~/.config/prma-references elsewhere."""
+    if os.name == "nt" and os.environ.get("APPDATA"):
+        return os.path.join(os.environ["APPDATA"], "PRMA References", "settings.json")
+    return os.path.join(os.path.expanduser("~"), ".config", "prma-references", "settings.json")
+
+
+def _read_settings(path):
+    with open(path, encoding="utf-8") as handle:
+        data = json.load(handle)
+    return {
+        "server": str(data.get("server") or ""),
+        "key": str(data.get("key") or ""),
+        "style": str(data.get("style") or ""),
+    }
+
+
 def load_settings(ctx):
+    for path in (shared_settings_path(), _profile_settings_path(ctx)):
+        try:
+            return _read_settings(path)
+        except (OSError, ValueError, AttributeError):
+            continue
+    return {"server": "", "key": "", "style": ""}
+
+
+def _write_settings(data):
+    path = shared_settings_path()
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        json.dump(data, handle, indent=2)
     try:
-        with open(_settings_path(ctx), encoding="utf-8") as handle:
-            data = json.load(handle)
-        return {"server": str(data.get("server") or ""), "key": str(data.get("key") or "")}
-    except (OSError, ValueError, AttributeError):
-        return {"server": "", "key": ""}
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return data
+
+
+def save_default_style(ctx, style):
+    data = load_settings(ctx)
+    data["style"] = str(style or "")
+    return _write_settings(data)
 
 
 def clean_server(value):
@@ -92,16 +131,10 @@ def clean_server(value):
 
 
 def save_settings(ctx, server, key):
-    path = _settings_path(ctx)
-    data = {"server": clean_server(server) if str(server or "").strip() else "", "key": str(key or "").strip()}
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        json.dump(data, handle)
-    try:
-        os.chmod(path, 0o600)
-    except OSError:
-        pass
-    return data
+    data = load_settings(ctx)
+    data["server"] = clean_server(server) if str(server or "").strip() else ""
+    data["key"] = str(key or "").strip()
+    return _write_settings(data)
 
 
 # -- calls to PRMA -------------------------------------------------------------

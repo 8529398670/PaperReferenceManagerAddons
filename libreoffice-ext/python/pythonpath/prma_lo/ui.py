@@ -391,7 +391,7 @@ class Settings:
         key = self.d.get("key").getText().strip() or core.load_settings(self.ctx)["key"]
         try:
             saved = core.save_settings(self.ctx, server, key)
-        except PrmaError as error:
+        except (PrmaError, OSError) as error:
             self.status(error)
             return False
         self.d.get("server").setText(saved["server"])
@@ -428,6 +428,10 @@ class Settings:
         if not 0 <= pos < len(self.style_ids) or not self.style_ids[pos]:
             return
         core.save_doc_style(self.model, self.style_ids[pos])
+        try:
+            core.save_default_style(self.ctx, self.style_ids[pos])
+        except OSError:
+            pass
         self.do_refresh()
 
     def do_refresh(self):

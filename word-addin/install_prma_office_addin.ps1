@@ -1,0 +1,164 @@
+# Installs the PRMA References add-in in Word, PowerPoint and Excel on Windows,
+# and saves the connection for them and for the LibreOffice extension.
+# Run it through install_prma_office_addin.bat, which starts it with the
+# execution policy Windows needs for a downloaded script.
+#
+#   install_prma_office_addin.bat                              asks for everything
+#   install_prma_office_addin.bat https://prma.example.org     asks for the key and style
+#   install_prma_office_addin.bat uninstall                    removes it
+#
+# It asks for your PRMA's address, an API key (PRMA -> Account -> API keys)
+# and the reference style for new documents. Press Enter to keep what was
+# saved last time. Then it:
+# - saves them in %APPDATA%\PRMA References\settings.json, which the
+#   LibreOffice extension reads;
+# - downloads the add-in's manifest from your PRMA (/word/manifest.xml), puts
+#   them in the add-in's page addresses, saves it in
+#   %LOCALAPPDATA%\PRMA References and registers it as a developer add-in for
+#   this Windows account (HKCU\Software\Microsoft\Office\16.0\WEF\Developer),
+#   the way Microsoft's own add-in tools sideload one. No administrator rights
+#   are needed.
+#
+# The address must be https: Office loads add-ins only over https.
+
+param( [string] $Address = "" )
+
+$ErrorActionPreference = "Stop"
+$Dir = Join-Path $env:LOCALAPPDATA "PRMA References"
+$Manifest = Join-Path $Dir "prma-references.xml"
+$SettingsDir = Join-Path $env:APPDATA "PRMA References"
+$Settings = Join-Path $SettingsDir "settings.json"
+$RegKey = "HKCU:\Software\Microsoft\Office\16.0\WEF\Developer"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+function Fail( [string] $Message ) {
+  Write-Host $Message -ForegroundColor Red
+  exit 1
+}
+
+# Only this Windows account may read a file that holds the key.
+function Protect( [string] $Path ) {
+  $acl = New-Object System.Security.AccessControl.FileSecurity
+  $acl.SetAccessRuleProtection( $true , $false )
+  $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+  $acl.AddAccessRule( ( New-Object System.Security.AccessControl.FileSystemAccessRule( $me , "FullControl" , "Allow" ) ) )
+  Set-Acl -Path $Path -AclObject $acl
+}
+
+function Write-Private( [string] $Path , [string] $Text ) {
+  [IO.File]::WriteAllText( $Path , $Text , ( New-Object System.Text.UTF8Encoding( $false ) ) )
+  Protect $Path
+}
+
+if ( $Address -eq "uninstall" ) {
+  if ( Test-Path $RegKey ) { Remove-ItemProperty -Path $RegKey -Name $Manifest -ErrorAction SilentlyContinue }
+  if ( Test-Path $Manifest ) { Remove-Item $Manifest -Force }
+  if ( Test-Path $Settings ) {
+    $answer = Read-Host "Also forget the saved PRMA address, key and style ($Settings)? [y/N]"
+    if ( $answer -match "^(y|yes)$" ) { Remove-Item $Settings -Force; Write-Host "Removed $Settings" }
+  }
+  Write-Host "PRMA References removed. Restart Word, PowerPoint and Excel."
+  exit 0
+}
+
+$saved = @{ server = ""; key = ""; style = "" }
+if ( Test-Path $Settings ) {
+  try {
+    $data = Get-Content -Raw -Encoding UTF8 $Settings | ConvertFrom-Json
+    foreach ( $name in "server" , "key" , "style" ) { if ( $data.$name ) { $saved[ $name ] = [string] $data.$name } }
+  } catch { }
+}
+
+# -- the address -----------------------------------------------------------------
+
+if ( -not $Address ) {
+  $prompt = if ( $saved.server ) { "PRMA address [$( $saved.server )]" } else { "PRMA address (https://...)" }
+  $Address = ( Read-Host $prompt ).Trim()
+  if ( -not $Address ) { $Address = $saved.server }
+}
+if ( -not $Address ) { Fail "Usage: install_prma_office_addin.bat [https://your-prma-address] | uninstall" }
+if ( $Address -like "http://*" ) { Fail "The address must start with https://. Office loads add-ins only over https." }
+if ( $Address -notlike "https://*" ) { $Address = "https://" + $Address }
+$Address = $Address.TrimEnd( "/" )
+if ( $Address -like "*/word/manifest.xml" ) {
+  $url = $Address
+  $server = $Address.Substring( 0 , $Address.Length - "/word/manifest.xml".Length )
+} else {
+  $url = "$Address/word/manifest.xml"
+  $server = $Address
+}
+$server = $server.ToLowerInvariant()
+
+try {
+  $xml = ( Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 30 ).Content
+} catch {
+  Fail "Could not download $url. Check the address, and that this PRMA is running."
+}
+if ( $xml -is [byte[]] ) { $xml = [Text.Encoding]::UTF8.GetString( $xml ) }
+if ( $xml -notmatch "<OfficeApp" ) { Fail "$url did not return an Office add-in manifest. Check the address." }
+
+# -- the API key -----------------------------------------------------------------
+
+$prompt = if ( $saved.key ) { "API key (PRMA -> Account -> API keys) [Enter keeps the saved one]" } else { "API key (PRMA -> Account -> API keys)" }
+$secure = Read-Host $prompt -AsSecureString
+$key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR( [Runtime.InteropServices.Marshal]::SecureStringToBSTR( $secure ) ).Trim()
+if ( -not $key ) { $key = $saved.key }
+if ( -not $key ) { Fail "No API key given. Make one in PRMA under Account -> API keys, then run this again." }
+
+try {
+  $reply = Invoke-RestMethod -Uri "$server/api/cite/styles" -Headers @{ Authorization = "Bearer $key"; Accept = "application/json" } -TimeoutSec 30
+} catch {
+  $code = 0
+  if ( $_.Exception.Response ) { $code = [int] $_.Exception.Response.StatusCode }
+  if ( $code -eq 401 -or $code -eq 403 ) { Fail "PRMA refused that API key. Check it under Account -> API keys." }
+  Fail "Could not reach $server/api/cite/styles."
+}
+
+# -- the style -----------------------------------------------------------------------
+
+$styles = @( $reply.styles | Where-Object { $_.ok } )
+$style = if ( $saved.style ) { $saved.style } else { [string] $reply.default }
+if ( $styles.Count -gt 0 ) {
+  Write-Host "Reference style for new documents:"
+  $pick = 0
+  for ( $i = 0; $i -lt $styles.Count; $i++ ) {
+    $mark = " "
+    if ( $styles[ $i ].id -eq $style ) { $mark = "*"; $pick = $i + 1 }
+    Write-Host ( "  {0} {1,2}) {2}" -f $mark , ( $i + 1 ) , $styles[ $i ].title )
+  }
+  while ( $true ) {
+    $answer = if ( $pick ) { Read-Host "Number [$pick]" } else { Read-Host "Number" }
+    if ( -not $answer -and $pick ) { $answer = "$pick" }
+    $n = 0
+    if ( [int]::TryParse( $answer , [ref] $n ) -and $n -ge 1 -and $n -le $styles.Count ) {
+      $style = [string] $styles[ $n - 1 ].id
+      break
+    }
+    Write-Host "Type a number from 1 to $( $styles.Count )."
+  }
+}
+
+# -- saving ------------------------------------------------------------------------------
+
+$json = [ordered] @{ server = $server; key = $key; style = $style } | ConvertTo-Json -Compress
+New-Item -ItemType Directory -Force -Path $SettingsDir | Out-Null
+Write-Private $Settings $json
+Write-Host "Saved the address, key and style in $Settings"
+
+$setup = [Convert]::ToBase64String( [Text.Encoding]::UTF8.GetBytes( $json ) ).TrimEnd( "=" ).Replace( "+" , "-" ).Replace( "/" , "_" )
+# Only the pages Office loads get the setup, not SupportUrl (which opens in a browser).
+$lines = $xml -split "`r?`n" | ForEach-Object {
+  if ( $_ -match "SourceLocation|bt:Url" ) { $_ -replace '(/word/(pane|commands)\.html)"' , "`$1?prma_setup=$setup`"" } else { $_ }
+}
+$installed = $lines -join "`r`n"
+if ( $installed -notmatch "prma_setup=" ) { Fail "This PRMA's manifest has an unexpected shape; the connection was not added to it." }
+
+New-Item -ItemType Directory -Force -Path $Dir | Out-Null
+Write-Private $Manifest $installed
+if ( -not ( Test-Path $RegKey ) ) { New-Item -Path $RegKey -Force | Out-Null }
+New-ItemProperty -Path $RegKey -Name $Manifest -Value $Manifest -PropertyType String -Force | Out-Null
+
+Write-Host "Installed: $Manifest"
+Write-Host "Restart Word, PowerPoint or Excel. The PRMA group is on the Home tab; if it is"
+Write-Host "missing, look under Insert -> My Add-ins -> Developer Add-ins."
+Write-Host "Word, PowerPoint, Excel and the LibreOffice extension now use this address, key and style."

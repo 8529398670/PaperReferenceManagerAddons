@@ -82,7 +82,7 @@ _SECRET_PATH_PREFIXES = ("/login/", "/join/")
 # Query parameters whose values are never written, whatever route they are on.
 _SECRET_QUERY_KEYS = {
     "token", "key", "secret", "code", "credential", "csrf_token", "pin", "password",
-    "password_digest", "challenge", "recovery_code",
+    "password_digest", "challenge", "recovery_code", "prma_setup",
 }
 MAX_PATH_LENGTH = 300
 
