@@ -10,7 +10,7 @@
 // The calls to PRMA are made by the add-on's pages, in the person's browser
 // (Client.html), not by Apps Script: a published add-on's own fetches can
 // only reach addresses fixed in its manifest. PRMA lets those pages in with
-// a narrow CORS rule (GdocsCors in app/core/middleware.py). Apps Script only
+// a narrow CORS rule (AddinCors in app/core/middleware.py). Apps Script only
 // reads and writes the document.
 "use strict";
 
