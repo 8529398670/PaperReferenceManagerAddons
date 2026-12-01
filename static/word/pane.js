@@ -40,7 +40,6 @@ const Pane = {
     await Prma.loadText();
     I18n.apply( document );
     const server = document.getElementById( "server" );
-    server.placeholder = window.location.origin;
     server.value = Prma.savedServer();
     document.getElementById( "key" ).value = Prma.apiKey() ? "••••••••" : "";
 
