@@ -51,7 +51,7 @@ Notes:
 
 ## Connecting
 
-The install scripts (below) ask for your PRMA address, an API key (make one in PRMA under **Account → API keys**; a user key is enough) and the reference style for new documents, and build them into the installed add-in. Word, PowerPoint and Excel then start out connected, and connect again on their own if Office loses its storage. To change them, run the script again; Enter keeps each answer from the last install, which it reads back from the installed manifest. To install in Microsoft Office and LibreOffice together, whichever this computer has, with one set of questions, use `install_prma_references.sh` (or `.bat` on Windows) at the top of the repository.
+The install scripts (below) ask for your PRMA address, an API key (make one in PRMA under **Account → API keys**; a user key is enough) and the reference style for new documents, and build them into the installed add-in. Word, PowerPoint and Excel then start out connected, and connect again on their own if Office loses its storage. To change them, run the script again; Enter keeps each answer from the last install, which it reads back from the installed manifest. To install in Microsoft Office and LibreOffice together, whichever this computer has, with one set of questions, use `scripts/install_prma_references.sh` (or `scripts\install_prma_references.bat` on Windows).
 
 Without the scripts (Word on the web, or a manifest installed by hand):
 
@@ -79,7 +79,7 @@ The hosted PRMA's manifest is at `https://<your PRMA address>/word/manifest.xml`
 The quickest way is the install script in this folder. It downloads the manifest from your PRMA and installs it in Word, PowerPoint and Excel:
 
 - **Mac:** `./install_prma_office_addin.sh` (or with `https://<your PRMA address>` to skip that question). It asks for the address, key and style, saves the manifest in each app's `wef` folder (below) and offers to close the open Office apps (unsaved changes in them are lost).
-- **Windows:** `install_prma_office_addin.bat` (or with the address), with `install_prma_office_addin.ps1` in the same folder, which does the work. It asks for the address, key and style, saves the manifest in `%LOCALAPPDATA%\PRMA References` and registers it for your Windows account under `HKCU\Software\Microsoft\Office\16.0\WEF\Developer`, as Microsoft's own add-in tools sideload one. No administrator rights are needed. Restart Word, PowerPoint or Excel afterwards.
+- **Windows:** `install_prma_office_addin.bat` (or with the address) (one file: a batch file that runs its PowerShell part). It asks for the address, key and style, saves the manifest in `%LOCALAPPDATA%\PRMA References` and registers it for your Windows account under `HKCU\Software\Microsoft\Office\16.0\WEF\Developer`, as Microsoft's own add-in tools sideload one. No administrator rights are needed. Restart Word, PowerPoint or Excel afterwards.
 
 Either script with `uninstall` removes it. To do it by hand instead:
 

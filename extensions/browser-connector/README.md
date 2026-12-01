@@ -28,15 +28,15 @@ Each person uses their own address and key. Nothing is built into the extension.
 
 Click the toolbar button, or press Ctrl+Shift+S, on an article page. Hover over the button to see what Zotero found (the translator it will use, or a plain web page). The paper, its notes, its PDF and a snapshot of the page go to PRMA, under one Zotero key each. The paper is searchable in PRMA seconds later. The options under **Test connection** turn the PDF download, the snapshot, and the automatic keyword tags on or off.
 
-Which library it goes to is decided by PRMA, the same way as for the Zotero plugin (`zotero-plugin/README.md`):
+Which library it goes to is decided by PRMA, the same way as for the Zotero plugin (`extensions/zotero/README.md`):
 - your own ZoteroWebDAV library, if you connected one on PRMA's **Account** screen;
 - otherwise the server's library, which needs `library.source: remote` and an **admin** key.
 
 ## Google Docs button
 
-If you use PRMA's Google Docs add-on (`gdocs-addon/`), the extension adds a PRMA button to the Docs toolbar, after **Clear formatting**. It also adds a shortcut, Ctrl+Alt+C (Ctrl+Option+C on a Mac). Both open **Extensions → PRMA References → Add/Edit reference** for you. Right-click the button to pick another shortcut. It only clicks through the Docs menus: it reads nothing from the document and sends nothing anywhere.
+If you use PRMA's Google Docs add-on (`extensions/gdocs-addon/`), the extension adds a PRMA button to the Docs toolbar, after **Clear formatting**. It also adds a shortcut, Ctrl+Alt+C (Ctrl+Option+C on a Mac). Both open **Extensions → PRMA References → Add/Edit reference** for you. Right-click the button to pick another shortcut. It only clicks through the Docs menus: it reads nothing from the document and sends nothing anywhere.
 
-It is the same code as `userscripts/prma-docs.user.js`, so with the extension installed you don't need Tampermonkey for it. If both are installed, only one button appears.
+It is the same code as `extensions/userscripts/prma-docs.user.js`, so with the extension installed you don't need Tampermonkey for it. If both are installed, only one button appears.
 
 ## DOI buttons and library highlighting
 
@@ -44,7 +44,7 @@ On article and search pages (publishers, Google Scholar, PubMed, Web of Science 
 
 It uses the PRMA address and API key from the extension's settings, so there is nothing more to set up. The **DOI buttons** section of the extension's settings turns it all off or on, and sets your library's EZproxy `login?url=` prefix (blank turns the library button off). Changes apply to pages you open or reload afterwards. Clicking the status badge on an article page opens the same address, key and proxy settings.
 
-It is the same code as `userscripts/doi-button.user.js`, with `prma-gm-shim.js` and `prma-gm-background.js` standing in for the userscript manager, so with the extension installed you don't need Tampermonkey at all. If the userscript is also installed, only one copy runs; uninstall it to avoid two sets of settings.
+It is the same code as `extensions/userscripts/doi-button.user.js`, with `prma-gm-shim.js` and `prma-gm-background.js` standing in for the userscript manager, so with the extension installed you don't need Tampermonkey at all. If the userscript is also installed, only one copy runs; uninstall it to avoid two sets of settings.
 
 The extension never contacts desktop Zotero or zotero.org. It reads translators from `repo.zotero.org` (as the Zotero Connector does) and talks only to your PRMA and the pages you save from.
 
@@ -63,7 +63,7 @@ The extension's own screens (its settings, the "Saving to PRMA" box on pages, th
 scripts/build_browser_connector.sh
 ```
 
-It needs git, node and npm, jq, perl, zip and rsvg-convert. It checks out the Zotero Connector at the commit in `UPSTREAM` into `.build/zotero-connectors/` (gitignored), applies `patches/prma.patch`, puts PRMA's icon in place of Zotero's (including on the toolbar button), adds `userscripts/prma-docs.user.js` as a content script for Google Docs and `userscripts/doi-button.user.js` (with `prma-gm-shim.js` and `prma-gm-background.js`) as one for every page, and builds:
+It needs git, node and npm, jq, perl, zip and rsvg-convert. It checks out the Zotero Connector at the commit in `UPSTREAM` into `.build/zotero-connectors/` (gitignored), applies `patches/prma.patch`, puts PRMA's icon in place of Zotero's (including on the toolbar button), adds `extensions/userscripts/prma-docs.user.js` as a content script for Google Docs and `extensions/userscripts/doi-button.user.js` (with `prma-gm-shim.js` and `prma-gm-background.js`) as one for every page, and builds:
 
 - `dist/prma-connector-chrome/` and `dist/prma-connector-chrome.zip`
 - `dist/prma-connector-firefox.xpi` (unsigned)
@@ -75,7 +75,7 @@ The version is upstream's release plus the build number in `VERSION`, for exampl
 Firefox only installs signed add-ons. Signing is done once per version, by one person, on addons.mozilla.org as an **unlisted** add-on. That is free, the add-on isn't listed publicly, and signing takes minutes. After that, anyone can install the signed `.xpi`.
 
 1. Make an AMO account. Then go to **Developer Hub → Tools → Manage API Keys** and generate credentials.
-2. Put them in `browser-connector/amo-key` (gitignored): the JWT issuer on line 1, the JWT secret on line 2.
+2. Put them in `extensions/browser-connector/amo-key` (gitignored): the JWT issuer on line 1, the JWT secret on line 2.
 3. Bump `VERSION`, because AMO signs each version only once.
 4. Run `scripts/build_browser_connector.sh --sign`. It writes `dist/prma-connector-firefox-signed.xpi`.
 
@@ -94,8 +94,8 @@ All of it is in `patches/prma.patch`:
 ### Moving to a newer Zotero Connector
 
 1. In `.build/zotero-connectors`, run `git fetch` and check out the new release tag.
-2. Run `git submodule update --init`, then `git apply -3 ../../browser-connector/patches/prma.patch`. Fix any conflicts.
-3. Write the patch back: `git diff -- . ':!icons' > ../../browser-connector/patches/prma.patch`.
+2. Run `git submodule update --init`, then `git apply -3 ../../extensions/browser-connector/patches/prma.patch`. Fix any conflicts.
+3. Write the patch back: `git diff -- . ':!icons' > ../../extensions/browser-connector/patches/prma.patch`.
 4. Put the new commit in `UPSTREAM`, set `VERSION` to `1`, and rebuild.
 
 ## License

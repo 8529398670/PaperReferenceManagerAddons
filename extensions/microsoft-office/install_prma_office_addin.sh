@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs the PRMA References add-in in Word, PowerPoint and Excel on macOS,
-# connected to your PRMA. (LibreOffice has its own script, in libre-office-ext/.)
+# connected to your PRMA. (LibreOffice has its own script, in extensions/libre-office/.)
 #
 #   ./install_prma_office_addin.sh                              asks for everything
 #   ./install_prma_office_addin.sh https://prma.example.org     asks for the key and style
@@ -114,7 +114,7 @@ saved_server="$(printf '%s\n' "$saved" | sed -n 1p)"
 saved_key="$(printf '%s\n' "$saved" | sed -n 2p)"
 saved_style="$(printf '%s\n' "$saved" | sed -n 3p)"
 
-# Answers handed over by install_prma_references.sh, which asks them once for
+# Answers handed over by scripts/install_prma_references.sh, which asks them once for
 # both add-ins: PRMA_SERVER, PRMA_KEY, PRMA_STYLE. With them, nothing is asked.
 ask="$interactive"
 if [ -n "${PRMA_KEY:-}" ]; then
@@ -229,7 +229,7 @@ fi
 encoded="$(S_SERVER="$server" S_KEY="$key" S_STYLE="$style" jxa encode)"
 setup="$(printf '%s\n' "$encoded" | sed -n 2p)"
 
-# install_prma_references.sh reads the answers back from PRMA_ANSWERS_FILE.
+# scripts/install_prma_references.sh reads the answers back from PRMA_ANSWERS_FILE.
 if [ -n "${PRMA_ANSWERS_FILE:-}" ]; then
   printf '%s\n%s\n%s\n' "$server" "$key" "$style" > "$PRMA_ANSWERS_FILE"
 fi

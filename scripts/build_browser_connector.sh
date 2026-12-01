@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build PRMA References, the browser extension (browser-connector/), for
+# Build PRMA References, the browser extension (extensions/browser-connector/), for
 # Chrome and Firefox.
 #
 #   scripts/build_browser_connector.sh          build
@@ -8,8 +8,8 @@
 #                                               (unlisted)
 #
 # It is the Zotero Connector (github.com/zotero/zotero-connectors, GNU AGPL
-# v3) at the commit in browser-connector/UPSTREAM, with
-# browser-connector/patches/*.patch applied: papers are saved to PRMA's
+# v3) at the commit in extensions/browser-connector/UPSTREAM, with
+# extensions/browser-connector/patches/*.patch applied: papers are saved to PRMA's
 # /api/ingest routes instead of desktop Zotero or zotero.org. Zotero's
 # translators still find each page's metadata and PDF.
 #
@@ -19,9 +19,9 @@
 #   dist/prma-connector-firefox.xpi   Firefox, unsigned (about:debugging only)
 #   dist/prma-connector-firefox-signed.xpi   with --sign: installs anywhere
 #
-# --sign reads the AMO API key from browser-connector/amo-key (two lines:
+# --sign reads the AMO API key from extensions/browser-connector/amo-key (two lines:
 # JWT issuer, then JWT secret; addons.mozilla.org -> Developer Hub -> Manage
-# API Keys). That file is gitignored. browser-connector/VERSION is PRMA's
+# API Keys). That file is gitignored. extensions/browser-connector/VERSION is PRMA's
 # build number, appended to upstream's version: bump it before signing again,
 # since AMO signs each version once.
 #
@@ -37,7 +37,7 @@ for tool in git node npm jq perl zip rsvg-convert; do
   command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 1; }
 done
 
-here="$root/browser-connector"
+here="$root/extensions/browser-connector"
 commit=$( tr -d '[:space:]' < "$here/UPSTREAM" )
 build=$( tr -d '[:space:]' < "$here/VERSION" )
 src="$root/.build/zotero-connectors"
@@ -74,10 +74,10 @@ done
 # PRMA's icon in place of Zotero's: the extension's own icons here, the
 # toolbar's after the build.
 render() {  # render SIZE OUTPUT
-  # PRMA's icon in the extension's green and gold (browser-connector/theme/),
+  # PRMA's icon in the extension's green and gold (extensions/browser-connector/theme/),
   # not the app's blue static/icon.svg.
-  local art="$root/browser-connector/theme/icon.svg"
-  if [ "$1" -le 16 ]; then art="$root/browser-connector/theme/icon-small.svg"; fi
+  local art="$root/extensions/browser-connector/theme/icon.svg"
+  if [ "$1" -le 16 ]; then art="$root/extensions/browser-connector/theme/icon-small.svg"; fi
   rsvg-convert -w "$1" -h "$1" "$art" -o "$2"
 }
 for size in 16 32 64 128; do render "$size" "icons/Icon-$size.png"; done
@@ -109,9 +109,9 @@ for dir in build/manifestv3 build/firefox; do
   # Zotero's app icon, shown in the extension's dialogs on pages.
   for app in "$dir"/images/zotero-app-*.png; do render 128 "$app"; done
   # PRMA's look (WSU green and gold) on the extension's own screens: each
-  # browser-connector/theme/NAME.css goes after upstream's NAME/NAME.css (or
+  # extensions/browser-connector/theme/NAME.css goes after upstream's NAME/NAME.css (or
   # preferences/NAME.css), so its rules win without patching upstream's CSS.
-  for theme in "$root"/browser-connector/theme/*.css; do
+  for theme in "$root"/extensions/browser-connector/theme/*.css; do
     name=$( basename "$theme" .css )
     target="$dir/$name/$name.css"
     [ "$name" = preferences ] && target="$dir/preferences/preferences.css"
@@ -120,21 +120,21 @@ for dir in build/manifestv3 build/firefox; do
     cat "$theme" >> "$target"
   done
   # The Google Docs toolbar button and shortcut for PRMA's Docs add-on: the
-  # same file as userscripts/prma-docs.user.js, so no userscript manager is
+  # same file as extensions/userscripts/prma-docs.user.js, so no userscript manager is
   # needed. Its userscript header is only comments here.
-  cp "$root/userscripts/prma-docs.user.js" "$dir/prma-docs.js"
+  cp "$root/extensions/userscripts/prma-docs.user.js" "$dir/prma-docs.js"
   jq '.content_scripts += [{ "matches": ["https://docs.google.com/document/*"], "js": ["prma-docs.js"], "run_at": "document_idle" }]' \
     "$dir/manifest.json" > "$dir/manifest.json.new"
   mv "$dir/manifest.json.new" "$dir/manifest.json"
   # The Sci-Hub / library-proxy DOI buttons and the saved/not-saved highlighting:
-  # the same file as userscripts/doi-button.user.js, after prma-gm-shim.js,
+  # the same file as extensions/userscripts/doi-button.user.js, after prma-gm-shim.js,
   # which stands in for the userscript manager's GM.* calls. Its background half
   # (prma-gm-background.js) makes the PRMA requests and keeps the address and
   # key in the extension's own prma.url / prma.key settings. Every http(s) page,
   # top frame only (the script's @noframes); the script decides where it acts.
-  cp "$root/browser-connector/prma-gm-shim.js" "$dir/prma-gm-shim.js"
-  cp "$root/userscripts/doi-button.user.js" "$dir/prma-doi-button.js"
-  cp "$root/browser-connector/prma-gm-background.js" "$dir/prma-gm-background.js"
+  cp "$root/extensions/browser-connector/prma-gm-shim.js" "$dir/prma-gm-shim.js"
+  cp "$root/extensions/userscripts/doi-button.user.js" "$dir/prma-doi-button.js"
+  cp "$root/extensions/browser-connector/prma-gm-background.js" "$dir/prma-gm-background.js"
   jq '.content_scripts += [{ "matches": ["http://*/*", "https://*/*"], "js": ["prma-gm-shim.js", "prma-doi-button.js"], "run_at": "document_idle", "all_frames": false }]' \
     "$dir/manifest.json" > "$dir/manifest.json.new"
   mv "$dir/manifest.json.new" "$dir/manifest.json"

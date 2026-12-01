@@ -13,14 +13,14 @@ The full feature list, and how each one replaced the old app, is in [docs/FEATUR
 | `app/` | The server: Python, Starlette + uvicorn, one encrypted SQLite database |
 | `static/` | The web app (plain JS, Bootstrap 5) and the Word add-in's pages |
 | `config/` | `config.example.yaml`, UI text (`language.yaml`), citation styles, LLM prompts, screener rules, generated API and MCP docs |
-| `scripts/` | Run the server locally, print login links, build the add-ons |
+| `scripts/` | Run the server locally, print login links, build the add-ons, install them (`install_prma_references.sh` / `.bat`) |
 | `docker/` | Hardened Dockerfiles for the server and the optional worker, and the scripts that run them |
-| `browser-connector/` | **PRMA References**, a browser extension (Chrome, Firefox) that saves the paper you are reading. See its [README](browser-connector/README.md) |
-| `microsoft-office-addin/` | **PRMA References** for Word, PowerPoint and Excel (Mac, Windows, web). See its [README](microsoft-office-addin/README.md) |
-| `gdocs-addon/` | **PRMA References** for Google Docs. See its [README](gdocs-addon/README.md) |
-| `libre-office-ext/` | **PRMA References** for LibreOffice (text documents, spreadsheets, presentations). See its [README](libre-office-ext/README.md) |
-| `zotero-plugin/` | **PRMA References** for Zotero, sends papers from desktop Zotero to PRMA. See its [README](zotero-plugin/README.md) |
-| `userscripts/` | DOI buttons with "already in your library" highlighting, and a Google Docs toolbar button |
+| `extensions/browser-connector/` | **PRMA References**, a browser extension (Chrome, Firefox) that saves the paper you are reading. See its [README](extensions/browser-connector/README.md) |
+| `extensions/microsoft-office/` | **PRMA References** for Word, PowerPoint and Excel (Mac, Windows, web). See its [README](extensions/microsoft-office/README.md) |
+| `extensions/gdocs-addon/` | **PRMA References** for Google Docs. See its [README](extensions/gdocs-addon/README.md) |
+| `extensions/libre-office/` | **PRMA References** for LibreOffice (text documents, spreadsheets, presentations). See its [README](extensions/libre-office/README.md) |
+| `extensions/zotero/` | **PRMA References** for Zotero, sends papers from desktop Zotero to PRMA. See its [README](extensions/zotero/README.md) |
+| `extensions/userscripts/` | DOI buttons with "already in your library" highlighting, and a Google Docs toolbar button |
 | `docs/` | The feature list |
 
 ## Features at a glance
@@ -39,7 +39,7 @@ The full feature list, and how each one replaced the old app, is in [docs/FEATUR
 
 ## Installing the add-ins
 
-To cite from Word, PowerPoint, Excel or LibreOffice, run `./install_prma_references.sh` (Mac, Linux) or `install_prma_references.bat` (Windows) from this repository. It finds Microsoft Office and LibreOffice, asks once for your PRMA's address, an API key (PRMA → **Account → API keys**) and the reference style for new documents, and installs PRMA References in each. Each one also has its own script: `microsoft-office-addin/install_prma_office_addin.*` and `libre-office-ext/install_prma_libreoffice.*`.
+To cite from Word, PowerPoint, Excel or LibreOffice, run `scripts/install_prma_references.sh` (Mac, Linux) or `scripts\install_prma_references.bat` (Windows) from this repository. It finds Microsoft Office and LibreOffice, asks once for your PRMA's address, an API key (PRMA → **Account → API keys**) and the reference style for new documents, and installs PRMA References in each. Each one also has its own script: `extensions/microsoft-office/install_prma_office_addin.*` and `extensions/libre-office/install_prma_libreoffice.*`.
 
 ## Running it
 
@@ -130,8 +130,8 @@ validates the file in use.
 
 ## Getting papers in
 
-- **PRMA References** (`browser-connector/`): click its button on an article page. It uses Zotero's site translators, so it reads the same metadata, DOI and PDF Zotero would, through your own library proxy or subscription.
-- **Zotero plugin** (`zotero-plugin/`): forwards every new paper from desktop Zotero.
+- **PRMA References** (`extensions/browser-connector/`): click its button on an article page. It uses Zotero's site translators, so it reads the same metadata, DOI and PDF Zotero would, through your own library proxy or subscription.
+- **Zotero plugin** (`extensions/zotero/`): forwards every new paper from desktop Zotero.
 - **Zotero export**: Library screen → Zotero → Import, with the `.zip` Zotero writes for Export Library (Zotero RDF, with files).
 
 Each needs an API key from **Account → API keys** in PRMA. Every person enters their own PRMA address and key; none is built into any add-on.
@@ -166,4 +166,4 @@ The builds land in `dist/`. Each add-on's README covers installing, releasing an
 
 ## License
 
-The PRMA References browser extension is built from the Zotero Connector and, like it, is under the GNU Affero General Public License v3; see [browser-connector/README.md](browser-connector/README.md#license).
+The PRMA References browser extension is built from the Zotero Connector and, like it, is under the GNU Affero General Public License v3; see [extensions/browser-connector/README.md](extensions/browser-connector/README.md#license).

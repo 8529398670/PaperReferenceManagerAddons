@@ -1,6 +1,6 @@
 # PRMA References (LibreOffice extension)
 
-Cite papers from your Paper Reference Manager library in LibreOffice text documents, spreadsheets and presentations, and build the bibliography from them. It does what the Word, Excel and PowerPoint add-in (`microsoft-office-addin/`) does, in LibreOffice Writer, Calc and Impress, on Mac, Windows and Linux.
+Cite papers from your Paper Reference Manager library in LibreOffice text documents, spreadsheets and presentations, and build the bibliography from them. It does what the Word, Excel and PowerPoint add-in (`extensions/microsoft-office/`) does, in LibreOffice Writer, Calc and Impress, on Mac, Windows and Linux.
 
 It is one `.oxt` file. The code is Python, run by LibreOffice's own Python, and the references are rendered by PRMA (`POST /api/cite/document`, from the CSL styles in `config/citation-styles/`), so they come out the same as in Word and Google Docs. Needs LibreOffice 24.2 or later.
 
@@ -42,9 +42,9 @@ Each command is one step in Edit → Undo. A paper that is not in your library, 
 The quickest way is the install script in this folder. It asks for your PRMA's address, an API key (make one in PRMA under **Account → API keys**; a user key is enough) and the reference style for new documents, checks them with your PRMA, and saves them. Then it offers to download the newest release and install it.
 
 - **Mac and Linux:** `./install_prma_libreoffice.sh` (or with `https://<your PRMA address>` to skip that question). On a Mac it opens the downloaded `.oxt` in LibreOffice, which asks before installing it (press **OK**); on Linux it installs it with `unopkg`.
-- **Windows:** `install_prma_libreoffice.bat` (or with the address), with `install_prma_libreoffice.ps1` in the same folder, which does the work. It opens the downloaded `.oxt`, so LibreOffice asks before installing it.
+- **Windows:** `install_prma_libreoffice.bat` (or with the address) (one file: a batch file that runs its PowerShell part). It opens the downloaded `.oxt`, so LibreOffice asks before installing it.
 
-Restart LibreOffice afterwards. To install in Microsoft Office and LibreOffice together, whichever this computer has, with one set of questions, use `install_prma_references.sh` (or `.bat` on Windows) at the top of the repository. Run the script again to change the address, key or style; Enter keeps each saved value. With `uninstall`, it forgets the saved settings (remove the extension itself in **Tools → Extension Manager**).
+Restart LibreOffice afterwards. To install in Microsoft Office and LibreOffice together, whichever this computer has, with one set of questions, use `scripts/install_prma_references.sh` (or `scripts\install_prma_references.bat` on Windows). Run the script again to change the address, key or style; Enter keeps each saved value. With `uninstall`, it forgets the saved settings (remove the extension itself in **Tools → Extension Manager**).
 
 Without the script: download `prma-references.oxt` from the newest **PRMA References for LibreOffice** release: https://github.com/8529398670/PaperReferenceManagerAddons/releases (the releases tagged `prma-libreoffice-…`). Double-click it, or in LibreOffice use **Tools → Extension Manager → Add**, then restart LibreOffice. A newer release installs over the old one the same way. Then open **PRMA References → Style & Settings**, type your PRMA's address (such as `https://prma.example.org`, or `http://localhost:25620` for a PRMA on this computer), paste the key, and press **Test connection**.
 

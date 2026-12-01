@@ -1,6 +1,6 @@
 # PRMA References (Google Docs add-on)
 
-Cite papers from your Paper Reference Manager library while you write in Google Docs, and build the bibliography from them. It does what the Word add-in (`microsoft-office-addin/README.md`) does, in the same way. References are rendered by the same `POST /api/cite/document` call and the same CSL styles in `config/citation-styles/`.
+Cite papers from your Paper Reference Manager library while you write in Google Docs, and build the bibliography from them. It does what the Word add-in (`extensions/microsoft-office/README.md`) does, in the same way. References are rendered by the same `POST /api/cite/document` call and the same CSL styles in `config/citation-styles/`.
 
 It is a Google Workspace **Editor add-on**. It carries no PRMA address: each person points it at their own Paper Reference Manager. That PRMA must be reachable over https from the person's browser, and it must be new enough to allow the add-on (see "How it works").
 
@@ -33,7 +33,7 @@ The address and key are kept with your Google account, in this add-on's own user
 
 ## Building and installing
 
-The code is in `gdocs-addon/src/`. `scripts/gdocs_addon.sh` builds it into `gdocs-addon/build/`, adding `Strings.js`, which is the `gdocs:` block of `config/language.yaml`. `clasp` uploads the build. Nothing in it names a PRMA server.
+The code is in `extensions/gdocs-addon/src/`. `scripts/gdocs_addon.sh` builds it into `extensions/gdocs-addon/build/`, adding `Strings.js`, which is the `gdocs:` block of `config/language.yaml`. `clasp` uploads the build. Nothing in it names a PRMA server.
 
 ### One-time setup
 
@@ -44,10 +44,10 @@ The code is in `gdocs-addon/src/`. `scripts/gdocs_addon.sh` builds it into `gdoc
    npx @google/clasp login
    ```
 
-3. Create the Apps Script project. This writes `gdocs-addon/.clasp.json`, which is not committed:
+3. Create the Apps Script project. This writes `extensions/gdocs-addon/.clasp.json`, which is not committed:
 
    ```bash
-   cd gdocs-addon && npx @google/clasp create --type standalone --title "PRMA References" --rootDir build
+   cd extensions/gdocs-addon && npx @google/clasp create --type standalone --title "PRMA References" --rootDir build
    ```
 
 4. Build and upload:
@@ -71,7 +71,7 @@ A publisher with a consumer @gmail.com account can only publish with **Public** 
 The publishing account is banjo.kazooie.2955@gmail.com, and the Cloud project is `prma-citations`.
 
 1. **Cloud project.** In the Apps Script editor, go to **Project Settings → Google Cloud Platform project** and switch the script to the `prma-citations` project's number.
-2. **Website.** The home page, privacy policy and terms are in `gdocs-addon/site/` and are hosted by Firebase Hosting at https://prma-references.web.app/. To publish a change, run this from `gdocs-addon/`:
+2. **Website.** The home page, privacy policy and terms are in `extensions/gdocs-addon/site/` and are hosted by Firebase Hosting at https://prma-references.web.app/. To publish a change, run this from `extensions/gdocs-addon/`:
 
    ```bash
    npx firebase-tools deploy --only hosting --project prma-citations
@@ -82,9 +82,9 @@ The publishing account is banjo.kazooie.2955@gmail.com, and the Cloud project is
    - App home page https://prma-references.web.app/, privacy policy https://prma-references.web.app/privacy.html, terms https://prma-references.web.app/terms.html.
    - Authorized domain `prma-references.web.app`.
    - Add the two scopes from `src/appsscript.json`: `documents` and `script.container.ui`.
-4. **OAuth verification.** The `documents` scope is sensitive, so the app must be verified before the listing can be approved. Google checks the brand (name, logo, domains) and then reviews the sensitive scope. The review needs a demo video and a justification for each scope. Both are in `gdocs-addon/listing/listing.md` (sections "OAuth verification justification" and "Demo video script"). While it is unverified, people see an "unverified app" warning when they authorise it.
+4. **OAuth verification.** The `documents` scope is sensitive, so the app must be verified before the listing can be approved. Google checks the brand (name, logo, domains) and then reviews the sensitive scope. The review needs a demo video and a justification for each scope. Both are in `extensions/gdocs-addon/listing/listing.md` (sections "OAuth verification justification" and "Demo video script"). While it is unverified, people see an "unverified app" warning when they authorise it.
 5. **Marketplace SDK app configuration.** Enable the **Google Workspace Marketplace SDK**. Under **App Configuration**, choose **Editor add-on → Docs add-on**, and give it the script ID and the version number of a deployment. Make the deployment with **Deploy → New deployment → Add-on** in the Apps Script editor.
-6. **Store listing.** Under **Store Listing**, paste the fields from `gdocs-addon/listing/listing.md` (name, descriptions, category, links, contact). Upload the icons (`icon-32.png`, `icon-128.png`) and the card banner (`banner-220x140.png`) from `gdocs-addon/listing/`, and add screenshots.
+6. **Store listing.** Under **Store Listing**, paste the fields from `extensions/gdocs-addon/listing/listing.md` (name, descriptions, category, links, contact). Upload the icons (`icon-32.png`, `icon-128.png`) and the card banner (`banner-220x140.png`) from `extensions/gdocs-addon/listing/`, and add screenshots.
 7. **Visibility.** Set visibility to **Public** (required for a @gmail.com publisher), and choose **Unlisted** if you want it out of search. Submit for review.
 
 After approval, share the listing's link. Each person installs it from there and connects it to their own PRMA, with their own API key. After a code change, make a new deployment version, then update the version number under App Configuration.
@@ -115,4 +115,4 @@ After approval, share the listing's link. Each person installs it from there and
 
 ## Website
 
-A small static website for the add-on (home page, privacy policy, terms of service and support links, as needed for Google OAuth verification and the Marketplace listing) is in `gdocs-addon/site/`. It is served from Firebase Hosting at https://prma-references.web.app/. Its pages link to each other with relative links only.
+A small static website for the add-on (home page, privacy policy, terms of service and support links, as needed for Google OAuth verification and the Marketplace listing) is in `extensions/gdocs-addon/site/`. It is served from Firebase Hosting at https://prma-references.web.app/. Its pages link to each other with relative links only.

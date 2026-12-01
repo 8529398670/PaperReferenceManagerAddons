@@ -1,4 +1,4 @@
-"""Adding papers to a library: what the Zotero plugin (zotero-plugin/) sends.
+"""Adding papers to a library: what the Zotero plugin (extensions/zotero/) sends.
 
 A paper saved in desktop Zotero (by the Zotero Connector, say) arrives here
 as Zotero's own JSON for the item, its attachments and notes, and the

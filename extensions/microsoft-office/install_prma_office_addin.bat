@@ -1,7 +1,20 @@
+<# : batch portion
+@echo off
+rem This file is a batch file and a PowerShell script in one: cmd runs these
+rem lines, which hand the whole file to PowerShell (to which they are a comment).
+setlocal
+if not "%~2"=="" (
+  echo Usage: %~nx0 [https://your-prma-address] ^| uninstall
+  exit /b 2
+)
+set "PRMA_ARG=%~1"
+set "PRMA_SELF=%~f0"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Invoke-Expression ([IO.File]::ReadAllText($env:PRMA_SELF))"
+exit /b %errorlevel%
+#>
+
 # Installs the PRMA References add-in in Word, PowerPoint and Excel on Windows,
-# connected to your PRMA. (LibreOffice has its own script, in libre-office-ext\.)
-# Run it through install_prma_office_addin.bat, which starts it with the
-# execution policy Windows needs for a downloaded script.
+# connected to your PRMA. (LibreOffice has its own script, in extensions\libre-office\.)
 #
 #   install_prma_office_addin.bat                              asks for everything
 #   install_prma_office_addin.bat https://prma.example.org     asks for the key and style
@@ -18,7 +31,7 @@
 #
 # The address must be https: Office loads add-ins only over https.
 
-param( [string] $Address = "" )
+$Address = [string] $env:PRMA_ARG
 
 $ErrorActionPreference = "Stop"
 $Dir = Join-Path $env:LOCALAPPDATA "PRMA References"
@@ -64,7 +77,7 @@ if ( Test-Path $Manifest ) {
   } catch { }
 }
 
-# Answers handed over by install_prma_references.ps1, which asks them once
+# Answers handed over by scripts\install_prma_references.bat, which asks them once
 # for both add-ins: PRMA_SERVER, PRMA_KEY, PRMA_STYLE. With them, nothing is asked.
 $ask = -not $env:PRMA_KEY
 if ( -not $ask ) {
@@ -150,7 +163,7 @@ if ( $ask -and $styles.Count -gt 0 ) {
 
 $json = [ordered] @{ server = $server; key = $key; style = $style } | ConvertTo-Json -Compress
 
-# install_prma_references.ps1 reads the answers back from PRMA_ANSWERS_FILE.
+# scripts\install_prma_references.bat reads the answers back from PRMA_ANSWERS_FILE.
 if ( $env:PRMA_ANSWERS_FILE ) { Write-Private $env:PRMA_ANSWERS_FILE ( "$server`n$key`n$style`n" ) }
 
 $setup = [Convert]::ToBase64String( [Text.Encoding]::UTF8.GetBytes( $json ) ).TrimEnd( "=" ).Replace( "+" , "-" ).Replace( "/" , "_" )

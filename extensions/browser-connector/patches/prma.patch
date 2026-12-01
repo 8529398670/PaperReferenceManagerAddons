@@ -1056,7 +1056,7 @@ index 30fea4a..852cfc5 100644
 +		"prma.url": "",
 +		"prma.key": "",
 +		// DOI buttons (prma-doi-button.js): on or off, and the EZproxy prefix.
-+		// Same default prefix as userscripts/doi-button.user.js; "" means no
++		// Same default prefix as extensions/userscripts/doi-button.user.js; "" means no
 +		// library button.
 +		"prma.doiButtons": true,
 +		"prma.proxyBase": "https://login.ezproxy.libraries.wright.edu/login?url=",

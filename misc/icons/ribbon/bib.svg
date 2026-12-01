@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Office add-in ribbon: Bibliography. WSU green, as browser-connector/theme/icon.svg. -->
+  <!-- Office add-in ribbon: Bibliography. WSU green, as extensions/browser-connector/theme/icon.svg. -->
   <rect width="64" height="64" rx="14" fill="#046a38"/>
   <g fill="#fff">
     <rect x="12" y="12" width="5" height="40" rx="2"/>

@@ -1,7 +1,21 @@
+<# : batch portion
+@echo off
+rem This file is a batch file and a PowerShell script in one: cmd runs these
+rem lines, which hand the whole file to PowerShell (to which they are a comment).
+setlocal
+if not "%~2"=="" (
+  echo Usage: %~nx0 [https://your-prma-address] ^| uninstall
+  exit /b 2
+)
+set "PRMA_ARG=%~1"
+set "PRMA_SELF=%~f0"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Invoke-Expression ([IO.File]::ReadAllText($env:PRMA_SELF))"
+exit /b %errorlevel%
+#>
+
 # Connects the PRMA References extension for LibreOffice (Writer, Calc and
 # Impress) to your PRMA on Windows, and offers to install or update the
-# extension. Run it through install_prma_libreoffice.bat, which starts it with
-# the execution policy Windows needs for a downloaded script.
+# extension.
 #
 #   install_prma_libreoffice.bat                              asks for everything
 #   install_prma_libreoffice.bat https://prma.example.org     asks for the key and style
@@ -16,7 +30,7 @@
 # repository's releases and open it, so LibreOffice installs it (press OK in
 # LibreOffice's dialog). Restart LibreOffice afterwards.
 
-param( [string] $Address = "" )
+$Address = [string] $env:PRMA_ARG
 
 $ErrorActionPreference = "Stop"
 $SettingsDir = Join-Path $env:APPDATA "PRMA References"
@@ -58,7 +72,7 @@ if ( Test-Path $Settings ) {
   } catch { }
 }
 
-# Answers handed over by install_prma_references.ps1, which asks them once
+# Answers handed over by scripts\install_prma_references.bat, which asks them once
 # for both add-ins: PRMA_SERVER, PRMA_KEY, PRMA_STYLE. With them, nothing is asked.
 $ask = -not $env:PRMA_KEY
 if ( -not $ask ) {
@@ -134,7 +148,7 @@ New-Item -ItemType Directory -Force -Path $SettingsDir | Out-Null
 Write-Private $Settings $json
 Write-Host "Saved the address, key and style in $Settings"
 
-# install_prma_references.ps1 reads the answers back from PRMA_ANSWERS_FILE.
+# scripts\install_prma_references.bat reads the answers back from PRMA_ANSWERS_FILE.
 if ( $env:PRMA_ANSWERS_FILE ) { Write-Private $env:PRMA_ANSWERS_FILE ( "$server`n$key`n$style`n" ) }
 
 # -- the extension ---------------------------------------------------------------------

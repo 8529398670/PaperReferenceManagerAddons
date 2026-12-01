@@ -4,21 +4,21 @@
 # LibreOffice extension (macOS and Linux). It asks for your PRMA's address,
 # API key and reference style once, then runs each one's own install script:
 #
-#   microsoft-office-addin/install_prma_office_addin.sh
-#   libre-office-ext/install_prma_libreoffice.sh
+#   extensions/microsoft-office/install_prma_office_addin.sh
+#   extensions/libre-office/install_prma_libreoffice.sh
 #
-#   ./install_prma_references.sh                              asks for everything
-#   ./install_prma_references.sh https://prma.example.org     asks for the key and style
-#   ./install_prma_references.sh uninstall                    removes both
+#   scripts/install_prma_references.sh                              asks for everything
+#   scripts/install_prma_references.sh https://prma.example.org     asks for the key and style
+#   scripts/install_prma_references.sh uninstall                    removes both
 #
 # Each script also works on its own.
 
 set -u
 umask 077
 
-here="$(cd "$(dirname "$0")" && pwd)"
-OFFICE="$here/microsoft-office-addin/install_prma_office_addin.sh"
-LIBRE="$here/libre-office-ext/install_prma_libreoffice.sh"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+OFFICE="$root/extensions/microsoft-office/install_prma_office_addin.sh"
+LIBRE="$root/extensions/libre-office/install_prma_libreoffice.sh"
 
 [ $# -le 1 ] || { echo "Usage: $0 [https://your-prma-address] | uninstall" >&2; exit 2; }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the LibreOffice extension (libre-office-ext/) into
+# Build the LibreOffice extension (extensions/libre-office/) into
 # dist/prma-references.oxt.
 #
 #   scripts/build_libreoffice_ext.sh            build it
@@ -7,19 +7,19 @@
 #                                               this user's LibreOffice
 #
 # Or install it by hand: double-click the .oxt, or Tools -> Extension
-# Manager -> Add. See libre-office-ext/README.md.
+# Manager -> Add. See extensions/libre-office/README.md.
 set -euo pipefail
 cd "$( dirname "${BASH_SOURCE[0]}" )/.."
 out="dist/prma-references.oxt"
 mkdir -p dist
 rm -f "$out"
-version=$( sed -n 's/.*<version value="\([^"]*\)".*/\1/p' libre-office-ext/description.xml )
-code=$( sed -n 's/^VERSION = "\(.*\)"$/\1/p' libre-office-ext/python/pythonpath/prma_lo/core.py )
+version=$( sed -n 's/.*<version value="\([^"]*\)".*/\1/p' extensions/libre-office/description.xml )
+code=$( sed -n 's/^VERSION = "\(.*\)"$/\1/p' extensions/libre-office/python/pythonpath/prma_lo/core.py )
 if [ "$version" != "$code" ]; then
   echo "version mismatch: description.xml says $version, core.py says $code" >&2
   exit 1
 fi
-( cd libre-office-ext && zip -q -r -X "../$out" description.xml description META-INF prma.components registry icons python \
+( cd extensions/libre-office && zip -q -r -X "../../$out" description.xml description META-INF prma.components registry icons python \
     -x '*/__pycache__/*' '*.pyc' '*/.DS_Store' )
 echo "wrote $out (version $version)"
 

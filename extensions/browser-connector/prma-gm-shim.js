@@ -1,5 +1,5 @@
 // PRMA References: the few userscript-manager calls that
-// userscripts/doi-button.user.js uses, so the extension can run that file as a
+// extensions/userscripts/doi-button.user.js uses, so the extension can run that file as a
 // content script with no Tampermonkey. Loaded just before it.
 //
 // GM.getValue / GM.setValue and GM.xmlHttpRequest go to the extension's

@@ -11,8 +11,8 @@
 // @grant        GM.registerMenuCommand
 // @grant        GM_registerMenuCommand
 // @connect      *
-// @updateURL    https://raw.githubusercontent.com/8529398670/PaperReferenceManagerAddons/master/userscripts/doi-button.user.js
-// @downloadURL  https://raw.githubusercontent.com/8529398670/PaperReferenceManagerAddons/master/userscripts/doi-button.user.js
+// @updateURL    https://raw.githubusercontent.com/8529398670/PaperReferenceManagerAddons/master/extensions/userscripts/doi-button.user.js
+// @downloadURL  https://raw.githubusercontent.com/8529398670/PaperReferenceManagerAddons/master/extensions/userscripts/doi-button.user.js
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==
@@ -27,8 +27,8 @@
 //      recolors in place without a reload,
 //   5. on Web of Science result lists, outlines records you have opened before.
 //
-// PRMA References (browser-connector/) ships this same file as a content script,
-// with browser-connector/prma-gm-shim.js standing in for the userscript manager,
+// PRMA References (extensions/browser-connector/) ships this same file as a content script,
+// with extensions/browser-connector/prma-gm-shim.js standing in for the userscript manager,
 // so people with the extension don't need Tampermonkey. There the PRMA address
 // and API key are the extension's own, and its Options page also sets the library
 // proxy and can turn the buttons off. This copy stays for people without the

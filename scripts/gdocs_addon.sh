@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the Google Docs add-on (gdocs-addon/src/) into gdocs-addon/build/,
+# Build the Google Docs add-on (extensions/gdocs-addon/src/) into extensions/gdocs-addon/build/,
 # and with "push" upload it to its Apps Script project with clasp.
 #
 #   scripts/gdocs_addon.sh build
@@ -8,8 +8,8 @@
 # The add-on carries no PRMA address: each person enters their own, with an
 # API key, in Extensions → PRMA References → Style & settings. The build adds
 # Strings.js (config/language.yaml's gdocs block, as STRINGS) to the source.
-# "push" needs clasp signed in and gdocs-addon/.clasp.json naming the
-# project (rootDir "build"); see gdocs-addon/README.md.
+# "push" needs clasp signed in and extensions/gdocs-addon/.clasp.json naming the
+# project (rootDir "build"); see extensions/gdocs-addon/README.md.
 set -euo pipefail
 cd "$( dirname "${BASH_SOURCE[0]}" )/.."
 action="${1:-}"
@@ -20,10 +20,10 @@ esac
 
 python=.venv/bin/python
 [ -x "$python" ] || python=python3
-out="gdocs-addon/build"
+out="extensions/gdocs-addon/build"
 rm -rf "$out"
 mkdir -p "$out"
-cp gdocs-addon/src/*.js gdocs-addon/src/*.html gdocs-addon/src/appsscript.json "$out/"
+cp extensions/gdocs-addon/src/*.js extensions/gdocs-addon/src/*.html extensions/gdocs-addon/src/appsscript.json "$out/"
 "$python" - "$out" <<'PY'
 import json
 import sys
@@ -39,9 +39,9 @@ PY
 echo "built $out"
 
 if [ "$action" = "push" ]; then
-  if [ ! -f gdocs-addon/.clasp.json ]; then
-    echo "no gdocs-addon/.clasp.json: create the Apps Script project first (gdocs-addon/README.md)" >&2
+  if [ ! -f extensions/gdocs-addon/.clasp.json ]; then
+    echo "no extensions/gdocs-addon/.clasp.json: create the Apps Script project first (extensions/gdocs-addon/README.md)" >&2
     exit 1
   fi
-  ( cd gdocs-addon && npx --yes @google/clasp push --force )
+  ( cd extensions/gdocs-addon && npx --yes @google/clasp push --force )
 fi

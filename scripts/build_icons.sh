@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Render the app icon, static/icon.svg, into every size the web app and the
 # add-ons use. Run it after changing that file, misc/icons/icon-small.svg
-# (the 16px drawing), browser-connector/theme/icon*.svg or
+# (the 16px drawing), extensions/browser-connector/theme/icon*.svg or
 # misc/icons/ribbon/*.svg, and commit what it writes.
 #
 #   scripts/build_icons.sh
@@ -39,8 +39,8 @@ render "$work/maskable.svg" 512 static/icons/maskable-512.png
 
 # Office add-in (Word, PowerPoint, Excel): PRMA References' WSU icon, the
 # same as the browser connector's, and the ribbon's own drawings in WSU green.
-addin="browser-connector/theme/icon.svg"
-addin_small="browser-connector/theme/icon-small.svg"
+addin="extensions/browser-connector/theme/icon.svg"
+addin_small="extensions/browser-connector/theme/icon-small.svg"
 render "$addin_small" 16 static/word/icons/icon-16.png
 for size in 32 64 80; do render "$addin" "$size" "static/word/icons/icon-$size.png"; done
 for name in bib refresh gear; do
@@ -49,7 +49,7 @@ done
 
 # LibreOffice extension: the same drawings at LibreOffice's toolbar sizes
 # (16 small, 26 large) and the Extension Manager's 64.
-lo="libre-office-ext/icons"
+lo="extensions/libre-office/icons"
 render "$addin_small" 16 "$lo/icon-16.png"
 render "$addin" 26 "$lo/icon-26.png"
 render "$addin" 64 "$lo/icon-64.png"
@@ -59,9 +59,9 @@ for name in bib refresh gear; do
 done
 
 # Zotero plugin.
-for size in 48 96; do render "$master" "$size" "zotero-plugin/content/icons/icon-$size.png"; done
+for size in 48 96; do render "$master" "$size" "extensions/zotero/content/icons/icon-$size.png"; done
 
 # Google Docs add-on: uploaded by hand to its store listing.
-for size in 32 128; do render "$master" "$size" "gdocs-addon/listing/icon-$size.png"; done
+for size in 32 128; do render "$master" "$size" "extensions/gdocs-addon/listing/icon-$size.png"; done
 
 echo "icons written"

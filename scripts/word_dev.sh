@@ -13,7 +13,7 @@
 # Keychain Access.
 #
 # The hosted PRMA needs none of this: its /word/manifest.xml already names
-# its https address. See microsoft-office-addin/README.md.
+# its https address. See extensions/microsoft-office/README.md.
 set -euo pipefail
 cd "$( dirname "${BASH_SOURCE[0]}" )/.."
 

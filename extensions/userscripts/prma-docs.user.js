@@ -5,19 +5,19 @@
 // @description  Adds a PRMA References button to the Google Docs toolbar and a keyboard shortcut (Ctrl+Alt+C by default; right-click the button to change it) that open the PRMA References add-on's "Add/Edit reference".
 // @match        https://docs.google.com/document/*
 // @grant        none
-// @updateURL    https://raw.githubusercontent.com/8529398670/PaperReferenceManagerAddons/master/userscripts/prma-docs.user.js
-// @downloadURL  https://raw.githubusercontent.com/8529398670/PaperReferenceManagerAddons/master/userscripts/prma-docs.user.js
+// @updateURL    https://raw.githubusercontent.com/8529398670/PaperReferenceManagerAddons/master/extensions/userscripts/prma-docs.user.js
+// @downloadURL  https://raw.githubusercontent.com/8529398670/PaperReferenceManagerAddons/master/extensions/userscripts/prma-docs.user.js
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==
 
-// The PRMA References add-on (gdocs-addon/) is an Editor add-on, which can only
+// The PRMA References add-on (extensions/gdocs-addon/) is an Editor add-on, which can only
 // live under Extensions. This script gives it a toolbar button and a shortcut
 // by opening Extensions -> PRMA References -> Add/Edit reference for you, the
 // way a mouse would. It sends nothing anywhere and reads nothing from the
 // document. If Google renames the menus, change the labels below.
 //
-// PRMA References (browser-connector/) ships this same file as a content
+// PRMA References (extensions/browser-connector/) ships this same file as a content
 // script, so people with the extension don't need a userscript manager.
 // This copy stays for people who use the add-on without the extension.
 // If both run, the first one to start marks the page and the other stops.

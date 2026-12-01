@@ -1,4 +1,4 @@
-"""Adding papers: the routes the Zotero plugin (zotero-plugin/) calls.
+"""Adding papers: the routes the Zotero plugin (extensions/zotero/) calls.
 
 A new paper in desktop Zotero is sent as Zotero's JSON (POST
 /api/ingest/items), then each attachment's file in pieces (POST
