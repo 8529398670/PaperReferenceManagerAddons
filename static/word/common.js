@@ -1,5 +1,7 @@
 // PRMA References for Word: what the ribbon commands, the pane and the picker
-// share. One Office.js add-in for Word on Mac, Windows and the web.
+// share. One Office.js add-in for Word and PowerPoint on Mac, Windows and the
+// web. The document methods below are Word's; in PowerPoint, Prma.adapt()
+// replaces them with powerpoint.js's (PrmaSlides), which keep the same names.
 //
 // The document model:
 // - The document's citation style is a document setting, prma.style, saved
@@ -28,6 +30,24 @@ const Prma = {
   TITLE_BIB: "PRMA bibliography",
   KEY_PATTERN: /^[^\s|]{1,300}$/,
   SEPARATOR: "|",
+  host: "word",
+
+  // -- the host --------------------------------------------------------------
+
+  // Called once Office is ready, before anything touches the document.
+  adapt() {
+    if ( Office.context.host === Office.HostType.PowerPoint && typeof PrmaSlides !== "undefined" ) {
+      Object.assign( this , PrmaSlides );
+    }
+  },
+
+  supported() {
+    return Office.context.requirements.isSetSupported( "WordApi" , "1.3" );
+  },
+
+  oldHostText() {
+    return this.t( "word.errors.old_word" );
+  },
 
   // -- text ------------------------------------------------------------------
 

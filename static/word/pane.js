@@ -35,6 +35,7 @@ const Pane = {
   },
 
   async start() {
+    Prma.adapt();
     await Prma.loadText();
     I18n.apply( document );
     document.getElementById( "server" ).textContent = window.location.origin;
@@ -78,8 +79,8 @@ const Pane = {
         Pane.status( "key-status" , Prma.t( "word.pane.test_failed" , { error: error.message } ) , false );
       }
     } );
-    if ( !Office.context.requirements.isSetSupported( "WordApi" , "1.3" ) ) {
-      Pane.status( "style-status" , Prma.t( "word.errors.old_word" ) , false );
+    if ( !Prma.supported() ) {
+      Pane.status( "style-status" , Prma.oldHostText() , false );
       return;
     }
     if ( Prma.apiKey() ) Pane.loadStyles();

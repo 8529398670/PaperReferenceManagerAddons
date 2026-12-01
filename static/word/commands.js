@@ -53,8 +53,16 @@ const Commands = {
 
   // Add/Edit Reference: the picker, with the style step first when the
   // document has none, then place the citation and render the document.
+  // False, after telling the user, when this Word or PowerPoint is too old.
+  check( event ) {
+    if ( Prma.supported() ) return true;
+    Commands.notify( event , new PrmaError( Prma.oldHostText() , "old" ) );
+    return false;
+  },
+
   async addCitation( event ) {
     await Prma.loadText();
+    if ( !Commands.check( event ) ) return;
     let current = null;
     try {
       current = await Prma.citationAtCursor();
@@ -97,6 +105,7 @@ const Commands = {
 
   async insertBibliography( event ) {
     await Prma.loadText();
+    if ( !Commands.check( event ) ) return;
     try {
       await Prma.placeBibliography();
       await Prma.refresh();
@@ -108,6 +117,7 @@ const Commands = {
 
   async refreshAll( event ) {
     await Prma.loadText();
+    if ( !Commands.check( event ) ) return;
     try {
       await Prma.refresh();
       event.completed();
@@ -124,6 +134,7 @@ function insertBibliography( event ) { Commands.insertBibliography( event ); }
 function refreshAll( event ) { Commands.refreshAll( event ); }
 
 Office.onReady( function () {
+  Prma.adapt();
   if ( Office.actions && Office.actions.associate ) {
     Office.actions.associate( "addCitation" , addCitation );
     Office.actions.associate( "insertBibliography" , insertBibliography );

@@ -1,4 +1,4 @@
-"""The Word add-in's manifest: GET /word/manifest.xml.
+"""The Office add-in's manifest (Word and PowerPoint): GET /word/manifest.xml.
 
 The add-in itself is plain static files under static/word/ (served by the
 catch-all, with the /word/ headers from app/core/middleware.py). Word needs
@@ -8,8 +8,13 @@ server.public_url when set, else the Host the request came to (the dev HTTPS
 proxy, scripts/word_dev.sh, or a reverse proxy in front). Office only loads
 add-ins over https, so the address is always https.
 
-One manifest works in Word for Mac, Windows and the web. Its labels come
-from language.yaml (word.manifest.*). Not part of the API: no @route.
+One manifest works in Word and PowerPoint, on Mac, Windows and the web: the
+same ribbon group, pages and functions in both, and the pages pick the
+host's own document code at runtime (static/word/common.js for Word,
+static/word/powerpoint.js for PowerPoint). It names no API requirement set,
+because a WordApi set would hide the add-in in PowerPoint and the other way
+round; each page checks its host's version itself. Its labels come from
+language.yaml (word.manifest.*). Not part of the API: no @route.
 """
 from __future__ import annotations
 
@@ -24,43 +29,11 @@ from app.routes.helpers import get_config
 # Fixed for good: Word knows an add-in by this id, so a new one would install
 # beside the old instead of replacing it.
 ADDIN_ID = "7c99597d-21df-426d-8afa-f0cf6e37beba"
-ADDIN_VERSION = "1.0.1.0"
+ADDIN_VERSION = "1.0.2.0"
 HOST = re.compile(r"^[A-Za-z0-9.-]+(:\d{1,5})?$|^\[[0-9A-Fa-f:.]+\](:\d{1,5})?$")
 
-TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
-<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
-           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-           xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
-           xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
-           xsi:type="TaskPaneApp">
-  <Id>{id}</Id>
-  <Version>{version}</Version>
-  <ProviderName>{provider}</ProviderName>
-  <DefaultLocale>en-US</DefaultLocale>
-  <DisplayName DefaultValue="{name}"/>
-  <Description DefaultValue="{description}"/>
-  <IconUrl DefaultValue="{origin}/word/icons/icon-32.png"/>
-  <HighResolutionIconUrl DefaultValue="{origin}/word/icons/icon-64.png"/>
-  <SupportUrl DefaultValue="{origin}/word/pane.html"/>
-  <AppDomains>
-    <AppDomain>{origin}</AppDomain>
-  </AppDomains>
-  <Hosts>
-    <Host Name="Document"/>
-  </Hosts>
-  <Requirements>
-    <Sets DefaultMinVersion="1.1">
-      <Set Name="WordApi" MinVersion="1.3"/>
-    </Sets>
-  </Requirements>
-  <DefaultSettings>
-    <SourceLocation DefaultValue="{origin}/word/pane.html"/>
-  </DefaultSettings>
-  <Permissions>ReadWriteDocument</Permissions>
-  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
-    <Hosts>
-      <Host xsi:type="Document">
-        <DesktopFormFactor>
+# The PRMA group on the Home tab, the same in Word and PowerPoint.
+RIBBON = """        <DesktopFormFactor>
           <FunctionFile resid="Commands.Url"/>
           <ExtensionPoint xsi:type="PrimaryCommandSurface">
             <OfficeTab id="TabHome">
@@ -102,7 +75,40 @@ TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
             </OfficeTab>
           </ExtensionPoint>
         </DesktopFormFactor>
-      </Host>
+"""
+
+TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+           xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
+           xsi:type="TaskPaneApp">
+  <Id>{id}</Id>
+  <Version>{version}</Version>
+  <ProviderName>{provider}</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="{name}"/>
+  <Description DefaultValue="{description}"/>
+  <IconUrl DefaultValue="{origin}/word/icons/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="{origin}/word/icons/icon-64.png"/>
+  <SupportUrl DefaultValue="{origin}/word/pane.html"/>
+  <AppDomains>
+    <AppDomain>{origin}</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Document"/>
+    <Host Name="Presentation"/>
+  </Hosts>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="{origin}/word/pane.html"/>
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Document">
+{ribbon}      </Host>
+      <Host xsi:type="Presentation">
+{ribbon}      </Host>
     </Hosts>
     <Resources>
       <bt:Images>
@@ -158,7 +164,7 @@ async def manifest(request: Request) -> Response:
     def text(key: str) -> str:
         return escape(lang.get(f"word.manifest.{key}"), {'"': "&quot;"})
 
-    body = TEMPLATE.format(
+    body = TEMPLATE.format(ribbon=RIBBON,
         id=ADDIN_ID, version=ADDIN_VERSION, origin=escape(origin_for(request), {'"': "&quot;"}),
         provider=text("provider"), name=text("name"), description=text("description"),
         group=text("group"), cite=text("cite"), bib=text("bibliography"), refresh=text("refresh"), pane=text("pane"),

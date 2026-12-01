@@ -1,8 +1,8 @@
-# PRMA References (Word add-in)
+# PRMA References (Word and PowerPoint add-in)
 
-Cite papers from your Paper Reference Manager library while you write in Word, and build the bibliography from them. It does what Zotero's Word plugin does, without Zotero.
+Cite papers from your Paper Reference Manager library while you write in Word or make slides in PowerPoint, and build the bibliography from them. It does what Zotero's Word plugin does, without Zotero.
 
-One add-in works in Word for Mac, Word for Windows and Word on the web. PRMA serves it: the pages are `static/word/`, the manifest is `GET /word/manifest.xml`, and the citations are rendered by `POST /api/cite/document` from the CSL styles in `config/citation-styles/`.
+One add-in works in Word and PowerPoint, for Mac, Windows and the web. Installing it once puts it in both. PRMA serves it: the pages are `static/word/`, the manifest is `GET /word/manifest.xml`, and the citations are rendered by `POST /api/cite/document` from the CSL styles in `config/citation-styles/`.
 
 ## Using it
 
@@ -20,10 +20,24 @@ Notes:
 - A paper that is not in your library, or has no author, shows as `[missing: KEY]` and is listed in the pane. Nothing is silently dropped.
 - Each citation is a content control tagged `PRMA:CITE:` followed by the papers' Zotero keys, joined by `|`. The bibliography is tagged `PRMA:BIB`. Do not type inside them: a refresh rewrites their text.
 
+## In PowerPoint
+
+The same **PRMA** group appears on PowerPoint's **Home** tab, with the same buttons. Needs PowerPoint 16.64 or later on Mac (PowerPoint API 1.5); superscripts need 16.96 or later.
+
+- **Add/Edit Reference.** Click inside a text box first. The citation goes at the cursor, in place of any selected text. With the cursor inside an existing citation, the picker opens with its papers.
+- **Bibliography.** Adds a **References** slide at the end of the presentation, or shows the existing one. A long bibliography spills onto more slides, and spare ones are removed when it shrinks. If you move the reference slides, they stay where you put them.
+- **Refresh** and **Style & Settings** work as in Word.
+
+Notes:
+
+- With a note style (Chicago full note), each citation is a superscript number, and that slide's notes go in a small text box along the bottom of the slide. Numbers start at 1 on each slide.
+- PowerPoint has no content controls, so each text box keeps a hidden list of its citations and their text (a shape tag, `PRMACITES`). Refresh finds each citation by that text. Retyping a citation's text, or typing inside it, makes refresh lose it, and it is dropped. Delete a citation by deleting its text.
+- The add-in cannot write speaker notes: PowerPoint's add-in API has no access to them.
+
 ## Connecting
 
 1. Make an API key in PRMA under **Account → API keys**. A user key is enough.
-2. In Word, open **Home → PRMA → Style & Settings**. Paste the key, press **Save key**, then **Test connection**.
+2. In Word or PowerPoint, open **Home → PRMA → Style & Settings**. Paste the key, press **Save key**, then **Test connection**.
 
 The key is kept on this computer only, in the add-in's own storage. It is sent only to the PRMA that served the add-in.
 
@@ -35,7 +49,7 @@ Office loads add-ins only over **https**, so the manifest must come from an http
 
 The hosted PRMA's manifest is at `https://<your PRMA address>/word/manifest.xml`. It already names that https address. If `server.public_url` is set, it uses that.
 
-- **Mac:** save the manifest into `~/Library/Containers/com.microsoft.Word/Data/Documents/wef/` (create the `wef` folder if it is missing). Quit and reopen Word. The PRMA group appears on the Home tab. If it does not, look under **Insert → Add-ins → My Add-ins → Developer Add-ins**.
+- **Mac:** save the manifest into `~/Library/Containers/com.microsoft.Word/Data/Documents/wef/` for Word, and into `~/Library/Containers/com.microsoft.Powerpoint/Data/Documents/wef/` for PowerPoint (create the `wef` folder if it is missing). Quit and reopen the app. The PRMA group appears on the Home tab. If it does not, look under **Insert → Add-ins → My Add-ins → Developer Add-ins**.
 - **Windows:** put the manifest in a folder, share that folder, and add its `\\computer\share` path in **File → Options → Trust Center → Trust Center Settings → Trusted Add-in Catalogs** with **Show in Menu** ticked. Restart Word, then go to **Insert → My Add-ins → Shared Folder**.
 - **Word on the web:** **Home → Add-ins → More Add-ins → My Add-ins → Upload My Add-in**, then pick the manifest file.
 
@@ -49,4 +63,4 @@ scripts/run.sh
 scripts/word_dev.sh sideload
 ```
 
-`word_dev.sh` puts an https front on the local PRMA at `https://localhost:25643`, with a certificate it makes in `~/.prma-word-dev-certs`. The first run asks macOS to trust it (a "PRMA Word dev CA" in your login keychain), which shows the password dialog once. To undo that, delete the CA in Keychain Access. With `sideload`, it also writes the manifest into Word's `wef` folder. Keep it running while you use Word, then quit and reopen Word.
+`word_dev.sh` puts an https front on the local PRMA at `https://localhost:25643`, with a certificate it makes in `~/.prma-word-dev-certs`. The first run asks macOS to trust it (a "PRMA Word dev CA" in your login keychain), which shows the password dialog once. To undo that, delete the CA in Keychain Access. With `sideload`, it also writes the manifest into Word's and PowerPoint's `wef` folders. Keep it running while you use them, then quit and reopen the app.

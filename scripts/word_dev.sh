@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Serve the Word add-in to Word on this Mac, for development.
+# Serve the Word/PowerPoint add-in to Word and PowerPoint on this Mac, for development.
 #
 #   scripts/word_dev.sh            start the HTTPS proxy (foreground; Ctrl-C stops it)
-#   scripts/word_dev.sh sideload   also put the manifest where Word for Mac looks
+#   scripts/word_dev.sh sideload   also put the manifest where Word and PowerPoint for Mac look
 #
 # Word loads add-ins only over https. The local PRMA (scripts/run.sh) speaks
 # http on server.port, so this puts an https front on it at
@@ -21,7 +21,7 @@ PORT="${WORD_DEV_PORT:-25643}"
 PRMA_PORT="$( awk '/^server:/{s=1} s && /^  port:/{print $2; exit}' config/config.yaml )"
 TARGET="http://127.0.0.1:${PRMA_PORT:-25620}"
 CERTS="$HOME/.prma-word-dev-certs"
-WEF="$HOME/Library/Containers/com.microsoft.Word/Data/Documents/wef"
+WEFS=( "$HOME/Library/Containers/com.microsoft.Word/Data/Documents/wef" "$HOME/Library/Containers/com.microsoft.Powerpoint/Data/Documents/wef" )
 
 command -v node >/dev/null || { echo "node is needed (brew install node)." >&2; exit 1; }
 
@@ -49,7 +49,7 @@ if ! security find-certificate -c "PRMA Word dev CA" "$HOME/Library/Keychains/lo
 fi
 
 if [[ "${1:-}" == "sideload" ]]; then
-  mkdir -p "$WEF"
+  for WEF in "${WEFS[@]}"; do mkdir -p "$WEF"; done
   # Word reads the manifest from this folder; the proxy must be running to
   # fetch it, so it is written from the template route through the proxy
   # once it is up (below).
@@ -68,9 +68,11 @@ if ! curl -fsS --cacert "$CERTS/ca.crt" "https://localhost:$PORT/word/manifest.x
 fi
 
 if [[ "$SIDELOAD" == 1 ]]; then
-  curl -fsS --cacert "$CERTS/ca.crt" "https://localhost:$PORT/word/manifest.xml" -o "$WEF/prma-word-dev.xml"
-  echo "Manifest written to $WEF/prma-word-dev.xml"
-  echo "Quit and reopen Word, then Home tab -> PRMA group (or Insert -> Add-ins -> My Add-ins)."
+  for WEF in "${WEFS[@]}"; do
+    curl -fsS --cacert "$CERTS/ca.crt" "https://localhost:$PORT/word/manifest.xml" -o "$WEF/prma-word-dev.xml"
+    echo "Manifest written to $WEF/prma-word-dev.xml"
+  done
+  echo "Quit and reopen Word or PowerPoint, then Home tab -> PRMA group (or Home -> Add-ins)."
 fi
 
 echo "Manifest: https://localhost:$PORT/word/manifest.xml"

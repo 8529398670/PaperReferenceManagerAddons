@@ -2559,6 +2559,10 @@ word:
     unauthorized: The API key was refused. Paste a new one in Style & Settings.
     network: Paper Reference Manager could not be reached.
     old_word: This version of Word is too old for PRMA References (it needs Word API 1.3).
+    old_powerpoint: This version of PowerPoint is too old for PRMA References (it needs PowerPoint API 1.5).
+    no_text_cursor: Click inside a text box first, where the citation should go.
+    inside_citation: The selection cuts into a citation. Put the cursor in the citation to edit it, or outside it to add a new one.
     no_footnotes: This version of Word cannot add footnotes from an add-in, so note-style citations are placed in the text.
     missing_label: "[missing: {keys}]"
   bibliography_placeholder: "[Bibliography: no citations yet]"
+  references_title: References

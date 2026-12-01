@@ -128,6 +128,13 @@ class WordAddinTest(LibraryCase):
         self.assertEqual(root.find("o:DefaultSettings/o:SourceLocation", ns).get("DefaultValue"), "https://localhost:25643/word/pane.html")
         self.assertIn(b'FunctionName>addCitation<', response.content)
         self.assertIn(b'DefaultValue="Add/Edit Reference"', response.content)
+        # One add-in for Word and PowerPoint, with the same ribbon in both,
+        # and no Word-only requirement that would hide it in PowerPoint.
+        hosts = [host.get("Name") for host in root.findall("o:Hosts/o:Host", ns)]
+        self.assertEqual(hosts, ["Document", "Presentation"])
+        self.assertIn(b'<Host xsi:type="Presentation">', response.content)
+        self.assertEqual(response.content.count(b"<FunctionName>addCitation</FunctionName>"), 2)
+        self.assertNotIn(b"WordApi", response.content)
         # A Host that is not a host name is not echoed into the manifest.
         response = self.client.get("/word/manifest.xml", headers={"host": 'evil"><x'})
         self.assertNotIn(b"evil", response.content)
