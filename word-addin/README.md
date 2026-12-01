@@ -1,8 +1,8 @@
-# PRMA References (Word and PowerPoint add-in)
+# PRMA References (Word, PowerPoint and Excel add-in)
 
-Cite papers from your Paper Reference Manager library while you write in Word or make slides in PowerPoint, and build the bibliography from them. It does what Zotero's Word plugin does, without Zotero.
+Cite papers from your Paper Reference Manager library while you write in Word, make slides in PowerPoint or keep tables in Excel, and build the bibliography from them. It does what Zotero's Word plugin does, without Zotero.
 
-One add-in works in Word and PowerPoint, for Mac, Windows and the web. Installing it once puts it in both. PRMA serves it: the pages are `static/word/`, the manifest is `GET /word/manifest.xml`, and the references are rendered by `POST /api/cite/document` from the CSL styles in `config/citation-styles/`.
+One add-in works in Word, PowerPoint and Excel, for Mac, Windows and the web. The same manifest installs it in each. PRMA serves it: the pages are `static/word/`, the manifest is `GET /word/manifest.xml`, and the references are rendered by `POST /api/cite/document` from the CSL styles in `config/citation-styles/`.
 
 ## Using it
 
@@ -34,13 +34,28 @@ Notes:
 - PowerPoint has no content controls, so each text box keeps a hidden list of its references and their text (a shape tag, `PRMACITES`). Refresh finds each reference by that text. Retyping a reference's text, or typing inside it, makes refresh lose it, and it is dropped. Delete a reference by deleting its text.
 - The add-in cannot write speaker notes: PowerPoint's add-in API has no access to them.
 
+## In Excel
+
+The same **PRMA** group appears on Excel's **Home** tab. Needs Excel API 1.7 (Excel 2019, Microsoft 365, or Excel on the web).
+
+- **Add/Edit Reference.** Select a cell first (not while typing in it). The reference goes at the end of the cell's text, after a space, or fills an empty cell. A cell holds one reference, which can cite several papers. Select a cell that already has one to change its papers. Cells with formulas are refused.
+- **Bibliography.** Adds a **References** sheet at the end of the workbook, with one entry per row under the title, or shows the existing one. You can rename or move the sheet.
+- **Refresh** and **Style & Settings** work as in Word.
+
+Notes:
+
+- Excel's add-in API cannot format part of a cell, so references and the bibliography are plain text (no italics or superscripts).
+- With a note style (Chicago full note), the full note goes in the cell: Excel has no footnotes.
+- Numbered styles count references sheet by sheet in tab order, then row by row, then column by column.
+- Each reference is a workbook name, `PRMA_CITE_…`, that refers to its cell (see **Formulas → Name Manager**), so it follows the cell when rows or columns are inserted or deleted, or the cell is cut and pasted. Its papers and last text are kept in the workbook's add-in settings. Retyping a reference's text, or deleting the cell, drops it on the next refresh. The References sheet's title cell is the name `PRMA_BIB`.
+
 ## Connecting
 
 1. Make an API key in PRMA under **Account → API keys**. A user key is enough.
-2. In Word or PowerPoint, open **Home → PRMA → Style & Settings**. Paste the key, press **Save**, then **Test connection**.
+2. In Word, PowerPoint or Excel, open **Home → PRMA → Style & Settings**. Paste the key, press **Save**, then **Test connection**.
 3. To use a different PRMA than the one the add-in was installed from, type its https address under **Your PRMA address** before pressing **Save**. Empty means the installing PRMA.
 
-The address and key are kept on this computer only, in the add-in's own storage. The key is sent only to that address. Word and PowerPoint keep separate storage, so each needs them once. A PRMA called from another address must be new enough to allow it (`AddinCors` in `app/core/middleware.py`); an older one shows "could not be reached".
+The address and key are kept on this computer only, in the add-in's own storage. The key is sent only to that address. Word, PowerPoint and Excel keep separate storage, so each needs them once. A PRMA called from another address must be new enough to allow it (`AddinCors` in `app/core/middleware.py`); an older one shows "could not be reached".
 
 ## Installing
 
@@ -50,7 +65,7 @@ Office loads add-ins only over **https**, so the manifest must come from an http
 
 The hosted PRMA's manifest is at `https://<your PRMA address>/word/manifest.xml`. It already names that https address. If `server.public_url` is set, it uses that.
 
-- **Mac:** save the manifest into `~/Library/Containers/com.microsoft.Word/Data/Documents/wef/` for Word, and into `~/Library/Containers/com.microsoft.Powerpoint/Data/Documents/wef/` for PowerPoint (create the `wef` folder if it is missing). Quit and reopen the app. The PRMA group appears on the Home tab. If it does not, look under **Insert → Add-ins → My Add-ins → Developer Add-ins**.
+- **Mac:** save the manifest into `~/Library/Containers/com.microsoft.Word/Data/Documents/wef/` for Word, `~/Library/Containers/com.microsoft.Powerpoint/Data/Documents/wef/` for PowerPoint, and `~/Library/Containers/com.microsoft.Excel/Data/Documents/wef/` for Excel (create the `wef` folder if it is missing). Quit and reopen the app. The PRMA group appears on the Home tab. If it does not, look under **Insert → Add-ins → My Add-ins → Developer Add-ins**.
 - **Windows:** put the manifest in a folder, share that folder, and add its `\\computer\share` path in **File → Options → Trust Center → Trust Center Settings → Trusted Add-in Catalogs** with **Show in Menu** ticked. Restart Word, then go to **Insert → My Add-ins → Shared Folder**.
 - **Word on the web:** **Home → Add-ins → More Add-ins → My Add-ins → Upload My Add-in**, then pick the manifest file.
 
@@ -64,4 +79,4 @@ scripts/run.sh
 scripts/word_dev.sh sideload
 ```
 
-`word_dev.sh` puts an https front on the local PRMA at `https://localhost:25643`, with a certificate it makes in `~/.prma-word-dev-certs`. The first run asks macOS to trust it (a "PRMA Word dev CA" in your login keychain), which shows the password dialog once. To undo that, delete the CA in Keychain Access. With `sideload`, it also writes the manifest into Word's and PowerPoint's `wef` folders. Keep it running while you use them, then quit and reopen the app.
+`word_dev.sh` puts an https front on the local PRMA at `https://localhost:25643`, with a certificate it makes in `~/.prma-word-dev-certs`. The first run asks macOS to trust it (a "PRMA Word dev CA" in your login keychain), which shows the password dialog once. To undo that, delete the CA in Keychain Access. With `sideload`, it also writes the manifest into Word's, PowerPoint's and Excel's `wef` folders. Keep it running while you use them, then quit and reopen the app.

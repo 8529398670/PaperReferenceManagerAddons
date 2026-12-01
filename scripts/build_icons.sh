@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Render the app icon, static/icon.svg, into every size the web app and the
-# add-ons use. Run it after changing that file or misc/icons/icon-small.svg
-# (the 16px drawing), and commit what it writes.
+# add-ons use. Run it after changing that file, misc/icons/icon-small.svg
+# (the 16px drawing), browser-connector/theme/icon*.svg or
+# misc/icons/ribbon/*.svg, and commit what it writes.
 #
 #   scripts/build_icons.sh
 #
@@ -36,9 +37,15 @@ render "$master" 192 static/icons/icon-192.png
 render "$master" 512 static/icons/icon-512.png
 render "$work/maskable.svg" 512 static/icons/maskable-512.png
 
-# Word add-in (the ribbon's command icons are separate drawings).
-render "$small" 16 static/word/icons/icon-16.png
-for size in 32 64 80; do render "$master" "$size" "static/word/icons/icon-$size.png"; done
+# Office add-in (Word, PowerPoint, Excel): PRMA References' WSU icon, the
+# same as the browser connector's, and the ribbon's own drawings in WSU green.
+addin="browser-connector/theme/icon.svg"
+addin_small="browser-connector/theme/icon-small.svg"
+render "$addin_small" 16 static/word/icons/icon-16.png
+for size in 32 64 80; do render "$addin" "$size" "static/word/icons/icon-$size.png"; done
+for name in bib refresh gear; do
+  for size in 16 32 64 80; do render "misc/icons/ribbon/$name.svg" "$size" "static/word/icons/$name-$size.png"; done
+done
 
 # Zotero plugin.
 for size in 48 96; do render "$master" "$size" "zotero-plugin/content/icons/icon-$size.png"; done

@@ -1,7 +1,8 @@
 // PRMA References for Word: what the ribbon commands, the pane and the picker
-// share. One Office.js add-in for Word and PowerPoint on Mac, Windows and the
-// web. The document methods below are Word's; in PowerPoint, Prma.adapt()
-// replaces them with powerpoint.js's (PrmaSlides), which keep the same names.
+// share. One Office.js add-in for Word, PowerPoint and Excel on Mac, Windows
+// and the web. The document methods below are Word's; Prma.adapt() replaces
+// them with powerpoint.js's (PrmaSlides) in PowerPoint and excel.js's
+// (PrmaCells) in Excel, which keep the same names.
 //
 // The document model:
 // - The document's citation style is a document setting, prma.style, saved
@@ -42,6 +43,8 @@ const Prma = {
   adapt() {
     if ( Office.context.host === Office.HostType.PowerPoint && typeof PrmaSlides !== "undefined" ) {
       Object.assign( this , PrmaSlides );
+    } else if ( Office.context.host === Office.HostType.Excel && typeof PrmaCells !== "undefined" ) {
+      Object.assign( this , PrmaCells );
     }
   },
 

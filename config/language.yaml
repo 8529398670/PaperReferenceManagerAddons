@@ -2572,6 +2572,8 @@ word:
     bad_server: "Enter your PRMA's address as https://host or https://host:port, with nothing after it."
     old_word: This version of Word is too old for PRMA References (it needs Word API 1.3).
     old_powerpoint: This version of PowerPoint is too old for PRMA References (it needs PowerPoint API 1.5).
+    old_excel: This version of Excel is too old for PRMA References (it needs Excel API 1.7).
+    formula_cell: This cell holds a formula. Pick a cell with text, or an empty one, for the reference.
     no_text_cursor: Click inside a text box first, where the reference should go.
     inside_citation: The selection cuts into a reference. Put the cursor in the reference to edit it, or outside it to add a new one.
     no_footnotes: This version of Word cannot add footnotes from an add-in, so note-style references are placed in the text.

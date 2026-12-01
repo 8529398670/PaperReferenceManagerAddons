@@ -1,4 +1,4 @@
-"""The Office add-in's manifest (Word and PowerPoint): GET /word/manifest.xml.
+"""The Office add-in's manifest (Word, PowerPoint and Excel): GET /word/manifest.xml.
 
 The add-in itself is plain static files under static/word/ (served by the
 catch-all, with the /word/ headers from app/core/middleware.py). Word needs
@@ -8,12 +8,12 @@ server.public_url when set, else the Host the request came to (the dev HTTPS
 proxy, scripts/word_dev.sh, or a reverse proxy in front). Office only loads
 add-ins over https, so the address is always https.
 
-One manifest works in Word and PowerPoint, on Mac, Windows and the web: the
-same ribbon group, pages and functions in both, and the pages pick the
-host's own document code at runtime (static/word/common.js for Word,
-static/word/powerpoint.js for PowerPoint). It names no API requirement set,
-because a WordApi set would hide the add-in in PowerPoint and the other way
-round; each page checks its host's version itself. Its labels come from
+One manifest works in Word, PowerPoint and Excel, on Mac, Windows and the
+web: the same ribbon group, pages and functions in each, and the pages pick
+the host's own document code at runtime (static/word/common.js for Word,
+static/word/powerpoint.js for PowerPoint, static/word/excel.js for Excel).
+It names no API requirement set, because a WordApi set would hide the add-in
+in the other hosts; each page checks its host's version itself. Its labels come from
 language.yaml (word.manifest.*). Not part of the API: no @route.
 """
 from __future__ import annotations
@@ -29,10 +29,12 @@ from app.routes.helpers import get_config
 # Fixed for good: Word knows an add-in by this id, so a new one would install
 # beside the old instead of replacing it.
 ADDIN_ID = "7c99597d-21df-426d-8afa-f0cf6e37beba"
-ADDIN_VERSION = "1.0.2.0"
+# Icons carry ?v=ADDIN_VERSION: Office caches them by address, so a new
+# version is what makes it fetch redrawn ones.
+ADDIN_VERSION = "1.0.3.0"
 HOST = re.compile(r"^[A-Za-z0-9.-]+(:\d{1,5})?$|^\[[0-9A-Fa-f:.]+\](:\d{1,5})?$")
 
-# The PRMA group on the Home tab, the same in Word and PowerPoint.
+# The PRMA group on the Home tab, the same in every host.
 RIBBON = """        <DesktopFormFactor>
           <FunctionFile resid="Commands.Url"/>
           <ExtensionPoint xsi:type="PrimaryCommandSurface">
@@ -47,7 +49,7 @@ RIBBON = """        <DesktopFormFactor>
                 <Control xsi:type="Button" id="PRMA.Cite">
                   <Label resid="Cite.Label"/>
                   <Supertip><Title resid="Cite.Label"/><Description resid="Cite.Tip"/></Supertip>
-                  <Icon><bt:Image size="16" resid="Cite.16"/><bt:Image size="32" resid="Cite.32"/><bt:Image size="80" resid="Cite.80"/></Icon>
+                  <Icon><bt:Image size="16" resid="Icon.16"/><bt:Image size="32" resid="Icon.32"/><bt:Image size="80" resid="Icon.80"/></Icon>
                   <Action xsi:type="ExecuteFunction"><FunctionName>addCitation</FunctionName></Action>
                 </Control>
                 <Control xsi:type="Button" id="PRMA.Bibliography">
@@ -65,7 +67,7 @@ RIBBON = """        <DesktopFormFactor>
                 <Control xsi:type="Button" id="PRMA.Pane">
                   <Label resid="Pane.Label"/>
                   <Supertip><Title resid="Pane.Label"/><Description resid="Pane.Tip"/></Supertip>
-                  <Icon><bt:Image size="16" resid="Icon.16"/><bt:Image size="32" resid="Icon.32"/><bt:Image size="80" resid="Icon.80"/></Icon>
+                  <Icon><bt:Image size="16" resid="Gear.16"/><bt:Image size="32" resid="Gear.32"/><bt:Image size="80" resid="Gear.80"/></Icon>
                   <Action xsi:type="ShowTaskpane">
                     <TaskpaneId>PRMA.Pane</TaskpaneId>
                     <SourceLocation resid="Pane.Url"/>
@@ -89,8 +91,8 @@ TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="{name}"/>
   <Description DefaultValue="{description}"/>
-  <IconUrl DefaultValue="{origin}/word/icons/icon-32.png"/>
-  <HighResolutionIconUrl DefaultValue="{origin}/word/icons/icon-64.png"/>
+  <IconUrl DefaultValue="{origin}/word/icons/icon-32.png?v={version}"/>
+  <HighResolutionIconUrl DefaultValue="{origin}/word/icons/icon-64.png?v={version}"/>
   <SupportUrl DefaultValue="{origin}/word/pane.html"/>
   <AppDomains>
     <AppDomain>{origin}</AppDomain>
@@ -98,6 +100,7 @@ TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
   <Hosts>
     <Host Name="Document"/>
     <Host Name="Presentation"/>
+    <Host Name="Workbook"/>
   </Hosts>
   <DefaultSettings>
     <SourceLocation DefaultValue="{origin}/word/pane.html"/>
@@ -109,21 +112,23 @@ TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
 {ribbon}      </Host>
       <Host xsi:type="Presentation">
 {ribbon}      </Host>
+      <Host xsi:type="Workbook">
+{ribbon}      </Host>
     </Hosts>
     <Resources>
       <bt:Images>
-        <bt:Image id="Icon.16" DefaultValue="{origin}/word/icons/icon-16.png"/>
-        <bt:Image id="Icon.32" DefaultValue="{origin}/word/icons/icon-32.png"/>
-        <bt:Image id="Icon.80" DefaultValue="{origin}/word/icons/icon-80.png"/>
-        <bt:Image id="Cite.16" DefaultValue="{origin}/word/icons/cite-16.png"/>
-        <bt:Image id="Cite.32" DefaultValue="{origin}/word/icons/cite-32.png"/>
-        <bt:Image id="Cite.80" DefaultValue="{origin}/word/icons/cite-80.png"/>
-        <bt:Image id="Bib.16" DefaultValue="{origin}/word/icons/bib-16.png"/>
-        <bt:Image id="Bib.32" DefaultValue="{origin}/word/icons/bib-32.png"/>
-        <bt:Image id="Bib.80" DefaultValue="{origin}/word/icons/bib-80.png"/>
-        <bt:Image id="Refresh.16" DefaultValue="{origin}/word/icons/refresh-16.png"/>
-        <bt:Image id="Refresh.32" DefaultValue="{origin}/word/icons/refresh-32.png"/>
-        <bt:Image id="Refresh.80" DefaultValue="{origin}/word/icons/refresh-80.png"/>
+        <bt:Image id="Icon.16" DefaultValue="{origin}/word/icons/icon-16.png?v={version}"/>
+        <bt:Image id="Icon.32" DefaultValue="{origin}/word/icons/icon-32.png?v={version}"/>
+        <bt:Image id="Icon.80" DefaultValue="{origin}/word/icons/icon-80.png?v={version}"/>
+        <bt:Image id="Bib.16" DefaultValue="{origin}/word/icons/bib-16.png?v={version}"/>
+        <bt:Image id="Bib.32" DefaultValue="{origin}/word/icons/bib-32.png?v={version}"/>
+        <bt:Image id="Bib.80" DefaultValue="{origin}/word/icons/bib-80.png?v={version}"/>
+        <bt:Image id="Refresh.16" DefaultValue="{origin}/word/icons/refresh-16.png?v={version}"/>
+        <bt:Image id="Refresh.32" DefaultValue="{origin}/word/icons/refresh-32.png?v={version}"/>
+        <bt:Image id="Refresh.80" DefaultValue="{origin}/word/icons/refresh-80.png?v={version}"/>
+        <bt:Image id="Gear.16" DefaultValue="{origin}/word/icons/gear-16.png?v={version}"/>
+        <bt:Image id="Gear.32" DefaultValue="{origin}/word/icons/gear-32.png?v={version}"/>
+        <bt:Image id="Gear.80" DefaultValue="{origin}/word/icons/gear-80.png?v={version}"/>
       </bt:Images>
       <bt:Urls>
         <bt:Url id="Commands.Url" DefaultValue="{origin}/word/commands.html"/>
