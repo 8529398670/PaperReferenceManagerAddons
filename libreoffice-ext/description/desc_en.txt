@@ -1,0 +1,1 @@
+Cite papers from your Paper Reference Manager (PRMA) library in text documents, spreadsheets and presentations, and build the bibliography from them. Adds a PRMA References menu and toolbar: Add/Edit Reference, Bibliography, Refresh, and Style & Settings, where you enter your PRMA address and an API key.

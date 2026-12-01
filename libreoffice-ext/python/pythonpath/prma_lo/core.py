@@ -1,0 +1,304 @@
+"""What every PRMA References command shares in LibreOffice: the text it
+shows, the PRMA address and API key, calls to PRMA, the document's citation
+style, and writing PRMA's formatted runs into LibreOffice text.
+
+The address and key are kept in prma-references.json in this LibreOffice
+user profile (readable by this user only). The key is sent only as the
+Authorization header to that address, and never logged or shown.
+
+The document's style is a user-defined document property, prma.style, so it
+travels with the file (File -> Properties -> Custom Properties).
+"""
+
+import json
+import os
+import re
+import ssl
+import urllib.error
+import urllib.parse
+import urllib.request
+
+import uno
+
+VERSION = "1.0.0"
+STYLE_PROPERTY = "prma.style"
+CITE_TAG = "PRMA:CITE:"
+BIB_TAG = "PRMA:BIB"
+SEPARATOR = "|"
+KEY_PATTERN = re.compile(r"^[^\s|]{1,300}$")
+# https anywhere, or plain http to this computer only (a local PRMA).
+SERVER_PATTERN = re.compile(
+    r"^(https://[a-z0-9.-]{1,253}(:[0-9]{1,5})?|http://(localhost|127\.0\.0\.1)(:[0-9]{1,5})?)$"
+)
+SETTINGS_FILE = "prma-references.json"
+TIMEOUT = 30
+
+TEXT = {
+    "title": "PRMA References",
+    "no_settings": "Connect to PRMA first: PRMA References → Style & Settings, then enter your PRMA address and an API key.",
+    "network": "PRMA could not be reached at {server}.",
+    "unauthorized": "PRMA refused the API key. Make a new one in PRMA under Account → API keys.",
+    "bad_server": "The PRMA address must look like https://prma.example.org (or http://localhost:25620 for a PRMA on this computer).",
+    "missing_label": "[missing: {keys}]",
+    "bibliography_placeholder": "[Bibliography]",
+    "bibliography_title": "References",
+    "unsupported": "PRMA References works in text documents, spreadsheets and presentations.",
+    "not_here": "Put the cursor where the reference goes first.",
+    "select_cell": "Select a single cell for the reference first.",
+    "formula_cell": "A reference cannot go in a cell that holds a formula. Select another cell.",
+    "no_text_box": "Click inside a text box on a slide first, then add the reference.",
+    "inside_reference": "The selection cuts into a reference. Select other text, or put the cursor beside the reference.",
+}
+
+
+def t(key, **values):
+    text = TEXT.get(key, key)
+    for name, value in values.items():
+        text = text.replace("{" + name + "}", str(value))
+    return text
+
+
+class PrmaError(Exception):
+    def __init__(self, message, kind="error"):
+        super().__init__(message)
+        self.kind = kind
+
+
+# -- settings ------------------------------------------------------------------
+
+
+def _settings_path(ctx):
+    subst = ctx.ServiceManager.createInstanceWithContext("com.sun.star.util.PathSubstitution", ctx)
+    return os.path.join(uno.fileUrlToSystemPath(subst.substituteVariables("$(user)", True)), SETTINGS_FILE)
+
+
+def load_settings(ctx):
+    try:
+        with open(_settings_path(ctx), encoding="utf-8") as handle:
+            data = json.load(handle)
+        return {"server": str(data.get("server") or ""), "key": str(data.get("key") or "")}
+    except (OSError, ValueError, AttributeError):
+        return {"server": "", "key": ""}
+
+
+def clean_server(value):
+    """PRMA's origin from what someone typed, or PrmaError."""
+    server = str(value or "").strip().rstrip("/").lower()
+    if server and "://" not in server:
+        server = "https://" + server
+    if not SERVER_PATTERN.match(server):
+        raise PrmaError(t("bad_server"), "bad_server")
+    return server
+
+
+def save_settings(ctx, server, key):
+    path = _settings_path(ctx)
+    data = {"server": clean_server(server) if str(server or "").strip() else "", "key": str(key or "").strip()}
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        json.dump(data, handle)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return data
+
+
+# -- calls to PRMA -------------------------------------------------------------
+
+
+def api(ctx, path, body=None, settings=None):
+    settings = settings or load_settings(ctx)
+    if not settings["server"] or not settings["key"]:
+        raise PrmaError(t("no_settings"), "no_key")
+    data = None
+    headers = {
+        "Accept": "application/json",
+        "Authorization": "Bearer " + settings["key"],
+        "User-Agent": "PRMA References (LibreOffice) " + VERSION,
+    }
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(settings["server"] + path, data=data, headers=headers, method="POST" if data else "GET")
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT, context=ssl.create_default_context()) as response:
+            return json.loads(response.read().decode("utf-8") or "null")
+    except urllib.error.HTTPError as error:
+        if error.code in (401, 403):
+            raise PrmaError(t("unauthorized"), "unauthorized") from None
+        message = ""
+        try:
+            reply = json.loads(error.read().decode("utf-8"))
+            message = reply.get("error") or reply.get("message") or reply.get("detail") or ""
+        except (ValueError, AttributeError, OSError):
+            pass
+        raise PrmaError(message if isinstance(message, str) and message else "HTTP %d" % error.code, "http") from None
+    except (urllib.error.URLError, OSError, ValueError):
+        raise PrmaError(t("network", server=settings["server"]), "network") from None
+
+
+def cite_document(ctx, style, clusters):
+    return api(ctx, "/api/cite/document", {"style": style, "clusters": clusters, "format": "runs"})
+
+
+def styles(ctx):
+    reply = api(ctx, "/api/cite/styles")
+    return [(s["id"], s["title"]) for s in reply.get("styles", []) if s.get("ok")], reply.get("default", "")
+
+
+def recent_papers(ctx):
+    return api(ctx, "/api/papers/recent?limit=30").get("papers", [])
+
+
+def search_papers(ctx, query):
+    q = urllib.parse.quote(query[:300])
+    papers = api(ctx, "/api/papers?limit=25&q=" + q).get("papers", [])
+    if not papers:
+        # A half-remembered title, typos and all, or a DOI.
+        papers = api(ctx, "/api/papers?limit=25&mode=title&q=" + q).get("papers", [])
+    return papers
+
+
+def paper(ctx, key):
+    return api(ctx, "/api/paper?key=" + urllib.parse.quote(key)).get("paper") or {"key": key, "title": key}
+
+
+# -- papers and tags -----------------------------------------------------------
+
+
+def paper_id(paper):
+    """What a citation names a paper by: its Zotero key, else its PRMA key."""
+    return str(paper.get("zkey") or paper.get("key") or "")
+
+
+def paper_who(paper):
+    authors = paper.get("authors") if isinstance(paper.get("authors"), list) else []
+    who = str(authors[0]) if authors else ""
+    if len(authors) > 2:
+        who += " et al."
+    elif len(authors) == 2:
+        who += " & " + str(authors[1])
+    if paper.get("year"):
+        who += (" " if who else "") + "(%s)" % paper["year"]
+    return who
+
+
+def paper_line(paper):
+    parts = [str(paper.get("title") or paper.get("key") or "")]
+    who = paper_who(paper)
+    if who:
+        parts.append(who)
+    if paper.get("journal"):
+        parts.append(str(paper["journal"]))
+    return " — ".join(parts)
+
+
+def cite_tag(keys):
+    return CITE_TAG + SEPARATOR.join(keys)
+
+
+def keys_of(tag):
+    """The paper keys in a PRMA:CITE: tag, or None for any other tag."""
+    tag = str(tag or "")
+    if not tag.startswith(CITE_TAG):
+        return None
+    return [k.strip() for k in tag[len(CITE_TAG):].split(SEPARATOR) if KEY_PATTERN.match(k.strip())]
+
+
+def good_keys(keys):
+    return [k for k in keys or [] if KEY_PATTERN.match(str(k))]
+
+
+# -- the document's style ------------------------------------------------------
+
+
+def doc_style(model):
+    props = model.getDocumentProperties().getUserDefinedProperties()
+    if props.getPropertySetInfo().hasPropertyByName(STYLE_PROPERTY):
+        return str(props.getPropertyValue(STYLE_PROPERTY) or "")
+    return ""
+
+
+def save_doc_style(model, style):
+    props = model.getDocumentProperties().getUserDefinedProperties()
+    if props.getPropertySetInfo().hasPropertyByName(STYLE_PROPERTY):
+        props.setPropertyValue(STYLE_PROPERTY, str(style or ""))
+    else:
+        removeable = uno.getConstantByName("com.sun.star.beans.PropertyAttribute.REMOVEABLE")
+        props.addProperty(STYLE_PROPERTY, removeable, str(style or ""))
+    model.setModified(True)
+
+
+# -- formatted runs ------------------------------------------------------------
+
+_SLANT_ITALIC = uno.Enum("com.sun.star.awt.FontSlant", "ITALIC")
+_BOLD = 150.0
+_SUPER = 14000  # automatic superscript position
+_SUB = -14000
+_SMALL_CAPS = 4  # com.sun.star.style.CaseMap.SMALLCAPS
+_SCRIPT_HEIGHT = 58
+
+
+def missing_run(keys, after_text):
+    return {"text": (" " if after_text else "") + t("missing_label", keys=", ".join(keys))}
+
+
+def cluster_runs(rendered, keys):
+    """A rendered citation's runs, with [missing: KEY] after them if any."""
+    rendered = rendered or {"runs": [], "missing": keys}
+    runs = list(rendered.get("runs") or [])
+    if rendered.get("missing"):
+        runs.append(missing_run(rendered["missing"], any(r.get("text") for r in runs)))
+    return runs
+
+
+def _set(cursor, name, value):
+    if value is None:
+        try:
+            cursor.setPropertyToDefault(name)
+        except Exception:
+            pass
+    else:
+        cursor.setPropertyValue(name, value)
+
+
+def format_cursor(cursor, run):
+    """Sets a collapsed cursor's character attributes for one run. Flags that
+    are off go back to the paragraph's own formatting, not to hard "normal"."""
+    _set(cursor, "CharPosture", _SLANT_ITALIC if run.get("italic") else None)
+    _set(cursor, "CharWeight", _BOLD if run.get("bold") else None)
+    _set(cursor, "CharCaseMap", _SMALL_CAPS if run.get("smallCaps") else None)
+    if run.get("superscript"):
+        _set(cursor, "CharEscapement", _SUPER)
+        _set(cursor, "CharEscapementHeight", _SCRIPT_HEIGHT)
+    elif run.get("subscript"):
+        _set(cursor, "CharEscapement", _SUB)
+        _set(cursor, "CharEscapementHeight", _SCRIPT_HEIGHT)
+    else:
+        _set(cursor, "CharEscapement", None)
+        _set(cursor, "CharEscapementHeight", None)
+
+
+def write_runs(text, cursor, runs):
+    """Inserts runs at a collapsed cursor, which ends after them (Writer and
+    Calc; Impress ignores a collapsed cursor's attributes, so impress.py
+    formats each run after inserting it). Returns
+    how many characters went in, as LibreOffice counts them (UTF-16)."""
+    count = 0
+    for run in runs:
+        value = str(run.get("text") or "")
+        if not value:
+            continue
+        format_cursor(cursor, run)
+        text.insertString(cursor, value, False)
+        count += utf16_len(value)
+    return count
+
+
+def utf16_len(value):
+    return len(value.encode("utf-16-le")) // 2
+
+
+def plain(runs):
+    return "".join(str(r.get("text") or "") for r in runs)

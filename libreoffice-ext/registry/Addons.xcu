@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<oor:component-data xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema"
+                    oor:name="Addons" oor:package="org.openoffice.Office">
+  <node oor:name="AddonUI">
+    <node oor:name="OfficeMenuBar">
+      <node oor:name="org.paperreferencemanager.prma.menu" oor:op="replace">
+        <prop oor:name="Title" oor:type="xs:string"><value xml:lang="en-US">PRMA References</value></prop>
+        <prop oor:name="Context" oor:type="xs:string"><value>com.sun.star.text.TextDocument,com.sun.star.sheet.SpreadsheetDocument,com.sun.star.presentation.PresentationDocument</value></prop>
+        <node oor:name="Submenu">
+          <node oor:name="m1" oor:op="replace">
+            <prop oor:name="URL" oor:type="xs:string"><value>org.paperreferencemanager.prma:add</value></prop>
+            <prop oor:name="Title" oor:type="xs:string"><value xml:lang="en-US">Add/Edit Reference…</value></prop>
+            <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+            <prop oor:name="Context" oor:type="xs:string"><value>com.sun.star.text.TextDocument,com.sun.star.sheet.SpreadsheetDocument,com.sun.star.presentation.PresentationDocument</value></prop>
+          </node>
+          <node oor:name="m2" oor:op="replace">
+            <prop oor:name="URL" oor:type="xs:string"><value>org.paperreferencemanager.prma:bibliography</value></prop>
+            <prop oor:name="Title" oor:type="xs:string"><value xml:lang="en-US">Bibliography</value></prop>
+            <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+            <prop oor:name="Context" oor:type="xs:string"><value>com.sun.star.text.TextDocument,com.sun.star.sheet.SpreadsheetDocument,com.sun.star.presentation.PresentationDocument</value></prop>
+          </node>
+          <node oor:name="m3" oor:op="replace">
+            <prop oor:name="URL" oor:type="xs:string"><value>org.paperreferencemanager.prma:refresh</value></prop>
+            <prop oor:name="Title" oor:type="xs:string"><value xml:lang="en-US">Refresh</value></prop>
+            <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+            <prop oor:name="Context" oor:type="xs:string"><value>com.sun.star.text.TextDocument,com.sun.star.sheet.SpreadsheetDocument,com.sun.star.presentation.PresentationDocument</value></prop>
+          </node>
+          <node oor:name="m4" oor:op="replace">
+            <prop oor:name="URL" oor:type="xs:string"><value>org.paperreferencemanager.prma:settings</value></prop>
+            <prop oor:name="Title" oor:type="xs:string"><value xml:lang="en-US">Style &amp; Settings…</value></prop>
+            <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+            <prop oor:name="Context" oor:type="xs:string"><value>com.sun.star.text.TextDocument,com.sun.star.sheet.SpreadsheetDocument,com.sun.star.presentation.PresentationDocument</value></prop>
+          </node>
+        </node>
+      </node>
+    </node>
+    <node oor:name="OfficeToolBar">
+      <node oor:name="org.paperreferencemanager.prma.toolbar" oor:op="replace">
+        <node oor:name="m1" oor:op="replace">
+          <prop oor:name="URL" oor:type="xs:string"><value>org.paperreferencemanager.prma:add</value></prop>
+          <prop oor:name="Title" oor:type="xs:string"><value xml:lang="en-US">Add/Edit Reference</value></prop>
+          <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+          <prop oor:name="Context" oor:type="xs:string"><value>com.sun.star.text.TextDocument,com.sun.star.sheet.SpreadsheetDocument,com.sun.star.presentation.PresentationDocument</value></prop>
+        </node>
+        <node oor:name="m2" oor:op="replace">
+          <prop oor:name="URL" oor:type="xs:string"><value>org.paperreferencemanager.prma:bibliography</value></prop>
+          <prop oor:name="Title" oor:type="xs:string"><value xml:lang="en-US">Bibliography</value></prop>
+          <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+          <prop oor:name="Context" oor:type="xs:string"><value>com.sun.star.text.TextDocument,com.sun.star.sheet.SpreadsheetDocument,com.sun.star.presentation.PresentationDocument</value></prop>
+        </node>
+        <node oor:name="m3" oor:op="replace">
+          <prop oor:name="URL" oor:type="xs:string"><value>org.paperreferencemanager.prma:refresh</value></prop>
+          <prop oor:name="Title" oor:type="xs:string"><value xml:lang="en-US">Refresh</value></prop>
+          <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+          <prop oor:name="Context" oor:type="xs:string"><value>com.sun.star.text.TextDocument,com.sun.star.sheet.SpreadsheetDocument,com.sun.star.presentation.PresentationDocument</value></prop>
+        </node>
+        <node oor:name="m4" oor:op="replace">
+          <prop oor:name="URL" oor:type="xs:string"><value>org.paperreferencemanager.prma:settings</value></prop>
+          <prop oor:name="Title" oor:type="xs:string"><value xml:lang="en-US">Style &amp; Settings</value></prop>
+          <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+          <prop oor:name="Context" oor:type="xs:string"><value>com.sun.star.text.TextDocument,com.sun.star.sheet.SpreadsheetDocument,com.sun.star.presentation.PresentationDocument</value></prop>
+        </node>
+      </node>
+    </node>
+    <node oor:name="Images">
+      <node oor:name="org.paperreferencemanager.prma.image.add" oor:op="replace">
+        <prop oor:name="URL" oor:type="xs:string"><value>org.paperreferencemanager.prma:add</value></prop>
+        <node oor:name="UserDefinedImages">
+          <prop oor:name="ImageSmallURL" oor:type="xs:string"><value>%origin%/../icons/icon-16.png</value></prop>
+          <prop oor:name="ImageBigURL" oor:type="xs:string"><value>%origin%/../icons/icon-26.png</value></prop>
+        </node>
+      </node>
+      <node oor:name="org.paperreferencemanager.prma.image.bibliography" oor:op="replace">
+        <prop oor:name="URL" oor:type="xs:string"><value>org.paperreferencemanager.prma:bibliography</value></prop>
+        <node oor:name="UserDefinedImages">
+          <prop oor:name="ImageSmallURL" oor:type="xs:string"><value>%origin%/../icons/bib-16.png</value></prop>
+          <prop oor:name="ImageBigURL" oor:type="xs:string"><value>%origin%/../icons/bib-26.png</value></prop>
+        </node>
+      </node>
+      <node oor:name="org.paperreferencemanager.prma.image.refresh" oor:op="replace">
+        <prop oor:name="URL" oor:type="xs:string"><value>org.paperreferencemanager.prma:refresh</value></prop>
+        <node oor:name="UserDefinedImages">
+          <prop oor:name="ImageSmallURL" oor:type="xs:string"><value>%origin%/../icons/refresh-16.png</value></prop>
+          <prop oor:name="ImageBigURL" oor:type="xs:string"><value>%origin%/../icons/refresh-26.png</value></prop>
+        </node>
+      </node>
+      <node oor:name="org.paperreferencemanager.prma.image.settings" oor:op="replace">
+        <prop oor:name="URL" oor:type="xs:string"><value>org.paperreferencemanager.prma:settings</value></prop>
+        <node oor:name="UserDefinedImages">
+          <prop oor:name="ImageSmallURL" oor:type="xs:string"><value>%origin%/../icons/gear-16.png</value></prop>
+          <prop oor:name="ImageBigURL" oor:type="xs:string"><value>%origin%/../icons/gear-26.png</value></prop>
+        </node>
+      </node>
+    </node>
+  </node>
+</oor:component-data>

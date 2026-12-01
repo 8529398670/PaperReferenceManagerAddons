@@ -47,6 +47,17 @@ for name in bib refresh gear; do
   for size in 16 32 64 80; do render "misc/icons/ribbon/$name.svg" "$size" "static/word/icons/$name-$size.png"; done
 done
 
+# LibreOffice extension: the same drawings at LibreOffice's toolbar sizes
+# (16 small, 26 large) and the Extension Manager's 64.
+lo="libreoffice-ext/icons"
+render "$addin_small" 16 "$lo/icon-16.png"
+render "$addin" 26 "$lo/icon-26.png"
+render "$addin" 64 "$lo/icon-64.png"
+for name in bib refresh gear; do
+  render "misc/icons/ribbon/$name.svg" 16 "$lo/$name-16.png"
+  render "misc/icons/ribbon/$name.svg" 26 "$lo/$name-26.png"
+done
+
 # Zotero plugin.
 for size in 48 96; do render "$master" "$size" "zotero-plugin/content/icons/icon-$size.png"; done
 

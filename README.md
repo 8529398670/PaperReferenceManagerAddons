@@ -1,6 +1,6 @@
 # Paper Reference Manager (PRMA)
 
-A self-hosted research library: your papers, their full text, reading lists, citations and the literature around them, in one web app. It does what Zotero does for keeping papers, then goes further: it finds the papers you are missing, links each paper's code and datasets, crops its figures, screens it against your review criteria, and cites from it in Word and Google Docs.
+A self-hosted research library: your papers, their full text, reading lists, citations and the literature around them, in one web app. It does what Zotero does for keeping papers, then goes further: it finds the papers you are missing, links each paper's code and datasets, crops its figures, screens it against your review criteria, and cites from it in Word, Google Docs and LibreOffice.
 
 There is no index to rebuild and no pipeline to run. A paper is searchable seconds after you save it, and everything worked out from it (its citation network, methods, code and dataset links, figures, screening) fills in by itself, one paper at a time, showing as pending until it is ready.
 
@@ -18,6 +18,7 @@ The full feature list, and how each one replaced the old app, is in [docs/FEATUR
 | `browser-connector/` | **PRMA References**, a browser extension (Chrome, Firefox) that saves the paper you are reading. See its [README](browser-connector/README.md) |
 | `word-addin/` | **PRMA References** for Word (Mac, Windows, web). See its [README](word-addin/README.md) |
 | `gdocs-addon/` | **PRMA References** for Google Docs. See its [README](gdocs-addon/README.md) |
+| `libreoffice-ext/` | **PRMA References** for LibreOffice (text documents, spreadsheets, presentations). See its [README](libreoffice-ext/README.md) |
 | `zotero-plugin/` | **PRMA References** for Zotero, sends papers from desktop Zotero to PRMA. See its [README](zotero-plugin/README.md) |
 | `userscripts/` | DOI buttons with "already in your library" highlighting, and a Google Docs toolbar button |
 | `docs/` | The feature list |
@@ -32,7 +33,7 @@ The full feature list, and how each one replaced the old app, is in [docs/FEATUR
 - **Code, Datasets and Figures screens.** Repositories (with GitHub and OSF details), datasets and their papers, and figure crops with method-figure matching and picks.
 - **Review.** A per-paper screener with editable rules, extracted fields with the sentence each came from, and the missing pool screened on its abstracts.
 - **Summaries.** Optional LLM summaries per paper section (Claude, OpenAI or Gemini), only when asked, with a rollup to `.xlsx`.
-- **Citing.** CSL citations and bibliographies in Word and Google Docs, from the styles in `config/citation-styles/`.
+- **Citing.** CSL citations and bibliographies in Word, Google Docs and LibreOffice, from the styles in `config/citation-styles/`.
 - **Accounts.** No open signup: admins hand out login links or invite links. Roles, API keys, two-factor sign-in, sessions, activity log, backups.
 - **API and MCP.** Every screen's data is on the HTTP API, and most of it is an MCP tool, so agents can search, edit lists and run the screener. See [config/api.md](config/api.md) and [config/mcp.md](config/mcp.md).
 
@@ -143,6 +144,10 @@ scripts/build_zotero_plugin.sh
 
 ```bash
 scripts/gdocs_addon.sh
+```
+
+```bash
+scripts/build_libreoffice_ext.sh
 ```
 
 The builds land in `dist/`. Each add-on's README covers installing, releasing and signing. The Word add-in needs no build: PRMA serves it, and its manifest is at `/word/manifest.xml`.
