@@ -1,0 +1,210 @@
+<rdf:RDF
+ xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+ xmlns:z="http://www.zotero.org/namespaces/export#"
+ xmlns:dcterms="http://purl.org/dc/terms/"
+ xmlns:bib="http://purl.org/net/biblio#"
+ xmlns:foaf="http://xmlns.com/foaf/0.1/"
+ xmlns:link="http://purl.org/rss/1.0/modules/link/"
+ xmlns:dc="http://purl.org/dc/elements/1.1/"
+ xmlns:prism="http://prismstandard.org/namespaces/1.2/basic/"
+ xmlns:vcard="http://nwalsh.com/rdf/vCard#">
+    <bib:Article rdf:about="https://example.org/a">
+        <z:itemType>journalArticle</z:itemType>
+        <dcterms:isPartOf rdf:resource="urn:issn:1741-2552"/>
+        <bib:authors>
+            <rdf:Seq>
+                <rdf:li>
+                    <foaf:Person>
+                        <foaf:surname>Lovelace</foaf:surname>
+                        <foaf:givenName>Ada</foaf:givenName>
+                    </foaf:Person>
+                </rdf:li>
+                <rdf:li>
+                    <foaf:Person>
+                       <foaf:surname>The BCI Consortium</foaf:surname>
+                    </foaf:Person>
+                </rdf:li>
+            </rdf:Seq>
+        </bib:authors>
+        <bib:editors>
+            <rdf:Seq>
+                <rdf:li>
+                    <foaf:Person>
+                        <foaf:surname>Itor</foaf:surname>
+                        <foaf:givenName>Ed</foaf:givenName>
+                    </foaf:Person>
+                </rdf:li>
+            </rdf:Seq>
+        </bib:editors>
+        <dcterms:isReferencedBy rdf:resource="#item_10"/>
+        <dcterms:isReferencedBy rdf:resource="#item_2"/>
+        <link:link rdf:resource="#item_3"/>
+        <dc:subject>
+           <z:AutomaticTag><rdf:value>auto tag</rdf:value></z:AutomaticTag>
+        </dc:subject>
+        <dc:subject>eeg</dc:subject>
+        <dc:title>Decoding &lt;inner&gt; speech &amp; more</dc:title>
+        <dcterms:abstract>We decode.
+Two lines.</dcterms:abstract>
+        <dc:date>2024-08-27</dc:date>
+        <z:citationKey>love2024</z:citationKey>
+        <dc:identifier>
+           <dcterms:URI><rdf:value>https://example.org/a</rdf:value></dcterms:URI>
+        </dc:identifier>
+        <dcterms:dateSubmitted>2024-09-01 10:00:00</dcterms:dateSubmitted>
+        <z:language>en</z:language>
+        <dc:description>PRMA-Key: ITEMART1</dc:description>
+        <bib:pages>045001</bib:pages>
+        <z:PMID>39000001</z:PMID>
+    </bib:Article>
+    <bib:Journal rdf:about="urn:issn:1741-2552">
+        <dc:identifier>DOI 10.1088/1741-2552/ad0001</dc:identifier>
+        <prism:volume>21</prism:volume>
+        <dc:title>Journal of Neural Engineering</dc:title>
+        <dc:identifier>ISSN 1741-2552</dc:identifier>
+        <prism:number>4</prism:number>
+        <dcterms:alternative>J. Neural Eng.</dcterms:alternative>
+    </bib:Journal>
+    <bib:Memo rdf:about="#item_10">
+       <rdf:value>&lt;p&gt;A note written in Zotero&lt;/p&gt;</rdf:value>
+    </bib:Memo>
+    <bib:Memo rdf:about="#item_2">
+        <rdf:value>&lt;p&gt;Read this &amp;amp; that&lt;/p&gt;</rdf:value>
+        <dc:subject>todo</dc:subject>
+    </bib:Memo>
+    <z:Attachment rdf:about="#item_3">
+        <z:itemType>attachment</z:itemType>
+        <z:path rdf:resource="files/3/Lovelace 2024.pdf"/>
+        <dc:title>Full Text PDF</dc:title>
+        <dc:identifier>
+            <dcterms:URI>
+               <rdf:value>https://example.org/a.pdf</rdf:value>
+            </dcterms:URI>
+        </dc:identifier>
+        <dcterms:dateSubmitted>2024-09-01 10:00:00</dcterms:dateSubmitted>
+        <z:linkMode>1</z:linkMode>
+        <link:type>application/pdf</link:type>
+    </z:Attachment>
+    <rdf:Description rdf:about="#item_4">
+        <z:itemType>preprint</z:itemType>
+        <dc:publisher>
+           <foaf:Organization><foaf:name>arXiv</foaf:name></foaf:Organization>
+        </dc:publisher>
+        <bib:authors>
+            <rdf:Seq>
+                <rdf:li>
+                    <foaf:Person>
+                        <foaf:surname>Hopper</foaf:surname>
+                        <foaf:givenName>Grace</foaf:givenName>
+                    </foaf:Person>
+                </rdf:li>
+            </rdf:Seq>
+        </bib:authors>
+        <link:link rdf:resource="#item_5"/>
+        <dc:title>A preprint with no DOI at all</dc:title>
+        <dc:date>2024</dc:date>
+        <dc:description>PRMA-Key: ITEMPRE1</dc:description>
+        <z:type>Preprint</z:type>
+        <prism:number>arXiv:2401.00001</prism:number>
+    </rdf:Description>
+    <z:Attachment rdf:about="#item_5">
+        <z:itemType>attachment</z:itemType>
+        <dc:title>arXiv page</dc:title>
+        <dc:identifier>
+            <dcterms:URI>
+               <rdf:value>https://arxiv.org/abs/2401.00001</rdf:value>
+            </dcterms:URI>
+        </dc:identifier>
+        <dcterms:dateSubmitted>2026-12-01 04:12:10</dcterms:dateSubmitted>
+        <z:linkMode>3</z:linkMode>
+    </z:Attachment>
+    <bib:Thesis rdf:about="#item_6">
+        <z:itemType>thesis</z:itemType>
+        <dc:publisher>
+            <foaf:Organization>
+                <vcard:adr>
+                    <vcard:Address>
+                       <vcard:locality>Pullman</vcard:locality>
+                    </vcard:Address>
+                </vcard:adr>
+                <foaf:name>WSU</foaf:name>
+            </foaf:Organization>
+        </dc:publisher>
+        <dc:title>A thesis on decoding, revised in Zotero</dc:title>
+        <dc:date>2022</dc:date>
+        <dc:description>PRMA-Key: ITEMTHE1</dc:description>
+        <z:type>PhD</z:type>
+    </bib:Thesis>
+    <bib:BookSection rdf:about="#item_7">
+        <z:itemType>bookSection</z:itemType>
+        <dcterms:isPartOf>
+            <bib:Book>
+                <dcterms:isPartOf>
+                   <bib:Series><dc:title>Neuro</dc:title></bib:Series>
+                </dcterms:isPartOf>
+                <dc:title>The Book</dc:title>
+            </bib:Book>
+        </dcterms:isPartOf>
+        <dc:publisher>
+            <foaf:Organization>
+                <foaf:name>MIT Press</foaf:name>
+                <vcard:adr>
+                    <vcard:Address>
+                       <vcard:locality>Cambridge</vcard:locality>
+                    </vcard:Address>
+                </vcard:adr>
+            </foaf:Organization>
+        </dc:publisher>
+        <dc:title>A chapter</dc:title>
+        <dc:description>PRMA-Key: ITEMSEC1</dc:description>
+        <bib:pages>1-20</bib:pages>
+        <prism:edition>2</prism:edition>
+    </bib:BookSection>
+    <rdf:Description rdf:about="#item_8">
+        <z:itemType>conferencePaper</z:itemType>
+        <dcterms:isPartOf>
+           <bib:Journal><dc:title>Proceedings of NER</dc:title></bib:Journal>
+        </dcterms:isPartOf>
+        <dc:title>A conference paper</dc:title>
+        <dc:description>PRMA-Key: ITEMCON1</dc:description>
+        <bib:presentedAt>
+           <bib:Conference><dc:title>IEEE NER</dc:title></bib:Conference>
+        </bib:presentedAt>
+    </rdf:Description>
+    <bib:Memo rdf:about="#item_9">
+        <z:itemType>note</z:itemType>
+        <rdf:value>&lt;p&gt;A standalone note&lt;/p&gt;</rdf:value>
+    </bib:Memo>
+    <bib:Article rdf:about="#item_11">
+        <z:itemType>journalArticle</z:itemType>
+        <dcterms:isPartOf>
+            <bib:Journal>
+               <dc:identifier>DOI 10.5555/zotero.only.1</dc:identifier>
+            </bib:Journal>
+        </dcterms:isPartOf>
+        <bib:authors>
+            <rdf:Seq>
+                <rdf:li>
+                    <foaf:Person>
+                        <foaf:surname>Author</foaf:surname>
+                        <foaf:givenName>New</foaf:givenName>
+                    </foaf:Person>
+                </rdf:li>
+            </rdf:Seq>
+        </bib:authors>
+        <dc:title>A paper added in Zotero only</dc:title>
+    </bib:Article>
+    <z:Collection rdf:about="#collection_1">
+        <dc:title>Inner speech</dc:title>
+        <dcterms:hasPart rdf:resource="#collection_3"/>
+        <dcterms:hasPart rdf:resource="#item_4"/>
+        <dcterms:hasPart rdf:resource="#item_9"/>
+    </z:Collection>
+    <z:Collection rdf:about="#collection_3">
+        <dc:title>EEG &amp; fMRI</dc:title>
+        <dcterms:hasPart rdf:resource="https://example.org/a"/>
+    </z:Collection>
+    <z:Collection rdf:about="#collection_2">
+       <dc:title>Other</dc:title><dcterms:hasPart rdf:resource="#item_4"/>
+    </z:Collection>
+</rdf:RDF>

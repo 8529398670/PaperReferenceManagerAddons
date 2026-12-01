@@ -104,6 +104,7 @@ class NativeLibrary(JsonLibrary):
         self.incoming_dir = cache_dir / INCOMING_DIR
         self._prefix = f"{library_id}/"
         self._piece_locks: dict[str, threading.Lock] = {}
+        self._collection_data: dict[str, dict[str, Any]] = {}
 
     @property
     def sqlite_path(self) -> str:
@@ -126,12 +127,16 @@ class NativeLibrary(JsonLibrary):
             self._strip(key): {"rev": int(rec.get("rev") or 0), "updated": str(rec.get("updated") or ""), "data": rec.get("data") or {}}
             for key, rec in self.store.all_prefixed(BUCKET_LIBRARY_ITEMS, self._prefix)
         }
-        self._collections = {
-            self._strip(key): str((rec.get("data") or {}).get("name") or "")
+        self._collection_data = {
+            self._strip(key): dict(rec.get("data") or {})
             for key, rec in self.store.all_prefixed(BUCKET_LIBRARY_COLLECTIONS, self._prefix)
             if not (rec.get("data") or {}).get("deleted")
         }
+        self._collections = {key: str(data.get("name") or "") for key, data in self._collection_data.items()}
         self._attachments = {self._strip(key): rec for key, rec in self.store.all_prefixed(BUCKET_LIBRARY_FILES, self._prefix)}
+
+    def _collection_records(self) -> dict[str, dict[str, Any]]:
+        return self._collection_data
 
     def _file_of(self, attach_key: str, data: dict[str, Any]) -> str | None:
         """Any attachment whose file was stored here, linked ones too: the
@@ -207,8 +212,10 @@ class NativeLibrary(JsonLibrary):
                 for key, record in written_collections.items():
                     if record["data"].get("deleted"):
                         self._collections.pop(key, None)
+                        self._collection_data.pop(key, None)
                     else:
                         self._collections[key] = str(record["data"].get("name") or "")
+                        self._collection_data[key] = dict(record["data"])
                 self._rev = rev
         return results
 

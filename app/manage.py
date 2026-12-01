@@ -61,6 +61,12 @@ Usage:
   import-library  [--user 3] [--apply]  copy a ZoteroWebDAV library, files and all, into
                                         one kept on this server; without --apply, a plan
   verify-library  [--user 3]            check every file of a library kept here
+  export-library  --out lib.zip [--user 3] [--collection KEY]
+                                        a library kept here as Zotero RDF and files, for
+                                        Zotero's File > Import
+  import-zotero   FILE [--user 3] [--apply]
+                                        a Zotero RDF export (.zip with files, or .rdf) into
+                                        a library kept here; without --apply, a plan
   logs            [--day 2026-11-02] [--q "status:5xx"] [--limit 50]
                                         the activity log: days, or one day's
                                         entries newest first, as JSON lines
@@ -200,6 +206,16 @@ def build_parser() -> argparse.ArgumentParser:
     p = commands.add_parser("verify-library", help="check every file of a library kept on this server: there, and its md5 unchanged")
     p.add_argument("--user", type=int, default=0, help="a user's own library; without it, the server's")
 
+    p = commands.add_parser("export-library", help="a library kept on this server as a .zip of Zotero RDF and files, for Zotero's File > Import")
+    p.add_argument("--out", required=True, help="the .zip to write")
+    p.add_argument("--user", type=int, default=0, help="a user's own library; without it, the server's")
+    p.add_argument("--collection", default="", help="only this collection (its key) and its subcollections")
+
+    p = commands.add_parser("import-zotero", help="a Zotero RDF export (a .zip of the folder Zotero writes, or a lone .rdf) into a library kept on this server")
+    p.add_argument("file", help="the .zip or .rdf")
+    p.add_argument("--user", type=int, default=0, help="a user's own library; without it, the server's")
+    p.add_argument("--apply", action="store_true", help="import it (without it, only what would change is printed)")
+
     p = commands.add_parser("import-legacy", help="bring in the old prma's lists (or, with --openalex, its OpenAlex cache), once")
     p.add_argument("--from", dest="source", required=True, help="the old prma's output/ folder")
     p.add_argument("--replace", action="store_true", help="replace lists already here (their old version is kept)")
@@ -294,6 +310,8 @@ def run(arguments: list[str]) -> None:
         "import-legacy": command_import_legacy,
         "import-library": command_import_library,
         "verify-library": command_verify_library,
+        "export-library": command_export_library,
+        "import-zotero": command_import_zotero,
     }
     try:
         handlers[args.command](store, cfg, args)
@@ -549,6 +567,57 @@ def command_verify_library(store: db.Store, cfg: config.Config, args: argparse.N
     print(json.dumps(report, indent=2))
     if problems:
         raise ManageError(f"{problems} files are missing or damaged")
+
+
+def _native_library(store: db.Store, cfg: config.Config, user_id: int) -> Any:
+    from app.library import native
+
+    library_id, folder = _library_place(store, cfg, user_id)
+    if not native.exists(store, library_id):
+        raise ManageError(f"no library {library_id} is kept on this server")
+    return native.NativeLibrary(store, library_id, folder)
+
+
+def command_export_library(store: db.Store, cfg: config.Config, args: argparse.Namespace) -> None:
+    from app.library import transfer
+
+    library = _native_library(store, cfg, args.user)
+    out = Path(args.out).expanduser()
+    if out.exists():
+        raise ManageError(f"{out} exists: choose another name")
+    _, collections, _ = library.snapshot()
+    name = str(collections[args.collection].get("name")) if args.collection in collections else "PRMA Library"
+    try:
+        with open(out, "xb") as handle:
+            report = transfer.export_zip(library, handle, args.collection, name=name)
+    except transfer.TransferError as error:
+        out.unlink(missing_ok=True)
+        raise ManageError(str(error)) from None
+    report["file"] = str(out)
+    print(json.dumps(report, indent=2))
+
+
+def command_import_zotero(store: db.Store, cfg: config.Config, args: argparse.Namespace) -> None:
+    from app.library import native, transfer
+
+    library_id, folder = _library_place(store, cfg, args.user)
+    if args.apply:
+        native.create(store, library_id)
+    elif not native.exists(store, library_id):
+        print(f"[import] no library {library_id} is kept here yet: --apply makes it", file=sys.stderr)
+    library = native.NativeLibrary(store, library_id, folder)
+    try:
+        report = transfer.import_zip(Path(args.file).expanduser(), library, apply=args.apply,
+                                     log=lambda line: print(f"[import] {line}", file=sys.stderr, flush=True))
+    except transfer.TransferError as error:
+        raise ManageError(str(error)) from None
+    report["library"] = library_id
+    for name in ("missing_files", "skipped"):
+        if len(report[name]) > 50:
+            report[name] = report[name][:50] + [f"... {len(report[name]) - 50} more"]
+    print(json.dumps(report, indent=2))
+    if not args.apply:
+        print("Nothing was imported: run again with --apply.", file=sys.stderr)
 
 
 def command_mend_remote_keys(cfg: config.Config, args: argparse.Namespace) -> None:

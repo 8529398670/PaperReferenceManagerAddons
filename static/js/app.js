@@ -197,6 +197,7 @@ const App = {
     const loading = [];
     loading.push( Library.init( me ) );
     loading.push( Lists.init( me ) );
+    LibraryTransfer.init();
     PaperView.init();
     Missing.init();
     StatusView.init();

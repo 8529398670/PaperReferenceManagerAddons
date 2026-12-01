@@ -1,0 +1,1477 @@
+{
+"csl": {
+"fields": {
+"date": {
+"accessed": "accessDate",
+"issued": "date",
+"original-date": "originalDate",
+"submitted": "filingDate"
+},
+"text": {
+"DOI": [
+"DOI"
+],
+"ISBN": [
+"ISBN"
+],
+"ISSN": [
+"ISSN"
+],
+"PMCID": [
+"PMCID"
+],
+"PMID": [
+"PMID"
+],
+"URL": [
+"url"
+],
+"abstract": [
+"abstractNote"
+],
+"archive": [
+"archive"
+],
+"archive_location": [
+"archiveLocation"
+],
+"authority": [
+"authority"
+],
+"call-number": [
+"callNumber",
+"applicationNumber"
+],
+"chapter-number": [
+"session"
+],
+"citation-key": [
+"citationKey"
+],
+"collection-number": [
+"seriesNumber"
+],
+"collection-title": [
+"seriesTitle",
+"series"
+],
+"container-title": [
+"publicationTitle",
+"reporter",
+"code"
+],
+"dimensions": [
+"artworkSize",
+"runningTime"
+],
+"edition": [
+"edition"
+],
+"event-place": [
+"eventPlace"
+],
+"event-title": [
+"meetingName",
+"conferenceName"
+],
+"genre": [
+"type",
+"programmingLanguage"
+],
+"issue": [
+"issue",
+"priorityNumbers"
+],
+"journalAbbreviation": [
+"journalAbbreviation"
+],
+"language": [
+"language"
+],
+"license": [
+"rights"
+],
+"medium": [
+"medium",
+"system"
+],
+"note": [
+"extra"
+],
+"number": [
+"number"
+],
+"number-of-pages": [
+"numPages"
+],
+"number-of-volumes": [
+"numberOfVolumes"
+],
+"original-publisher": [
+"originalPublisher"
+],
+"original-publisher-place": [
+"originalPlace"
+],
+"page": [
+"pages"
+],
+"part-number": [
+"partNumber"
+],
+"part-title": [
+"partTitle"
+],
+"publisher": [
+"publisher"
+],
+"publisher-place": [
+"place"
+],
+"references": [
+"history",
+"references"
+],
+"scale": [
+"scale"
+],
+"section": [
+"section",
+"committee"
+],
+"shortTitle": [
+"shortTitle"
+],
+"source": [
+"libraryCatalog"
+],
+"status": [
+"status"
+],
+"title": [
+"title"
+],
+"title-short": [
+"shortTitle"
+],
+"version": [
+"versionNumber"
+],
+"volume": [
+"volume",
+"codeNumber"
+]
+}
+},
+"names": {
+"author": "author",
+"bookAuthor": "container-author",
+"castMember": "performer",
+"chair": "chair",
+"composer": "composer",
+"contributor": "contributor",
+"creator": "author",
+"director": "director",
+"editor": "editor",
+"executiveProducer": "executive-producer",
+"guest": "guest",
+"host": "host",
+"interviewer": "interviewer",
+"narrator": "narrator",
+"organizer": "organizer",
+"originalCreator": "original-author",
+"podcaster": "host",
+"producer": "producer",
+"recipient": "recipient",
+"reviewedAuthor": "reviewed-author",
+"scriptwriter": "script-writer",
+"seriesCreator": "series-creator",
+"seriesEditor": "collection-editor",
+"translator": "translator"
+},
+"types": {
+"article": [
+"preprint"
+],
+"article-journal": [
+"journalArticle"
+],
+"article-magazine": [
+"magazineArticle"
+],
+"article-newspaper": [
+"newspaperArticle"
+],
+"bill": [
+"bill"
+],
+"book": [
+"book"
+],
+"broadcast": [
+"podcast",
+"tvBroadcast",
+"radioBroadcast"
+],
+"chapter": [
+"bookSection"
+],
+"dataset": [
+"dataset"
+],
+"document": [
+"document",
+"attachment",
+"note"
+],
+"entry-dictionary": [
+"dictionaryEntry"
+],
+"entry-encyclopedia": [
+"encyclopediaArticle"
+],
+"graphic": [
+"artwork"
+],
+"hearing": [
+"hearing"
+],
+"interview": [
+"interview"
+],
+"legal_case": [
+"case"
+],
+"legislation": [
+"statute"
+],
+"manuscript": [
+"manuscript"
+],
+"map": [
+"map"
+],
+"motion_picture": [
+"film",
+"videoRecording"
+],
+"paper-conference": [
+"conferencePaper"
+],
+"patent": [
+"patent"
+],
+"personal_communication": [
+"letter",
+"email",
+"instantMessage"
+],
+"post": [
+"forumPost"
+],
+"post-weblog": [
+"blogPost"
+],
+"report": [
+"report"
+],
+"software": [
+"computerProgram"
+],
+"song": [
+"audioRecording"
+],
+"speech": [
+"presentation"
+],
+"standard": [
+"standard"
+],
+"thesis": [
+"thesis"
+],
+"webpage": [
+"webpage"
+]
+}
+},
+"itemTypes": {
+"annotation": {
+"creatorTypes": [],
+"fields": {}
+},
+"artwork": {
+"creatorTypes": [
+"artist",
+"contributor"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"artworkMedium": "medium",
+"artworkSize": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"eventPlace": "",
+"extra": "",
+"language": "",
+"libraryCatalog": "",
+"rights": "",
+"shortTitle": "",
+"title": "",
+"url": ""
+}
+},
+"attachment": {
+"creatorTypes": [],
+"fields": {
+"accessDate": "",
+"title": "",
+"url": ""
+}
+},
+"audioRecording": {
+"creatorTypes": [
+"performer",
+"originalCreator",
+"composer",
+"wordsBy",
+"translator",
+"contributor"
+],
+"fields": {
+"DOI": "",
+"ISBN": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"audioRecordingFormat": "medium",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"extra": "",
+"label": "publisher",
+"language": "",
+"libraryCatalog": "",
+"numberOfVolumes": "",
+"place": "",
+"rights": "",
+"runningTime": "",
+"seriesTitle": "",
+"shortTitle": "",
+"title": "",
+"url": "",
+"volume": ""
+}
+},
+"bill": {
+"creatorTypes": [
+"sponsor",
+"cosponsor",
+"contributor"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"billNumber": "number",
+"citationKey": "",
+"code": "",
+"codePages": "pages",
+"codeVolume": "volume",
+"date": "",
+"extra": "",
+"history": "",
+"language": "",
+"legislativeBody": "authority",
+"rights": "",
+"section": "",
+"session": "",
+"shortTitle": "",
+"title": "",
+"url": ""
+}
+},
+"blogPost": {
+"creatorTypes": [
+"author",
+"translator",
+"commenter",
+"contributor"
+],
+"fields": {
+"DOI": "",
+"ISSN": "",
+"abstractNote": "",
+"accessDate": "",
+"blogTitle": "publicationTitle",
+"citationKey": "",
+"date": "",
+"extra": "",
+"language": "",
+"rights": "",
+"shortTitle": "",
+"title": "",
+"url": "",
+"websiteType": "type"
+}
+},
+"book": {
+"creatorTypes": [
+"author",
+"contributor",
+"editor",
+"translator",
+"seriesEditor"
+],
+"fields": {
+"DOI": "",
+"ISBN": "",
+"ISSN": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"edition": "",
+"extra": "",
+"format": "medium",
+"language": "",
+"libraryCatalog": "",
+"numPages": "",
+"numberOfVolumes": "",
+"originalDate": "",
+"originalPlace": "",
+"originalPublisher": "",
+"place": "",
+"publisher": "",
+"rights": "",
+"series": "",
+"seriesNumber": "",
+"shortTitle": "",
+"title": "",
+"url": "",
+"volume": ""
+}
+},
+"bookSection": {
+"creatorTypes": [
+"author",
+"contributor",
+"editor",
+"bookAuthor",
+"translator",
+"seriesEditor"
+],
+"fields": {
+"DOI": "",
+"ISBN": "",
+"ISSN": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"bookTitle": "publicationTitle",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"edition": "",
+"extra": "",
+"format": "medium",
+"language": "",
+"libraryCatalog": "",
+"numberOfVolumes": "",
+"originalDate": "",
+"originalPlace": "",
+"originalPublisher": "",
+"pages": "",
+"place": "",
+"publisher": "",
+"rights": "",
+"series": "",
+"seriesNumber": "",
+"shortTitle": "",
+"title": "",
+"url": "",
+"volume": ""
+}
+},
+"case": {
+"creatorTypes": [
+"author",
+"counsel",
+"contributor"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"caseName": "title",
+"citationKey": "",
+"court": "authority",
+"dateDecided": "date",
+"docketNumber": "number",
+"extra": "",
+"firstPage": "pages",
+"history": "",
+"language": "",
+"reporter": "",
+"reporterVolume": "volume",
+"rights": "",
+"shortTitle": "",
+"url": ""
+}
+},
+"computerProgram": {
+"creatorTypes": [
+"programmer",
+"contributor"
+],
+"fields": {
+"DOI": "",
+"ISBN": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"company": "publisher",
+"date": "",
+"extra": "",
+"libraryCatalog": "",
+"place": "",
+"programmingLanguage": "",
+"rights": "",
+"seriesTitle": "",
+"shortTitle": "",
+"system": "",
+"title": "",
+"url": "",
+"versionNumber": ""
+}
+},
+"conferencePaper": {
+"creatorTypes": [
+"author",
+"contributor",
+"editor",
+"translator",
+"seriesEditor"
+],
+"fields": {
+"DOI": "",
+"ISBN": "",
+"ISSN": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"conferenceName": "",
+"date": "",
+"eventPlace": "",
+"extra": "",
+"issue": "",
+"language": "",
+"libraryCatalog": "",
+"numberOfVolumes": "",
+"pages": "",
+"place": "",
+"proceedingsTitle": "publicationTitle",
+"publisher": "",
+"rights": "",
+"series": "",
+"seriesNumber": "",
+"shortTitle": "",
+"title": "",
+"url": "",
+"volume": ""
+}
+},
+"dataset": {
+"creatorTypes": [
+"author",
+"contributor"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"extra": "",
+"format": "medium",
+"identifier": "number",
+"language": "",
+"libraryCatalog": "",
+"repository": "publisher",
+"repositoryLocation": "place",
+"rights": "",
+"shortTitle": "",
+"title": "",
+"type": "",
+"url": "",
+"versionNumber": ""
+}
+},
+"dictionaryEntry": {
+"creatorTypes": [
+"author",
+"contributor",
+"editor",
+"translator",
+"seriesEditor"
+],
+"fields": {
+"DOI": "",
+"ISBN": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"dictionaryTitle": "publicationTitle",
+"edition": "",
+"extra": "",
+"language": "",
+"libraryCatalog": "",
+"numberOfVolumes": "",
+"pages": "",
+"place": "",
+"publisher": "",
+"rights": "",
+"series": "",
+"seriesNumber": "",
+"shortTitle": "",
+"title": "",
+"url": "",
+"volume": ""
+}
+},
+"document": {
+"creatorTypes": [
+"author",
+"contributor",
+"editor",
+"translator",
+"reviewedAuthor"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"extra": "",
+"language": "",
+"libraryCatalog": "",
+"place": "",
+"publisher": "",
+"rights": "",
+"shortTitle": "",
+"title": "",
+"type": "",
+"url": ""
+}
+},
+"email": {
+"creatorTypes": [
+"author",
+"translator",
+"contributor",
+"recipient"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"citationKey": "",
+"date": "",
+"extra": "",
+"language": "",
+"rights": "",
+"shortTitle": "",
+"subject": "title",
+"url": ""
+}
+},
+"encyclopediaArticle": {
+"creatorTypes": [
+"author",
+"contributor",
+"editor",
+"translator",
+"seriesEditor"
+],
+"fields": {
+"DOI": "",
+"ISBN": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"edition": "",
+"encyclopediaTitle": "publicationTitle",
+"extra": "",
+"language": "",
+"libraryCatalog": "",
+"numberOfVolumes": "",
+"pages": "",
+"place": "",
+"publisher": "",
+"rights": "",
+"series": "",
+"seriesNumber": "",
+"shortTitle": "",
+"title": "",
+"url": "",
+"volume": ""
+}
+},
+"film": {
+"creatorTypes": [
+"director",
+"producer",
+"scriptwriter",
+"castMember",
+"host",
+"guest",
+"narrator",
+"translator",
+"contributor"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"distributor": "publisher",
+"extra": "",
+"genre": "type",
+"language": "",
+"libraryCatalog": "",
+"place": "",
+"rights": "",
+"runningTime": "",
+"shortTitle": "",
+"title": "",
+"url": "",
+"videoRecordingFormat": "medium"
+}
+},
+"forumPost": {
+"creatorTypes": [
+"author",
+"contributor"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"citationKey": "",
+"date": "",
+"extra": "",
+"forumTitle": "publicationTitle",
+"language": "",
+"postType": "type",
+"rights": "",
+"shortTitle": "",
+"title": "",
+"url": ""
+}
+},
+"hearing": {
+"creatorTypes": [
+"contributor"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"citationKey": "",
+"committee": "",
+"date": "",
+"documentNumber": "number",
+"extra": "",
+"history": "",
+"language": "",
+"legislativeBody": "authority",
+"numberOfVolumes": "",
+"pages": "",
+"place": "",
+"publisher": "",
+"rights": "",
+"session": "",
+"shortTitle": "",
+"title": "",
+"url": ""
+}
+},
+"instantMessage": {
+"creatorTypes": [
+"author",
+"contributor",
+"recipient"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"citationKey": "",
+"date": "",
+"extra": "",
+"language": "",
+"rights": "",
+"shortTitle": "",
+"title": "",
+"url": ""
+}
+},
+"interview": {
+"creatorTypes": [
+"interviewee",
+"contributor",
+"interviewer",
+"translator"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"extra": "",
+"interviewMedium": "medium",
+"language": "",
+"libraryCatalog": "",
+"place": "",
+"publisher": "",
+"rights": "",
+"shortTitle": "",
+"title": "",
+"url": ""
+}
+},
+"journalArticle": {
+"creatorTypes": [
+"author",
+"contributor",
+"editor",
+"translator",
+"reviewedAuthor"
+],
+"fields": {
+"DOI": "",
+"ISSN": "",
+"PMCID": "",
+"PMID": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"extra": "",
+"issue": "",
+"journalAbbreviation": "",
+"language": "",
+"libraryCatalog": "",
+"pages": "",
+"partNumber": "",
+"partTitle": "",
+"place": "",
+"publicationTitle": "",
+"publisher": "",
+"rights": "",
+"section": "",
+"series": "",
+"seriesText": "",
+"seriesTitle": "",
+"shortTitle": "",
+"title": "",
+"url": "",
+"volume": ""
+}
+},
+"letter": {
+"creatorTypes": [
+"author",
+"recipient",
+"contributor",
+"translator"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"eventPlace": "",
+"extra": "",
+"language": "",
+"letterType": "type",
+"libraryCatalog": "",
+"rights": "",
+"shortTitle": "",
+"title": "",
+"url": ""
+}
+},
+"magazineArticle": {
+"creatorTypes": [
+"author",
+"contributor",
+"translator",
+"reviewedAuthor"
+],
+"fields": {
+"DOI": "",
+"ISSN": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"extra": "",
+"issue": "",
+"language": "",
+"libraryCatalog": "",
+"pages": "",
+"place": "",
+"publicationTitle": "",
+"publisher": "",
+"rights": "",
+"shortTitle": "",
+"title": "",
+"url": "",
+"volume": ""
+}
+},
+"manuscript": {
+"creatorTypes": [
+"author",
+"contributor",
+"translator"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"extra": "",
+"institution": "publisher",
+"language": "",
+"libraryCatalog": "",
+"manuscriptType": "type",
+"numPages": "",
+"number": "",
+"place": "",
+"rights": "",
+"shortTitle": "",
+"title": "",
+"url": ""
+}
+},
+"map": {
+"creatorTypes": [
+"cartographer",
+"contributor",
+"seriesEditor"
+],
+"fields": {
+"DOI": "",
+"ISBN": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"edition": "",
+"extra": "",
+"language": "",
+"libraryCatalog": "",
+"mapType": "type",
+"place": "",
+"publisher": "",
+"rights": "",
+"scale": "",
+"seriesTitle": "",
+"shortTitle": "",
+"title": "",
+"url": ""
+}
+},
+"newspaperArticle": {
+"creatorTypes": [
+"author",
+"contributor",
+"translator",
+"reviewedAuthor"
+],
+"fields": {
+"DOI": "",
+"ISSN": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"edition": "",
+"extra": "",
+"issue": "",
+"language": "",
+"libraryCatalog": "",
+"pages": "",
+"place": "",
+"publicationTitle": "",
+"publisher": "",
+"rights": "",
+"section": "",
+"shortTitle": "",
+"title": "",
+"url": "",
+"volume": ""
+}
+},
+"note": {
+"creatorTypes": [],
+"fields": {}
+},
+"patent": {
+"creatorTypes": [
+"inventor",
+"attorneyAgent",
+"contributor"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"applicationNumber": "",
+"assignee": "",
+"citationKey": "",
+"country": "",
+"extra": "",
+"filingDate": "",
+"issueDate": "date",
+"issuingAuthority": "authority",
+"language": "",
+"legalStatus": "status",
+"pages": "",
+"patentNumber": "number",
+"place": "",
+"priorityDate": "originalDate",
+"priorityNumbers": "",
+"references": "",
+"rights": "",
+"shortTitle": "",
+"title": "",
+"url": ""
+}
+},
+"podcast": {
+"creatorTypes": [
+"podcaster",
+"guest",
+"producer",
+"executiveProducer",
+"seriesCreator",
+"director",
+"scriptwriter",
+"castMember",
+"translator",
+"contributor"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"audioFileType": "medium",
+"citationKey": "",
+"date": "",
+"episodeNumber": "number",
+"extra": "",
+"language": "",
+"place": "",
+"publisher": "",
+"rights": "",
+"runningTime": "",
+"seriesTitle": "",
+"shortTitle": "",
+"title": "",
+"url": ""
+}
+},
+"preprint": {
+"creatorTypes": [
+"author",
+"contributor",
+"editor",
+"translator",
+"reviewedAuthor"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveID": "number",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"extra": "",
+"genre": "type",
+"language": "",
+"libraryCatalog": "",
+"place": "",
+"repository": "publisher",
+"rights": "",
+"series": "",
+"seriesNumber": "",
+"shortTitle": "",
+"title": "",
+"url": ""
+}
+},
+"presentation": {
+"creatorTypes": [
+"presenter",
+"chair",
+"organizer",
+"contributor",
+"translator"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"citationKey": "",
+"date": "",
+"extra": "",
+"language": "",
+"meetingName": "",
+"place": "",
+"presentationType": "type",
+"rights": "",
+"series": "",
+"sessionTitle": "publicationTitle",
+"shortTitle": "",
+"title": "",
+"url": ""
+}
+},
+"radioBroadcast": {
+"creatorTypes": [
+"creator",
+"host",
+"guest",
+"producer",
+"executiveProducer",
+"seriesCreator",
+"director",
+"scriptwriter",
+"castMember",
+"translator",
+"contributor"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"audioRecordingFormat": "medium",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"episodeNumber": "number",
+"extra": "",
+"language": "",
+"libraryCatalog": "",
+"network": "publisher",
+"place": "",
+"programTitle": "publicationTitle",
+"rights": "",
+"runningTime": "",
+"shortTitle": "",
+"title": "",
+"url": ""
+}
+},
+"report": {
+"creatorTypes": [
+"author",
+"editor",
+"contributor",
+"translator",
+"seriesEditor"
+],
+"fields": {
+"DOI": "",
+"ISBN": "",
+"ISSN": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"extra": "",
+"institution": "publisher",
+"language": "",
+"libraryCatalog": "",
+"pages": "",
+"place": "",
+"reportNumber": "number",
+"reportType": "type",
+"rights": "",
+"seriesNumber": "",
+"seriesTitle": "",
+"shortTitle": "",
+"title": "",
+"url": ""
+}
+},
+"standard": {
+"creatorTypes": [
+"author",
+"editor",
+"contributor"
+],
+"fields": {
+"DOI": "",
+"ISBN": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"committee": "",
+"date": "",
+"edition": "",
+"extra": "",
+"language": "",
+"libraryCatalog": "",
+"numPages": "",
+"number": "",
+"organization": "authority",
+"partNumber": "",
+"partTitle": "",
+"place": "",
+"publisher": "",
+"rights": "",
+"shortTitle": "",
+"status": "",
+"title": "",
+"type": "",
+"url": "",
+"versionNumber": ""
+}
+},
+"statute": {
+"creatorTypes": [
+"author",
+"contributor"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"citationKey": "",
+"code": "",
+"codeNumber": "",
+"dateEnacted": "date",
+"extra": "",
+"history": "",
+"language": "",
+"nameOfAct": "title",
+"pages": "",
+"publicLawNumber": "number",
+"rights": "",
+"section": "",
+"session": "",
+"shortTitle": "",
+"url": ""
+}
+},
+"thesis": {
+"creatorTypes": [
+"author",
+"contributor"
+],
+"fields": {
+"DOI": "",
+"ISBN": "",
+"ISSN": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"extra": "",
+"language": "",
+"libraryCatalog": "",
+"numPages": "",
+"place": "",
+"rights": "",
+"series": "",
+"seriesNumber": "",
+"shortTitle": "",
+"thesisType": "type",
+"title": "",
+"university": "publisher",
+"url": ""
+}
+},
+"tvBroadcast": {
+"creatorTypes": [
+"director",
+"producer",
+"executiveProducer",
+"seriesCreator",
+"scriptwriter",
+"castMember",
+"host",
+"guest",
+"narrator",
+"translator",
+"contributor"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"episodeNumber": "number",
+"extra": "",
+"language": "",
+"libraryCatalog": "",
+"network": "publisher",
+"place": "",
+"programTitle": "publicationTitle",
+"rights": "",
+"runningTime": "",
+"shortTitle": "",
+"title": "",
+"url": "",
+"videoRecordingFormat": "medium"
+}
+},
+"videoRecording": {
+"creatorTypes": [
+"creator",
+"director",
+"producer",
+"scriptwriter",
+"executiveProducer",
+"castMember",
+"host",
+"guest",
+"narrator",
+"translator",
+"contributor"
+],
+"fields": {
+"DOI": "",
+"ISBN": "",
+"abstractNote": "",
+"accessDate": "",
+"archive": "",
+"archiveLocation": "",
+"callNumber": "",
+"citationKey": "",
+"date": "",
+"extra": "",
+"language": "",
+"libraryCatalog": "",
+"numberOfVolumes": "",
+"place": "",
+"rights": "",
+"runningTime": "",
+"seriesTitle": "",
+"shortTitle": "",
+"studio": "publisher",
+"title": "",
+"url": "",
+"videoRecordingFormat": "medium",
+"volume": ""
+}
+},
+"webpage": {
+"creatorTypes": [
+"author",
+"contributor",
+"translator"
+],
+"fields": {
+"DOI": "",
+"abstractNote": "",
+"accessDate": "",
+"citationKey": "",
+"date": "",
+"extra": "",
+"language": "",
+"place": "",
+"publisher": "",
+"rights": "",
+"shortTitle": "",
+"title": "",
+"url": "",
+"websiteTitle": "publicationTitle",
+"websiteType": "type"
+}
+}
+},
+"source": "https://api.zotero.org/schema (item types, fields, creator types and CSL mappings only)",
+"version": 42
+}

@@ -3745,9 +3745,17 @@ Your own library if you connected one on the Account screen, else the server's l
 | Method | Path | Summary | Who may call |
 |---|---|---|---|
 | POST | [`/api/exists`](#post-apiexists) | Which of these papers are in the library | browser session or API key, anyone signed in |
+| GET | [`/api/library/export.bib`](#get-apilibraryexportbib) | Your library as BibTeX | browser session or API key, anyone signed in |
+| GET | [`/api/library/export.json`](#get-apilibraryexportjson) | Your library as CSL JSON | browser session or API key, anyone signed in |
+| GET | [`/api/library/export.zip`](#get-apilibraryexportzip) | Your library for Zotero | browser session or API key, anyone signed in |
+| GET | [`/api/library/import`](#get-apilibraryimport) | Your library import's progress | browser session or API key, anyone signed in |
+| POST | [`/api/library/import/cancel`](#post-apilibraryimportcancel) | Stop or discard a library import | browser session or API key, anyone signed in |
+| POST | [`/api/library/import/file`](#post-apilibraryimportfile) | Upload a piece of a Zotero export | browser session or API key, anyone signed in |
+| POST | [`/api/library/import/run`](#post-apilibraryimportrun) | Check or import an uploaded Zotero export | browser session or API key, anyone signed in |
 | GET | [`/api/library/links`](#get-apilibrarylinks) | What a paper's links need | browser session or API key, anyone signed in |
 | GET | [`/api/library/status`](#get-apilibrarystatus) | How the library is doing | browser session or API key, anyone signed in |
 | GET | [`/api/library/stream`](#get-apilibrarystream) | When the library moves | browser session or API key, anyone signed in |
+| GET | [`/api/library/transfer`](#get-apilibrarytransfer) | Moving your library to and from Zotero | browser session or API key, anyone signed in |
 | GET | [`/api/paper`](#get-apipaper) | One paper | browser session or API key, anyone signed in |
 | GET | [`/api/paper/pdf`](#get-apipaperpdf) | A paper's PDF | browser session or API key, anyone signed in |
 | GET | [`/api/papers`](#get-apipapers) | Search the library | browser session or API key, anyone signed in |
@@ -3778,6 +3786,164 @@ The userscripts' question: which of these papers is in the library. A DOI settle
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `results` | array of object | yes |  | {"id", "exists", "title", "doi"} for each query, in order. |
+
+### GET /api/library/export.bib
+
+Your library as BibTeX
+
+The papers of the library you read (or one collection, or one list) as BibTeX, for LaTeX and other reference managers. Details only: no notes or files.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: A file to download. |
+| Errors | 400, 401, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `collection` | query | string | no | at most 8 characters | Only this collection (its key), its subcollections and the papers in them. |
+| `list` | query | string | no | at most 200 characters | Only the papers on this list (its slug). |
+
+**Reply 200**: Success
+
+Text, as `application/x-bibtex`.
+
+### GET /api/library/export.json
+
+Your library as CSL JSON
+
+The papers of the library you read (or one collection, or one list) as CSL JSON, Zotero's mapping, for citation tools. Details only: no notes or files. Each entry's id is the paper's PRMA key.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: A file to download. |
+| Errors | 400, 401, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `collection` | query | string | no | at most 8 characters | Only this collection (its key), its subcollections and the papers in them. |
+| `list` | query | string | no | at most 200 characters | Only the papers on this list (its slug). |
+
+**Reply 200**: Success
+
+Text, as `application/vnd.citationstyles.csl+json`.
+
+### GET /api/library/export.zip
+
+Your library for Zotero
+
+The library you read, one collection of it, or the papers on one list, as a .zip of Zotero RDF and the papers' files: every field, creators, tags, notes, collections, related links and attachments. Unzip it and use Zotero's File > Import. Each paper's Extra gets a line PRMA-Key: <key>, so importing it back here updates the same papers. Only a library kept on this server can be exported.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
+| Errors | 400, 401, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `collection` | query | string | no | at most 8 characters | Only this collection (its key), its subcollections and the papers in them. |
+| `list` | query | string | no | at most 200 characters | Only the papers on this list (its slug). |
+
+**Reply 200**: Success
+
+Text, as `application/zip`.
+
+### GET /api/library/import
+
+Your library import's progress
+
+Where an import into the library you write to stands: the upload, the check and the import.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
+| Errors | 401, 409, 429, 503 |
+
+**Reply 200**: Success
+
+[`LibraryImportStatus`](#libraryimportstatus).
+
+### POST /api/library/import/cancel
+
+Stop or discard a library import
+
+Stops a running import after the file it is on (what is in stays in), or discards the upload.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`LibraryImportStatus`](#libraryimportstatus).
+
+### POST /api/library/import/file
+
+Upload a piece of a Zotero export
+
+One piece of the .zip, in order: chunk_bytes long, but the last. Zotero makes the folder with File > Export Library... > Zotero RDF, Export Files ticked; zip that folder. A lone .rdf (no files) works too.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
+| Errors | 400, 401, 403, 409, 413, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `size` | query | integer | no | 1 to 214748364800; default `1` | The whole .zip's size in bytes. |
+| `offset` | query | integer | no | at least 0 | Where this piece starts: a multiple of chunk_bytes. 0 starts the upload over. |
+| `X-CSRF-Token` | header | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Request body**
+
+Raw bytes, as `application/octet-stream`.
+
+**Reply 200**: Success
+
+[`LibraryImportStatus`](#libraryimportstatus).
+
+### POST /api/library/import/run
+
+Check or import an uploaded Zotero export
+
+Starts in the background; GET /api/library/import says how it goes. A check (apply false) writes nothing and reports what would be added and updated. A paper already in the library (its PRMA-Key line, else its DOI, else its title, year and first author) is updated, not added again; notes and files it already has are not added again.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `apply` | boolean | no |  | false: only check, and report what would change. true: import. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 202**: Success
+
+[`LibraryImportStatus`](#libraryimportstatus).
 
 ### GET /api/library/links
 
@@ -3835,6 +4001,22 @@ Server-sent events: "changed" when papers were added, changed or removed, "progr
 **Reply 200**: Success
 
 Text, as `text/event-stream`.
+
+### GET /api/library/transfer
+
+Moving your library to and from Zotero
+
+Whether the library you read can be exported and whether you can import into the library you write to, and the collections an export can be limited to.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+[`LibraryTransfer`](#librarytransfer).
 
 ### GET /api/paper
 
@@ -5828,6 +6010,35 @@ One of these:
 |---|---|---|---|---|
 | `challenge` | string | yes |  |  |
 | `two_factor` | boolean | yes |  |  |
+
+### LibraryCollection
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `key` | string | yes |  |  |
+| `name` | string | yes |  |  |
+| `parent` | string | yes |  | The parent collection's key. Empty at the top. |
+
+### LibraryImportStatus
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `chunk_bytes` | integer | yes |  | How long each piece sent to POST /api/library/import/file must be, all but the last. |
+| `error` | string | yes |  | Why it failed. Empty when it did not. |
+| `progress` | string | yes |  | What the check or import is doing now. |
+| `received` | integer | yes |  | Bytes of it uploaded so far. |
+| `report` | object | yes |  | The check's or the import's counts: papers, new, updated, unchanged, matched_by {prma_key, doi, title}, notes_new, attachments_new, files_new, bytes_new, links_new, collections_new, missing_files, skipped, applied. |
+| `size` | integer | yes |  | The .zip's size in bytes, once its upload started. |
+| `state` | string | yes |  | idle, uploading, uploaded, checking, checked, importing, done or failed. |
+
+### LibraryTransfer
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `collections` | array of [`LibraryCollection`](#librarycollection) | yes |  | The collections of the library you read, parents first. |
+| `exportable` | boolean | yes |  | Whether the library you read can be exported (it is kept on this server). |
+| `importable` | boolean | yes |  | Whether you can import into the library you write to. |
+| `reason` | string | yes |  | Why importing cannot be done. Empty when it can. |
 
 ### LogDay
 

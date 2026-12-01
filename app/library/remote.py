@@ -302,6 +302,29 @@ class JsonLibrary:
     def _load_mirror(self) -> None:
         self._loaded = True
 
+    def _collection_records(self) -> dict[str, dict[str, Any]]:
+        """Each collection's Zotero JSON. A ZoteroWebDAV mirror keeps only
+        names, so here they come out flat. Under the lock."""
+        return {key: {"key": key, "name": name} for key, name in self._collections.items()}
+
+    def snapshot(self) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], dict[str, str]]:
+        """A copy of everything, for an export: items' Zotero JSON by key,
+        collections' JSON by key, and each attachment's file path where the
+        library holds one."""
+        with self._lock:
+            if not self._loaded:
+                self._load_mirror()
+            items = {key: dict(entry.get("data") or {}) for key, entry in self._items.items()
+                     if not (entry.get("data") or {}).get("deleted")}
+            collections = {key: dict(data) for key, data in self._collection_records().items()}
+            files = {}
+            for key, data in items.items():
+                if data.get("itemType") == "attachment":
+                    path = self._file_of(key, data)
+                    if path:
+                        files[key] = path
+        return items, collections, files
+
     def _file_of(self, attach_key: str, data: dict[str, Any]) -> str | None:
         """Where an attachment's file is, when the library holds one: an
         imported file only, as Zotero's WebDAV sync carries no other."""

@@ -2262,8 +2262,13 @@ Routes an API key may call that have no tool, and why.
 | [`GET /api/figures/export`](api.md#get-apifiguresexport) | A file to download; figure_picks gives the ids as data. |
 | [`GET /api/figures/image`](api.md#get-apifiguresimage) | An image, for a browser to show. |
 | [`GET /api/ingest/target`](api.md#get-apiingesttarget) | For the Zotero plugin, which sends a paper's Zotero JSON and files; an agent has neither. |
+| [`GET /api/library/export.bib`](api.md#get-apilibraryexportbib) | A file to download. |
+| [`GET /api/library/export.json`](api.md#get-apilibraryexportjson) | A file to download. |
+| [`GET /api/library/export.zip`](api.md#get-apilibraryexportzip) | A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
+| [`GET /api/library/import`](api.md#get-apilibraryimport) | A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
 | [`GET /api/library/links`](api.md#get-apilibrarylinks) | Settings for drawing the page's links, not something an agent acts on. |
 | [`GET /api/library/stream`](api.md#get-apilibrarystream) | A live event stream for the page; library_version is the polling equivalent. |
+| [`GET /api/library/transfer`](api.md#get-apilibrarytransfer) | A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
 | [`GET /api/lists/deleted`](api.md#get-apilistsdeleted) | Which lists exist is a person's decision. |
 | [`GET /api/lists/export.zip`](api.md#get-apilistsexportzip) | A file to download; list_rows gives the same rows as data. |
 | [`GET /api/lists/stream`](api.md#get-apilistsstream) | A live event stream for the page; get_list's rev says the same when asked. |
@@ -2282,6 +2287,9 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/ingest/file`](api.md#post-apiingestfile) | For the Zotero plugin, which sends a paper's Zotero JSON and files; an agent has neither. |
 | [`POST /api/ingest/items`](api.md#post-apiingestitems) | For the Zotero plugin, which sends a paper's Zotero JSON and files; an agent has neither. |
 | [`POST /api/keys/self/rotate`](api.md#post-apikeysselfrotate) | Makes an API key's credential, which no MCP tool does. |
+| [`POST /api/library/import/cancel`](api.md#post-apilibraryimportcancel) | A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
+| [`POST /api/library/import/file`](api.md#post-apilibraryimportfile) | A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
+| [`POST /api/library/import/run`](api.md#post-apilibraryimportrun) | A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
 | [`POST /api/lists`](api.md#post-apilists) | An agent edits lists; which lists exist is a person's decision. |
 | [`POST /api/lists/unzip`](api.md#post-apilistsunzip) | It reads a file for the page's import dialog; POST /api/lists makes the lists. |
 | [`POST /api/lists/{slug}/delete`](api.md#post-apilistsslugdelete) | Which lists exist is a person's decision. |

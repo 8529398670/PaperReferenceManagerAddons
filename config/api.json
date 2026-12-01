@@ -588,6 +588,98 @@
           }
         ]
       },
+      "LibraryCollection": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent": {
+            "description": "The parent collection's key. Empty at the top.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "parent"
+        ],
+        "type": "object"
+      },
+      "LibraryImportStatus": {
+        "properties": {
+          "chunk_bytes": {
+            "description": "How long each piece sent to POST /api/library/import/file must be, all but the last.",
+            "type": "integer"
+          },
+          "error": {
+            "description": "Why it failed. Empty when it did not.",
+            "type": "string"
+          },
+          "progress": {
+            "description": "What the check or import is doing now.",
+            "type": "string"
+          },
+          "received": {
+            "description": "Bytes of it uploaded so far.",
+            "type": "integer"
+          },
+          "report": {
+            "description": "The check's or the import's counts: papers, new, updated, unchanged, matched_by {prma_key, doi, title}, notes_new, attachments_new, files_new, bytes_new, links_new, collections_new, missing_files, skipped, applied.",
+            "type": "object"
+          },
+          "size": {
+            "description": "The .zip's size in bytes, once its upload started.",
+            "type": "integer"
+          },
+          "state": {
+            "description": "idle, uploading, uploaded, checking, checked, importing, done or failed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chunk_bytes",
+          "error",
+          "progress",
+          "received",
+          "report",
+          "size",
+          "state"
+        ],
+        "type": "object"
+      },
+      "LibraryTransfer": {
+        "properties": {
+          "collections": {
+            "description": "The collections of the library you read, parents first.",
+            "items": {
+              "$ref": "#/components/schemas/LibraryCollection"
+            },
+            "type": "array"
+          },
+          "exportable": {
+            "description": "Whether the library you read can be exported (it is kept on this server).",
+            "type": "boolean"
+          },
+          "importable": {
+            "description": "Whether you can import into the library you write to.",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "Why importing cannot be done. Empty when it can.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "collections",
+          "exportable",
+          "importable",
+          "reason"
+        ],
+        "type": "object"
+      },
       "LogDay": {
         "properties": {
           "date": {
@@ -12349,6 +12441,485 @@
         ]
       }
     },
+    "/api/library/export.bib": {
+      "get": {
+        "description": "The papers of the library you read (or one collection, or one list) as BibTeX, for LaTeX and other reference managers. Details only: no notes or files.",
+        "operationId": "get_api_library_export_bib",
+        "parameters": [
+          {
+            "description": "Only this collection (its key), its subcollections and the papers in them.",
+            "in": "query",
+            "name": "collection",
+            "schema": {
+              "maxLength": 8,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the papers on this list (its slug).",
+            "in": "query",
+            "name": "list",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-bibtex": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Your library as BibTeX",
+        "tags": [
+          "Library"
+        ],
+        "x-mcp-http": "A file to download."
+      }
+    },
+    "/api/library/export.json": {
+      "get": {
+        "description": "The papers of the library you read (or one collection, or one list) as CSL JSON, Zotero's mapping, for citation tools. Details only: no notes or files. Each entry's id is the paper's PRMA key.",
+        "operationId": "get_api_library_export_json",
+        "parameters": [
+          {
+            "description": "Only this collection (its key), its subcollections and the papers in them.",
+            "in": "query",
+            "name": "collection",
+            "schema": {
+              "maxLength": 8,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the papers on this list (its slug).",
+            "in": "query",
+            "name": "list",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.citationstyles.csl+json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Your library as CSL JSON",
+        "tags": [
+          "Library"
+        ],
+        "x-mcp-http": "A file to download."
+      }
+    },
+    "/api/library/export.zip": {
+      "get": {
+        "description": "The library you read, one collection of it, or the papers on one list, as a .zip of Zotero RDF and the papers' files: every field, creators, tags, notes, collections, related links and attachments. Unzip it and use Zotero's File > Import. Each paper's Extra gets a line PRMA-Key: <key>, so importing it back here updates the same papers. Only a library kept on this server can be exported.",
+        "operationId": "get_api_library_export_zip",
+        "parameters": [
+          {
+            "description": "Only this collection (its key), its subcollections and the papers in them.",
+            "in": "query",
+            "name": "collection",
+            "schema": {
+              "maxLength": 8,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the papers on this list (its slug).",
+            "in": "query",
+            "name": "list",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Your library for Zotero",
+        "tags": [
+          "Library"
+        ],
+        "x-mcp-http": "A .zip of a whole library to download or upload in pieces; an agent has no use for one."
+      }
+    },
+    "/api/library/import": {
+      "get": {
+        "description": "Where an import into the library you write to stands: the upload, the check and the import.",
+        "operationId": "get_api_library_import",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryImportStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Your library import's progress",
+        "tags": [
+          "Library"
+        ],
+        "x-mcp-http": "A .zip of a whole library to download or upload in pieces; an agent has no use for one."
+      }
+    },
+    "/api/library/import/cancel": {
+      "post": {
+        "description": "Stops a running import after the file it is on (what is in stays in), or discards the upload.",
+        "operationId": "post_api_library_import_cancel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryImportStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Stop or discard a library import",
+        "tags": [
+          "Library"
+        ],
+        "x-mcp-http": "A .zip of a whole library to download or upload in pieces; an agent has no use for one."
+      }
+    },
+    "/api/library/import/file": {
+      "post": {
+        "description": "One piece of the .zip, in order: chunk_bytes long, but the last. Zotero makes the folder with File > Export Library... > Zotero RDF, Export Files ticked; zip that folder. A lone .rdf (no files) works too.",
+        "operationId": "post_api_library_import_file",
+        "parameters": [
+          {
+            "description": "The whole .zip's size in bytes.",
+            "in": "query",
+            "name": "size",
+            "schema": {
+              "default": 1,
+              "maximum": 214748364800,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Where this piece starts: a multiple of chunk_bytes. 0 starts the upload over.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "From GET /api/me. Browser sessions only.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryImportStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Upload a piece of a Zotero export",
+        "tags": [
+          "Library"
+        ],
+        "x-mcp-http": "A .zip of a whole library to download or upload in pieces; an agent has no use for one."
+      }
+    },
+    "/api/library/import/run": {
+      "post": {
+        "description": "Starts in the background; GET /api/library/import says how it goes. A check (apply false) writes nothing and reports what would be added and updated. A paper already in the library (its PRMA-Key line, else its DOI, else its title, year and first author) is updated, not added again; notes and files it already has are not added again.",
+        "operationId": "post_api_library_import_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "apply": {
+                    "description": "false: only check, and report what would change. true: import.",
+                    "type": "boolean"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryImportStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Check or import an uploaded Zotero export",
+        "tags": [
+          "Library"
+        ],
+        "x-mcp-http": "A .zip of a whole library to download or upload in pieces; an agent has no use for one."
+      }
+    },
     "/api/library/links": {
       "get": {
         "description": "What the page needs to build a paper's links.",
@@ -12503,6 +13074,46 @@
           "Library"
         ],
         "x-mcp-http": "A live event stream for the page; library_version is the polling equivalent."
+      }
+    },
+    "/api/library/transfer": {
+      "get": {
+        "description": "Whether the library you read can be exported and whether you can import into the library you write to, and the collections an export can be limited to.",
+        "operationId": "get_api_library_transfer",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryTransfer"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Moving your library to and from Zotero",
+        "tags": [
+          "Library"
+        ],
+        "x-mcp-http": "A .zip of a whole library to download or upload in pieces; an agent has no use for one."
       }
     },
     "/api/lists": {
