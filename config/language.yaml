@@ -2532,6 +2532,7 @@ word:
     style_saved: Style saved. References updated.
     connection_heading: Connection
     server_label: Your PRMA address
+    server_placeholder: https://prma.example.org
     server_help: The https address of your Paper Reference Manager, as you open it in a browser. Leave it empty to use the one this add-in was installed from.
     key_label: API key
     key_help: Make one in Paper Reference Manager under Account → API keys, and paste it here. The address and key are kept on this computer only.
