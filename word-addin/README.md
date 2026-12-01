@@ -2,36 +2,36 @@
 
 Cite papers from your Paper Reference Manager library while you write in Word or make slides in PowerPoint, and build the bibliography from them. It does what Zotero's Word plugin does, without Zotero.
 
-One add-in works in Word and PowerPoint, for Mac, Windows and the web. Installing it once puts it in both. PRMA serves it: the pages are `static/word/`, the manifest is `GET /word/manifest.xml`, and the citations are rendered by `POST /api/cite/document` from the CSL styles in `config/citation-styles/`.
+One add-in works in Word and PowerPoint, for Mac, Windows and the web. Installing it once puts it in both. PRMA serves it: the pages are `static/word/`, the manifest is `GET /word/manifest.xml`, and the references are rendered by `POST /api/cite/document` from the CSL styles in `config/citation-styles/`.
 
 ## Using it
 
 The add-in adds a **PRMA** group to Word's **Home** tab:
 
-- **Add/Edit Reference.** The first time in a document, it asks for the citation style. The style is saved in the document, so it travels with the file. Then a picker opens on the papers you added most recently. Type to search by title, author or DOI. Click papers to add them to the citation (several make one citation, such as "(Adams, 2019; Brown, 2018)"), then press Enter. With the cursor in an existing citation, the picker opens with its papers, so you can add or remove some.
+- **Add/Edit Reference.** The first time in a document, it asks for the reference style. The style is saved in the document, so it travels with the file. Then a picker opens on the papers you added most recently. Type to search by title, author or DOI. Click papers to add them to the reference (several make one reference, such as "(Adams, 2019; Brown, 2018)"), then press Enter. With the cursor in an existing reference, the picker opens with its papers, so you can add or remove some.
 - **Bibliography.** Puts the bibliography at the cursor, in its own paragraph. If the document already has one, it brings it up to date.
-- **Refresh.** Renders every citation and the bibliography again. Adding or editing a citation refreshes on its own. Press Refresh after moving or deleting citations, so numbered styles renumber.
+- **Refresh.** Renders every reference and the bibliography again. Adding or editing a reference refreshes on its own. Press Refresh after moving or deleting references, so numbered styles renumber.
 - **Style & Settings.** Opens a pane where you change the document's style (everything re-renders), refresh, see papers that could not be cited, and connect to PRMA.
 
 Notes:
 
-- With a note style (Chicago full note), each citation goes in a footnote. Switching between a note style and an in-text one moves the citations into or out of footnotes on the next refresh.
+- With a note style (Chicago full note), each reference goes in a footnote. Switching between a note style and an in-text one moves the references into or out of footnotes on the next refresh.
 - Papers by the same author in the same year get 2020a and 2020b, in the order you first cite them.
 - A paper that is not in your library, or has no author, shows as `[missing: KEY]` and is listed in the pane. Nothing is silently dropped.
-- Each citation is a content control tagged `PRMA:CITE:` followed by the papers' Zotero keys, joined by `|`. The bibliography is tagged `PRMA:BIB`. Do not type inside them: a refresh rewrites their text.
+- Each reference is a content control tagged `PRMA:CITE:` followed by the papers' Zotero keys, joined by `|`. The bibliography is tagged `PRMA:BIB`. Do not type inside them: a refresh rewrites their text.
 
 ## In PowerPoint
 
 The same **PRMA** group appears on PowerPoint's **Home** tab, with the same buttons. Needs PowerPoint 16.64 or later on Mac (PowerPoint API 1.5); superscripts need 16.96 or later.
 
-- **Add/Edit Reference.** Click inside a text box first. The citation goes at the cursor, in place of any selected text. With the cursor inside an existing citation, the picker opens with its papers.
+- **Add/Edit Reference.** Click inside a text box first. The reference goes at the cursor, in place of any selected text. With the cursor inside an existing reference, the picker opens with its papers.
 - **Bibliography.** Adds a **References** slide at the end of the presentation, or shows the existing one. A long bibliography spills onto more slides, and spare ones are removed when it shrinks. If you move the reference slides, they stay where you put them.
 - **Refresh** and **Style & Settings** work as in Word.
 
 Notes:
 
-- With a note style (Chicago full note), each citation is a superscript number, and that slide's notes go in a small text box along the bottom of the slide. Numbers start at 1 on each slide.
-- PowerPoint has no content controls, so each text box keeps a hidden list of its citations and their text (a shape tag, `PRMACITES`). Refresh finds each citation by that text. Retyping a citation's text, or typing inside it, makes refresh lose it, and it is dropped. Delete a citation by deleting its text.
+- With a note style (Chicago full note), each reference is a superscript number, and that slide's notes go in a small text box along the bottom of the slide. Numbers start at 1 on each slide.
+- PowerPoint has no content controls, so each text box keeps a hidden list of its references and their text (a shape tag, `PRMACITES`). Refresh finds each reference by that text. Retyping a reference's text, or typing inside it, makes refresh lose it, and it is dropped. Delete a reference by deleting its text.
 - The add-in cannot write speaker notes: PowerPoint's add-in API has no access to them.
 
 ## Connecting

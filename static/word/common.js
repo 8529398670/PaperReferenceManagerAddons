@@ -26,7 +26,7 @@ const Prma = {
   STYLE_SETTING: "prma.style",
   CITE_TAG: "PRMA:CITE:",
   BIB_TAG: "PRMA:BIB",
-  TITLE_CITE: "PRMA citation",
+  TITLE_CITE: "PRMA reference",
   TITLE_BIB: "PRMA bibliography",
   KEY_PATTERN: /^[^\s|]{1,300}$/,
   SEPARATOR: "|",

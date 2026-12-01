@@ -2452,10 +2452,10 @@ gdocs:
     pane: Style & settings
   pane:
     title: PRMA References
-    style_heading: Citation style
-    style_help: Saved in this document. Changing it re-renders every citation and the bibliography.
+    style_heading: Reference style
+    style_help: Saved in this document. Changing it re-renders every reference and the bibliography.
     style_none: Choose a style…
-    style_saved: Style saved. Citations updated.
+    style_saved: Style saved. References updated.
     working: Updating the document…
     connection_heading: Connection
     server_label: Your PRMA address
@@ -2476,11 +2476,11 @@ gdocs:
     missing_help: These keys are cited in the document but are not in your library, or have no author.
     actions_heading: This document
     refresh: Refresh references and bibliography
-    refreshed: "Updated {citations} citations."
+    refreshed: "Updated {citations} references."
   picker:
     title: Add reference
     title_edit: Edit reference
-    style_first: This document has no citation style yet. Pick one first; you can change it later in Extensions → PRMA References → Style & settings.
+    style_first: This document has no reference style yet. Pick one first; you can change it later in Extensions → PRMA References → Style & settings.
     search_placeholder: Search title, author, DOI…
     recent: Recently added
     results: Results
@@ -2488,7 +2488,7 @@ gdocs:
     loading: Loading…
     selected: Citing
     insert: Insert
-    update: Update citation
+    update: Update reference
     inserting: Inserting…
     cancel: Cancel
     remove: Remove
@@ -2500,7 +2500,7 @@ gdocs:
     network: "Paper Reference Manager could not be reached at {server}. Check the address in Style & settings, and that your PRMA is up to date (it must allow the Google Docs add-on)."
     bad_key: That does not look like an API key.
     bad_server: "Enter your PRMA's address as https://host or https://host:port, with nothing after it."
-    busy: The document kept changing while citations were updated. Try again.
+    busy: The document kept changing while references were updated. Try again.
     no_papers: Pick at least one paper.
     no_cursor: Click in the document where it should go, then try again.
     bib_in_note: The bibliography goes in the text of the document, not in a footnote.
@@ -2508,8 +2508,8 @@ gdocs:
   work:
     title: PRMA References
     close: Close
-    missing: "Updated {citations} citations. These papers could not be cited (not in your library, or no author):"
-  bibliography_placeholder: "[Bibliography: no citations yet]"
+    missing: "Updated {citations} references. These papers could not be cited (not in your library, or no author):"
+  bibliography_placeholder: "[Bibliography: no references yet]"
 word:
   manifest:
     provider: Paper Reference Manager
@@ -2517,19 +2517,19 @@ word:
     description: Cite papers from your Paper Reference Manager library and build the bibliography.
     group: PRMA
     cite: Add/Edit Reference
-    cite_tip: Cite papers from your library at the cursor. With the cursor in a citation, change which papers it cites.
+    cite_tip: Cite papers from your library at the cursor. With the cursor in a reference, change which papers it cites.
     bibliography: Bibliography
     bibliography_tip: Insert the bibliography at the cursor, or bring the existing one up to date.
     refresh: Refresh
-    refresh_tip: Render every citation and the bibliography again, in the document's style.
+    refresh_tip: Render every reference and the bibliography again, in the document's style.
     pane: Style & Settings
-    pane_tip: Pick this document's citation style, and connect to Paper Reference Manager.
+    pane_tip: Pick this document's reference style, and connect to Paper Reference Manager.
   pane:
     title: PRMA References
-    style_heading: Citation style
-    style_help: Saved in this document. Changing it re-renders every citation and the bibliography.
+    style_heading: Reference style
+    style_help: Saved in this document. Changing it re-renders every reference and the bibliography.
     style_none: Choose a style…
-    style_saved: Style saved. Citations updated.
+    style_saved: Style saved. References updated.
     connection_heading: Connection
     server: Server
     key_label: API key
@@ -2547,10 +2547,10 @@ word:
     missing_help: These keys are cited in the document but are not in your library, or have no author.
     actions_heading: This document
     refresh: Refresh references and bibliography
-    refreshed: "Updated {citations} citations."
+    refreshed: "Updated {citations} references."
   picker:
     title: Add reference
-    style_first: This document has no citation style yet. Pick one first; you can change it later in Style & Settings.
+    style_first: This document has no reference style yet. Pick one first; you can change it later in Style & Settings.
     search_placeholder: Search title, author, DOI…
     recent: Recently added
     results: Results
@@ -2558,7 +2558,7 @@ word:
     loading: Loading…
     selected: Citing
     insert: Insert
-    update: Update citation
+    update: Update reference
     cancel: Cancel
     remove: Remove
     no_key: Connect first — open Style & Settings on the PRMA ribbon and paste your API key.
@@ -2569,9 +2569,9 @@ word:
     network: Paper Reference Manager could not be reached.
     old_word: This version of Word is too old for PRMA References (it needs Word API 1.3).
     old_powerpoint: This version of PowerPoint is too old for PRMA References (it needs PowerPoint API 1.5).
-    no_text_cursor: Click inside a text box first, where the citation should go.
-    inside_citation: The selection cuts into a citation. Put the cursor in the citation to edit it, or outside it to add a new one.
-    no_footnotes: This version of Word cannot add footnotes from an add-in, so note-style citations are placed in the text.
+    no_text_cursor: Click inside a text box first, where the reference should go.
+    inside_citation: The selection cuts into a reference. Put the cursor in the reference to edit it, or outside it to add a new one.
+    no_footnotes: This version of Word cannot add footnotes from an add-in, so note-style references are placed in the text.
     missing_label: "[missing: {keys}]"
-  bibliography_placeholder: "[Bibliography: no citations yet]"
+  bibliography_placeholder: "[Bibliography: no references yet]"
   references_title: References

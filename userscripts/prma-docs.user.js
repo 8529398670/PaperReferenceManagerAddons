@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         PRMA References: Google Docs toolbar button and shortcut
 // @namespace    prma
-// @version      1.5.1
-// @description  Adds a PRMA citation button to the Google Docs toolbar and a keyboard shortcut (Ctrl+Alt+C by default; right-click the button to change it) that open the PRMA References add-on's "Add/Edit reference".
+// @version      1.5.2
+// @description  Adds a PRMA References button to the Google Docs toolbar and a keyboard shortcut (Ctrl+Alt+C by default; right-click the button to change it) that open the PRMA References add-on's "Add/Edit reference".
 // @match        https://docs.google.com/document/*
 // @grant        none
 // @updateURL    https://raw.githubusercontent.com/8529398670/PaperReferenceManagerAddons/master/userscripts/prma-docs.user.js
@@ -266,7 +266,7 @@
       "background:#fff;color:#1f1f1f;font:14px/1.5 Arial,sans-serif;padding:20px 24px;border-radius:8px;" +
       "box-shadow:0 4px 16px rgba(0,0,0,.3);text-align:center;min-width:320px";
     [
-      [ "div" , { style: "font-weight:bold;margin-bottom:8px" } , "PRMA citation shortcut" ] ,
+      [ "div" , { style: "font-weight:bold;margin-bottom:8px" } , "PRMA References shortcut" ] ,
       [ "div" , {} , "Press the new key combination." ] ,
       [ "div" , { style: "color:#5f6368;font-size:12px;margin-top:8px" } ,
         "Use Ctrl, " + ( MAC ? "Option or Cmd" : "Alt or Win" ) + " with a key. Esc cancels, Backspace restores " +

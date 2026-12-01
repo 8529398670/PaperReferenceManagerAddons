@@ -483,7 +483,7 @@ const PrmaSlides = {
     return new Promise( function ( resolve , reject ) {
       Office.context.document.setSelectedDataAsync( text , { coercionType: Office.CoercionType.Text } , function ( result ) {
         if ( result.status === Office.AsyncResultStatus.Succeeded ) resolve();
-        else reject( new PrmaError( String( result.error && result.error.message || "could not insert the citation" ) , "insert" ) );
+        else reject( new PrmaError( String( result.error && result.error.message || "could not insert the reference" ) , "insert" ) );
       } );
     } );
   },
@@ -533,7 +533,7 @@ const PrmaSlides = {
       const taken = new Set( entries.map( function ( entry ) { return entry.start; } ) );
       let at = text.indexOf( PrmaSlides.PLACEHOLDER );
       while ( at >= 0 && taken.has( at ) ) at = text.indexOf( PrmaSlides.PLACEHOLDER , at + 1 );
-      if ( at < 0 ) throw new PrmaError( "could not find the inserted citation" , "insert" );
+      if ( at < 0 ) throw new PrmaError( "could not find the inserted reference" , "insert" );
       const before = entries.filter( function ( entry ) { return entry.start < at; } ).length;
       entries.splice( before , 0 , { k: keys , t: PrmaSlides.PLACEHOLDER , start: at } );
       PrmaSlides.saveCites( shape , entries );

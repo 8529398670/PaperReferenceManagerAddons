@@ -1,6 +1,6 @@
 # PRMA References (Google Docs add-on)
 
-Cite papers from your Paper Reference Manager library while you write in Google Docs, and build the bibliography from them. It does what the Word add-in (`word-addin/README.md`) does, in the same way. Citations are rendered by the same `POST /api/cite/document` call and the same CSL styles in `config/citation-styles/`.
+Cite papers from your Paper Reference Manager library while you write in Google Docs, and build the bibliography from them. It does what the Word add-in (`word-addin/README.md`) does, in the same way. References are rendered by the same `POST /api/cite/document` call and the same CSL styles in `config/citation-styles/`.
 
 It is a Google Workspace **Editor add-on**. It carries no PRMA address: each person points it at their own Paper Reference Manager. That PRMA must be reachable over https from the person's browser, and it must be new enough to allow the add-on (see "How it works").
 
@@ -8,19 +8,19 @@ It is a Google Workspace **Editor add-on**. It carries no PRMA address: each per
 
 The add-on adds **Extensions → PRMA References** to Google Docs:
 
-- **Add/Edit reference.** The first time in a document, it asks for the citation style. The style is saved with the document, and everyone who uses the add-on on it shares that style. Then a picker opens on the papers you added most recently. Type to search by title, author or DOI. Click papers to add them to the citation, then press Enter. To edit a citation, put the cursor inside it (or just after it) first.
+- **Add/Edit reference.** The first time in a document, it asks for the reference style. The style is saved with the document, and everyone who uses the add-on on it shares that style. Then a picker opens on the papers you added most recently. Type to search by title, author or DOI. Click papers to add them to the reference, then press Enter. To edit a reference, put the cursor inside it (or just after it) first.
 - **Insert bibliography.** Puts the bibliography at the cursor, in its own paragraph. If the document already has one, it brings it up to date.
-- **Refresh references.** Renders every citation and the bibliography again. It also lists papers that could not be cited. Press it after moving or deleting citations, so numbered styles renumber.
+- **Refresh references.** Renders every reference and the bibliography again. It also lists papers that could not be cited. Press it after moving or deleting references, so numbered styles renumber.
 - **Style & settings.** Opens a sidebar where you change the style (everything re-renders), refresh, and connect to PRMA.
 
 Notes:
 
-- With a note style (Chicago full note), each citation goes in a footnote. Switching between a note style and an in-text one moves them on the next refresh.
+- With a note style (Chicago full note), each reference goes in a footnote. Switching between a note style and an in-text one moves them on the next refresh.
 - A paper that is not in your library, or has no author, shows as `[missing: KEY]`.
-- Each citation is a **named range** called `PRMA:CITE:` followed by the papers' Zotero keys, joined by `|`. The bibliography is named `PRMA:BIB`. Don't type inside them: a refresh rewrites their text.
+- Each reference is a **named range** called `PRMA:CITE:` followed by the papers' Zotero keys, joined by `|`. The bibliography is named `PRMA:BIB`. Don't type inside them: a refresh rewrites their text.
 - A list of keys longer than a range name can hold (256 characters) is kept in a document property instead.
-- Copying citations into another document copies only their text. Named ranges don't survive copy and paste, so the copies aren't refreshed.
-- Every tab of a tabbed document is handled. Citations are numbered in tab order.
+- Copying references into another document copies only their text. Named ranges don't survive copy and paste, so the copies aren't refreshed.
+- Every tab of a tabbed document is handled. References are numbered in tab order.
 
 ## Connecting
 
@@ -101,9 +101,9 @@ After approval, share the listing's link. Each person installs it from there and
 
   A PRMA older than this rule shows "could not be reached".
 - **A refresh** goes in three steps:
-  1. Apps Script reads the citations (`docClusters`).
+  1. Apps Script reads the references (`docClusters`).
   2. The page asks PRMA to render them (`POST /api/cite/document` with `format: "runs"`, so nothing parses HTML in Apps Script).
-  3. Apps Script writes the reply back (`applyRender`). If the document changed in between, or the citations first had to move into or out of footnotes, the page simply asks again.
+  3. Apps Script writes the reply back (`applyRender`). If the document changed in between, or the references first had to move into or out of footnotes, the page simply asks again.
 - **Files:**
   - `src/Main.js`: the menu and its commands. `onOpen` runs before anything is authorised, so the menu labels come from the bundled strings.
   - `src/Api.js`: each person's PRMA address and key (user properties), and the functions the pages call through `google.script.run`.
