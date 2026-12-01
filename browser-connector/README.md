@@ -6,14 +6,14 @@ It is the [Zotero Connector](https://github.com/zotero/zotero-connectors) with o
 
 ## Install
 
-Build it first (see below), or get the built files from whoever builds it.
+Download the files from the latest **PRMA Connector** release: https://github.com/8529398670/PaperReferenceManagerAddons/releases (or build them yourself, see below).
 
 **Chrome, Edge, Brave:**
 1. Unzip `prma-connector-chrome.zip`, or use the `dist/prma-connector-chrome/` folder.
 2. Open `chrome://extensions`, turn on **Developer mode** (top right), click **Load unpacked**, and pick the folder.
 3. Keep the folder where it is: Chrome loads the extension from it each time. To update, replace the folder and click the reload arrow on the extension's card.
 
-**Firefox:** open `prma-connector-firefox-signed.xpi` in Firefox (drag it onto a window, or use **Add-ons → gear → Install Add-on From File…**). Only the signed `.xpi` installs permanently. The unsigned one can only be loaded for testing, from `about:debugging` → **This Firefox** → **Load Temporary Add-on**, and it is gone after a restart.
+**Firefox:** open `prma-connector-firefox-signed.xpi` in Firefox (drag it onto a window, or use **Add-ons → gear → Install Add-on From File…**). It updates itself after that: Firefox checks the latest release for a newer version. Only the signed `.xpi` installs permanently. The unsigned one can only be loaded for testing, from `about:debugging` → **This Firefox** → **Load Temporary Add-on**, and it is gone after a restart.
 
 ## Settings
 
@@ -38,7 +38,24 @@ If you use PRMA's Google Docs add-on (`gdocs-addon/`), the extension adds a PRMA
 
 It is the same code as `userscripts/prma-docs.user.js`, so with the extension installed you don't need Tampermonkey for it. If both are installed, only one button appears.
 
+## DOI buttons and library highlighting
+
+On article and search pages (publishers, Google Scholar, PubMed, Web of Science and the other sites listed in the script), the extension adds Sci-Hub and library-proxy buttons for each DOI. It also tints paper titles green if they are already in your PRMA library and orange if not, with a status badge on article pages. Saving a paper recolors it in place.
+
+It uses the PRMA address and API key from the extension's settings, so there is nothing more to set up. The **DOI buttons** section of the extension's settings turns it all off or on, and sets your library's EZproxy `login?url=` prefix (blank turns the library button off). Changes apply to pages you open or reload afterwards. Clicking the status badge on an article page opens the same address, key and proxy settings.
+
+It is the same code as `userscripts/doi-button.user.js`, with `prma-gm-shim.js` and `prma-gm-background.js` standing in for the userscript manager, so with the extension installed you don't need Tampermonkey at all. If the userscript is also installed, only one copy runs; uninstall it to avoid two sets of settings.
+
 The extension never contacts desktop Zotero or zotero.org. It reads translators from `repo.zotero.org` (as the Zotero Connector does) and talks only to your PRMA and the pages you save from.
+
+## Look
+
+The extension's own screens (its settings, the "Saving to PRMA" box on pages, the window for picking papers from a results list, and its dialogs) use PRMA's Wright State theme: green and gold, with PRMA's icon in the same colors (`theme/icon.svg` and `theme/icon-small.svg`; the app's own icon, `static/icon.svg`, stays blue). The colors live in `theme/*.css`, plain CSS that the build adds after Zotero's styles. Change them there; nothing in the patch needs touching.
+
+## Releasing
+
+1. Bump `VERSION`, then run `scripts/build_browser_connector.sh --sign`.
+2. Make a GitHub release tagged `prma-connector-<version>` (the script prints the tag) and attach `dist/prma-connector-firefox-signed.xpi`, `dist/prma-connector-chrome.zip` and `dist/updates.json`. Mark it as the latest release: installed Firefox copies read `updates.json` from there.
 
 ## Building
 
@@ -46,7 +63,7 @@ The extension never contacts desktop Zotero or zotero.org. It reads translators 
 scripts/build_browser_connector.sh
 ```
 
-It needs git, node and npm, jq, zip and rsvg-convert. It checks out the Zotero Connector at the commit in `UPSTREAM` into `.build/zotero-connectors/` (gitignored), applies `patches/prma.patch`, puts PRMA's icon in place of Zotero's (including on the toolbar button), adds `userscripts/prma-docs.user.js` as a content script for Google Docs, and builds:
+It needs git, node and npm, jq, perl, zip and rsvg-convert. It checks out the Zotero Connector at the commit in `UPSTREAM` into `.build/zotero-connectors/` (gitignored), applies `patches/prma.patch`, puts PRMA's icon in place of Zotero's (including on the toolbar button), adds `userscripts/prma-docs.user.js` as a content script for Google Docs and `userscripts/doi-button.user.js` (with `prma-gm-shim.js` and `prma-gm-background.js`) as one for every page, and builds:
 
 - `dist/prma-connector-chrome/` and `dist/prma-connector-chrome.zip`
 - `dist/prma-connector-firefox.xpi` (unsigned)

@@ -25,7 +25,7 @@
 # build number, appended to upstream's version: bump it before signing again,
 # since AMO signs each version once.
 #
-# Needs git, node + npm, jq, zip, rsvg-convert. The upstream checkout and its
+# Needs git, node + npm, jq, perl, zip, rsvg-convert. The upstream checkout and its
 # node_modules live in .build/zotero-connectors (gitignored) and are reused.
 set -euo pipefail
 cd "$( dirname "${BASH_SOURCE[0]}" )/.."
@@ -33,7 +33,7 @@ root=$( pwd )
 sign=0
 [ "${1:-}" = "--sign" ] && sign=1
 
-for tool in git node npm jq zip rsvg-convert; do
+for tool in git node npm jq perl zip rsvg-convert; do
   command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 1; }
 done
 
@@ -41,6 +41,10 @@ here="$root/browser-connector"
 commit=$( tr -d '[:space:]' < "$here/UPSTREAM" )
 build=$( tr -d '[:space:]' < "$here/VERSION" )
 src="$root/.build/zotero-connectors"
+# Releases: GitHub release prma-connector-VERSION carries the built files and
+# updates.json, which signed Firefox copies check for new versions.
+releases="https://github.com/8529398670/PaperReferenceManagerAddons/releases"
+updates_url="$releases/latest/download/updates.json"
 
 # 1. The upstream source at the pinned commit, clean.
 if [ ! -d "$src/.git" ]; then
@@ -70,8 +74,10 @@ done
 # PRMA's icon in place of Zotero's: the extension's own icons here, the
 # toolbar's after the build.
 render() {  # render SIZE OUTPUT
-  local art="$root/static/icon.svg"
-  if [ "$1" -le 16 ]; then art="$root/misc/icons/icon-small.svg"; fi
+  # PRMA's icon in the extension's green and gold (browser-connector/theme/),
+  # not the app's blue static/icon.svg.
+  local art="$root/browser-connector/theme/icon.svg"
+  if [ "$1" -le 16 ]; then art="$root/browser-connector/theme/icon-small.svg"; fi
   rsvg-convert -w "$1" -h "$1" "$art" -o "$2"
 }
 for size in 16 32 64 128; do render "$size" "icons/Icon-$size.png"; done
@@ -100,6 +106,19 @@ for dir in build/manifestv3 build/firefox; do
   render 16 "$dir/images/zotero-z-16px.png"
   render 32 "$dir/images/zotero-z-32px.png"
   render 32 "$dir/images/zotero-z-32px-offline.png"
+  # Zotero's app icon, shown in the extension's dialogs on pages.
+  for app in "$dir"/images/zotero-app-*.png; do render 128 "$app"; done
+  # PRMA's look (WSU green and gold) on the extension's own screens: each
+  # browser-connector/theme/NAME.css goes after upstream's NAME/NAME.css (or
+  # preferences/NAME.css), so its rules win without patching upstream's CSS.
+  for theme in "$root"/browser-connector/theme/*.css; do
+    name=$( basename "$theme" .css )
+    target="$dir/$name/$name.css"
+    [ "$name" = preferences ] && target="$dir/preferences/preferences.css"
+    [ -f "$target" ] || { echo "theme: no $target for $theme" >&2; exit 1; }
+    printf '\n' >> "$target"
+    cat "$theme" >> "$target"
+  done
   # The Google Docs toolbar button and shortcut for PRMA's Docs add-on: the
   # same file as userscripts/prma-docs.user.js, so no userscript manager is
   # needed. Its userscript header is only comments here.
@@ -107,6 +126,31 @@ for dir in build/manifestv3 build/firefox; do
   jq '.content_scripts += [{ "matches": ["https://docs.google.com/document/*"], "js": ["prma-docs.js"], "run_at": "document_idle" }]' \
     "$dir/manifest.json" > "$dir/manifest.json.new"
   mv "$dir/manifest.json.new" "$dir/manifest.json"
+  # The Sci-Hub / library-proxy DOI buttons and the saved/not-saved highlighting:
+  # the same file as userscripts/doi-button.user.js, after prma-gm-shim.js,
+  # which stands in for the userscript manager's GM.* calls. Its background half
+  # (prma-gm-background.js) makes the PRMA requests and keeps the address and
+  # key in the extension's own prma.url / prma.key settings. Every http(s) page,
+  # top frame only (the script's @noframes); the script decides where it acts.
+  cp "$root/browser-connector/prma-gm-shim.js" "$dir/prma-gm-shim.js"
+  cp "$root/userscripts/doi-button.user.js" "$dir/prma-doi-button.js"
+  cp "$root/browser-connector/prma-gm-background.js" "$dir/prma-gm-background.js"
+  jq '.content_scripts += [{ "matches": ["http://*/*", "https://*/*"], "js": ["prma-gm-shim.js", "prma-doi-button.js"], "run_at": "document_idle", "all_frames": false }]' \
+    "$dir/manifest.json" > "$dir/manifest.json.new"
+  mv "$dir/manifest.json.new" "$dir/manifest.json"
+  if jq -e '.background.service_worker' "$dir/manifest.json" >/dev/null; then
+    # Chrome (MV3): the service worker imports its scripts from a list.
+    perl -0pi -e 's/("background\.js")(\s*\];)/$1,\n\t\t"prma-gm-background.js"$2/' "$dir/background-worker.js"
+    grep -q '"prma-gm-background.js"' "$dir/background-worker.js" \
+      || { echo "could not add prma-gm-background.js to $dir/background-worker.js" >&2; exit 1; }
+  else
+    # Firefox (MV2): background scripts are listed in the manifest. The
+    # update_url makes installed copies update themselves from the latest
+    # GitHub release's updates.json (written by --sign below).
+    jq --arg u "$updates_url" '.background.scripts += ["prma-gm-background.js"] | .applications.gecko.update_url = $u' \
+      "$dir/manifest.json" > "$dir/manifest.json.new"
+    mv "$dir/manifest.json.new" "$dir/manifest.json"
+  fi
 done
 
 # 4. Package.
@@ -130,5 +174,11 @@ if [ "$sign" = 1 ]; then
     --artifacts-dir "$out" --api-key "$issuer" --api-secret "$secret"
   signed=$( ls "$out"/*.xpi | head -1 )
   cp "$signed" "$dist/prma-connector-firefox-signed.xpi"
-  echo "wrote dist/prma-connector-firefox-signed.xpi"
+  # For the release: Firefox fetches this from the latest release and installs
+  # the newer signed .xpi it names.
+  id=$( jq -r '.applications.gecko.id' build/firefox/manifest.json )
+  jq -n --arg id "$id" --arg v "$version" \
+    --arg link "$releases/download/prma-connector-$version/prma-connector-firefox-signed.xpi" \
+    '{ addons: { ($id): { updates: [ { version: $v, update_link: $link } ] } } }' > "$dist/updates.json"
+  echo "wrote dist/prma-connector-firefox-signed.xpi and dist/updates.json (release tag prma-connector-$version)"
 fi

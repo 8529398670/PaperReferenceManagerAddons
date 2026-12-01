@@ -1,0 +1,82 @@
+/*
+  PRMA Connector theme for the window that picks papers from a results list
+  (Google Scholar and the like). scripts/build_browser_connector.sh appends
+  this to upstream's itemSelector/itemSelector.css. Colors: PRMA's WSU theme.
+*/
+body {
+	font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+	font-size: 13px;
+	color: #101820;
+	background: #f2f1f0;
+	padding: 0 10px 10px;
+	accent-color: #046a38;
+}
+
+#label {
+	margin: 0 -10px 8px;
+	padding: 10px 12px;
+	background: #046a38;
+	border-bottom: 3px solid #cba052;
+	color: #fff;
+	font-weight: 600;
+}
+
+#item-selector {
+	background: #fff;
+	border: 1px solid #e7e3c6;
+	border-radius: 8px;
+	padding: 4px 6px;
+}
+
+.item {
+	font-size: 13px;
+	min-height: 22px;
+	line-height: 22px;
+	border-radius: 4px;
+	padding: 0 4px;
+}
+
+.item:hover {
+	background: #f2f1f0;
+}
+
+.item.filtered-out {
+	color: #9a9a94;
+}
+
+button, input[type=button], input[type=submit] {
+	font: inherit;
+	padding: 5px 14px;
+	border-radius: 7px;
+	border: 1px solid #c9c6b8;
+	background: #fff;
+	color: #101820;
+	cursor: pointer;
+}
+
+button:hover, input[type=button]:hover, input[type=submit]:hover {
+	border-color: #046a38;
+}
+
+#ok {
+	background: #046a38;
+	border-color: #046a38;
+	color: #fff;
+	font-weight: 600;
+}
+
+#ok:hover {
+	background: #00482b;
+}
+
+input[type=text], input[type=search], input:not([type]) {
+	font: inherit;
+	padding: 4px 8px;
+	border: 1px solid #c9c6b8;
+	border-radius: 6px;
+}
+
+button:focus-visible, input:focus-visible {
+	outline: 2px solid #cba052;
+	outline-offset: 1px;
+}

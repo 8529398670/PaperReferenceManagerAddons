@@ -1,0 +1,53 @@
+/*
+  PRMA Connector theme for the extension's dialogs shown on pages.
+  scripts/build_browser_connector.sh appends this to upstream's
+  modalPrompt/modalPrompt.css. Colors: PRMA's WSU theme.
+*/
+.ModalPrompt {
+	background-color: #fff;
+	color: #101820;
+	border-top: 4px solid #046a38;
+	border-radius: 10px;
+}
+
+.ModalPrompt-title {
+	color: #046a38;
+}
+
+.ModalPrompt-button {
+	border-radius: 7px;
+	border: 1px solid #c9c6b8;
+	background-image: none;
+	background-color: #fff;
+	box-shadow: none;
+}
+
+.ModalPrompt-button:not(:disabled):hover {
+	background-image: none;
+	border-color: #046a38;
+}
+
+.ModalPrompt-button:not(:disabled):active {
+	background-image: none;
+	background-color: #f2f1f0;
+}
+
+.ModalPrompt-buttons .ModalPrompt-button:last-child {
+	background-color: #046a38;
+	border-color: #046a38;
+	color: #fff;
+	font-weight: 600;
+}
+
+.ModalPrompt-buttons .ModalPrompt-button:last-child:not(:disabled):hover {
+	background-color: #00482b;
+}
+
+.ModalPrompt a, .ModalPrompt a:visited { color: #046a38; }
+.ModalPrompt a:hover { color: #00482b; }
+
+.ModalPrompt-button:focus-visible,
+.ModalPrompt-button:focus {
+	outline: 2px solid #cba052;
+	outline-offset: 1px;
+}

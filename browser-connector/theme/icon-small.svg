@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- icon.svg redrawn on the 16px grid, without the text lines. -->
+  <rect width="16" height="16" rx="3.5" fill="#046a38"/>
+  <rect x="6" y="2" width="8" height="10" rx="1" fill="#9cc27a"/>
+  <rect x="2.5" y="3.5" width="9" height="11" rx="1.5" fill="#fff" stroke="#00482b"/>
+  <path d="M5 4h4v7L7 9.500 5 11z" fill="#cba052"/>
+</svg>

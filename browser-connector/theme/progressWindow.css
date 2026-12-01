@@ -1,0 +1,72 @@
+/*
+  PRMA Connector theme for the "Saving to..." popup on pages.
+  scripts/build_browser_connector.sh appends this to upstream's
+  progressWindow/progressWindow.css. Colors: PRMA's WSU theme.
+*/
+.ProgressWindow-box {
+	background-color: #fff;
+	border: 1px solid #e7e3c6;
+	border-top: 4px solid #046a38;
+	border-radius: 10px;
+	box-shadow: rgba(16, 24, 32, 0.28) 0 6px 22px -2px;
+	color: #101820;
+	accent-color: #046a38;
+}
+
+.ProgressWindow-headline {
+	color: #046a38;
+}
+
+.ProgressWindow-headlineSelect,
+.ProgressWindow-filterInput,
+.ProgressWindow-noteEditor {
+	border: 1px solid #c9c6b8;
+	border-radius: 5px;
+}
+
+.ProgressWindow-headlineSelect:focus,
+.ProgressWindow-filterInput:focus,
+.ProgressWindow-noteEditor:focus {
+	outline: 2px solid #cba052;
+	outline-offset: 0;
+}
+
+.ProgressWindow-button {
+	background-color: #046a38;
+	border: 1px solid #046a38;
+	color: #fff;
+	font-weight: 600;
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.ProgressWindow-button:hover {
+	background-color: #00482b;
+}
+
+.ProgressWindow-targetSelector {
+	border-color: #e7e3c6;
+}
+
+.tree .tree-node:not(.focused):hover {
+	background-color: #f2f1f0;
+}
+
+.tree .tree-node.focused,
+.ProgressWindow-autocompleteOption.active {
+	background-color: #046a38;
+	color: #fff;
+}
+
+.ProgressWindow-selectedTag {
+	background-color: #e7e3c6;
+}
+
+.ProgressWindow-error {
+	color: #b3261e;
+}
+
+.ProgressWindow-button:focus-visible {
+	outline: 2px solid #cba052;
+	outline-offset: 1px;
+}

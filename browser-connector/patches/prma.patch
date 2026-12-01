@@ -780,17 +780,29 @@ index 85c0a6e..e1ff769 100644
  		clearCredentials: false,
  		getUserInfo: true,
 diff --git a/src/common/preferences/preferences.html b/src/common/preferences/preferences.html
-index 1bbdb9d..a910e29 100644
+index 1bbdb9d..5ce91eb 100644
 --- a/src/common/preferences/preferences.html
 +++ b/src/common/preferences/preferences.html
-@@ -39,26 +39,18 @@
+@@ -39,26 +39,26 @@
  		</div>
  		<div id="content-general" class="content">
  			<div class="group">
 -				<div class="group-title" data-l10n-id="preferences_zoteroStatus" data-l10n-client-name>Zotero Status</div>
 -				<div class="group-content" id="client-status"></div>
--			</div>
--			<div class="group">
++				<div class="group-title">Paper Reference Manager</div>
++				<div class="group-content" id="prma-settings">
++					<p>Papers you save go to your PRMA library: your own, if you connected one on PRMA's Account screen, else the server's (admin keys only).</p>
++					<p><label style="display:block">PRMA address<br><input type="url" id="prma-url" size="45" placeholder="https://prma.example.org" autocomplete="off" spellcheck="false"></label></p>
++					<p><label style="display:block">API key (PRMA: Account &rarr; API keys)<br><input type="password" id="prma-key" size="45" autocomplete="off" spellcheck="false"></label></p>
++					<p><input type="button" id="prma-test" value="Test connection"> <span id="prma-status"></span></p>
++					<p>
++						<label><input type="checkbox" data-pref="downloadAssociatedFiles"/>&nbsp;<span data-l10n-id="preferences_onlineLibrary_downloadAssociatedFiles">Automatically download associated PDFs and other files when saving items</span></label>
++						<label><input type="checkbox" data-pref="automaticSnapshots"/>&nbsp;<span data-l10n-id="preferences_onlineLibrary_automaticSnapshots">Automatically take snapshots when saving items</span></label>
++						<label><input type="checkbox" data-pref="automaticTags"/>&nbsp;<span data-l10n-id="preferences_onlineLibrary_automaticTags">Automatically tag items with keywords and subject headings</span></label>
++					</p>
++				</div>
+ 			</div>
+ 			<div class="group">
 -				<div class="group-title" data-l10n-id="preferences_saveToOnlineLibrary">Save to Zotero.org</div>
 -				<div class="group-content">
 -					<div id="general-authorization-not-authorized">
@@ -807,22 +819,16 @@ index 1bbdb9d..a910e29 100644
 -							<label><input type="checkbox" data-pref="automaticTags"/>&nbsp;<span data-l10n-id="preferences_onlineLibrary_automaticTags">Automatically tag items with keywords and subject headings</span></label>
 -						</p>
 -					</div>
-+				<div class="group-title">Paper Reference Manager</div>
-+				<div class="group-content" id="prma-settings">
-+					<p>Papers you save go to your PRMA library: your own, if you connected one on PRMA's Account screen, else the server's (admin keys only).</p>
-+					<p><label style="display:block">PRMA address<br><input type="url" id="prma-url" size="45" placeholder="https://prma.example.org" autocomplete="off" spellcheck="false"></label></p>
-+					<p><label style="display:block">API key (PRMA: Account &rarr; API keys)<br><input type="password" id="prma-key" size="45" autocomplete="off" spellcheck="false"></label></p>
-+					<p><input type="button" id="prma-test" value="Test connection"> <span id="prma-status"></span></p>
-+					<p>
-+						<label><input type="checkbox" data-pref="downloadAssociatedFiles"/>&nbsp;<span data-l10n-id="preferences_onlineLibrary_downloadAssociatedFiles">Automatically download associated PDFs and other files when saving items</span></label>
-+						<label><input type="checkbox" data-pref="automaticSnapshots"/>&nbsp;<span data-l10n-id="preferences_onlineLibrary_automaticSnapshots">Automatically take snapshots when saving items</span></label>
-+						<label><input type="checkbox" data-pref="automaticTags"/>&nbsp;<span data-l10n-id="preferences_onlineLibrary_automaticTags">Automatically tag items with keywords and subject headings</span></label>
-+					</p>
++				<div class="group-title">DOI buttons</div>
++				<div class="group-content" id="prma-doi-settings">
++					<p><label><input type="checkbox" data-pref="prma.doiButtons"/>&nbsp;Show Sci-Hub and library buttons for DOIs, and tint papers green (in your PRMA library) or orange (not yet)</label></p>
++					<p><label style="display:block">Library proxy (your library's EZproxy <code>login?url=</code> prefix; blank for no library button)<br><input type="url" id="prma-proxy" size="45" placeholder="https://login.ezproxy.example.edu/login?url=" autocomplete="off" spellcheck="false"></label> <span id="prma-proxy-status"></span></p>
++					<p>Changes apply to pages you open or reload afterwards.</p>
 +					<p class="prma-credit">PRMA Connector is built from the <a href="https://github.com/zotero/zotero-connectors" target="_blank">Zotero Connector</a> (GNU AGPL v3): Zotero's translators find each page's metadata and PDF.</p>
  				</div>
  			</div>
  			<div class="group" style="display: none" id="intercept-and-import">
-@@ -71,7 +63,7 @@
+@@ -71,7 +71,7 @@
  		<div id="content-proxies" class="content"></div>
  		<div id="content-advanced" class="content">
  			<div class="group">
@@ -831,7 +837,7 @@ index 1bbdb9d..a910e29 100644
  				<div class="group-content">
  					<div id="advanced-no-errors">
  						<span data-l10n-id="preferences_reportErrors_none">No errors have been logged.</span>
-@@ -80,7 +72,7 @@
+@@ -80,7 +80,7 @@
  						<p data-l10n-id="preferences_reportErrors_subtitle" data-l10n-client-name>The following errors have occurred since the Zotero Connector was started:</p>
  						<p><textarea id="advanced-textarea-errors" style="width:100%; height:10em;" readonly="true"></textarea></p>
  					</div>
@@ -840,7 +846,7 @@ index 1bbdb9d..a910e29 100644
  				</div>
  			</div>
  			<div class="group">
-@@ -97,7 +89,7 @@
+@@ -97,7 +97,7 @@
  					<p>
  						<input type="button" id="advanced-button-view-output" value="View Output" data-l10n-id="preferences_debugOutput_view"/>
  						<input type="button" id="advanced-button-clear-output" value="Clear Output" data-l10n-id="preferences_debugOutput_clear"/>
@@ -849,7 +855,7 @@ index 1bbdb9d..a910e29 100644
  					</p>
  					<p><textarea id="advanced-textarea-debug" style="width:100%; height:10em; display:none" readonly="true"></textarea></p>
  				</div>
-@@ -105,7 +97,7 @@
+@@ -105,7 +105,7 @@
  			<div class="group">
  				<div class="group-title" data-l10n-id="preferences_translators">Translators</div>
  				<div class="group-content">
@@ -858,7 +864,7 @@ index 1bbdb9d..a910e29 100644
  					<p>
  						<input type="button" id="advanced-button-reset-translators" value="Reset Translators" data-l10n-id="preferences_translators_reset"/>
  						<!--BEGIN DEBUG-->
-@@ -114,7 +106,7 @@
+@@ -114,7 +114,7 @@
  					</p>
  				</div>
  			</div>
@@ -868,10 +874,10 @@ index 1bbdb9d..a910e29 100644
  				<div class="group-content">
  					<div id="google-docs-pref">
 diff --git a/src/common/preferences/preferences.jsx b/src/common/preferences/preferences.jsx
-index 34f949b..de62ae0 100644
+index 34f949b..126280b 100644
 --- a/src/common/preferences/preferences.jsx
 +++ b/src/common/preferences/preferences.jsx
-@@ -164,17 +164,66 @@ var Zotero_Preferences = {
+@@ -164,17 +164,93 @@ var Zotero_Preferences = {
  Zotero_Preferences.General = {
  	init: function() {
  
@@ -885,10 +891,37 @@ index 34f949b..de62ae0 100644
 -			document.getElementById("client-status"));
 -		document.getElementById("general-button-clear-credentials").onclick = Zotero_Preferences.General.clearCredentials;
 +		Zotero_Preferences.General.initPRMA();
++		Zotero_Preferences.General.initDOIButtons();
  
 -		Zotero.API.getUserInfo().then(Zotero_Preferences.General.updateAuthorization);
 +	},
  
++	/**
++	 * The DOI buttons' library proxy (the on/off checkbox is a plain data-pref).
++	 * Saved as it is typed, when blank or a URL.
++	 */
++	initDOIButtons: async function() {
++		const proxy = document.getElementById("prma-proxy");
++		const status = document.getElementById("prma-proxy-status");
++		proxy.value = await Zotero.Prefs.getAsync("prma.proxyBase") || "";
++		proxy.addEventListener("input", () => {
++			const value = proxy.value.trim();
++			if (value) {
++				let ok = false;
++				try {
++					ok = /^https?:$/.test(new URL(value).protocol) && !/\s/.test(value);
++				}
++				catch (e) {}
++				if (!ok) {
++					status.textContent = "Not an http(s) URL yet: not saved.";
++					return;
++				}
++			}
++			status.textContent = "";
++			Zotero.Prefs.set("prma.proxyBase", value);
++		});
++	},
++
 +	/**
 +	 * PRMA address and API key. Saved as they are typed; Test connection asks
 +	 * GET /api/ingest/target where papers would go.
@@ -1009,10 +1042,10 @@ index 8855329..6a69214 100644
  
  		return (
 diff --git a/src/common/zotero.js b/src/common/zotero.js
-index 30fea4a..d358955 100644
+index 30fea4a..852cfc5 100644
 --- a/src/common/zotero.js
 +++ b/src/common/zotero.js
-@@ -344,10 +344,12 @@ Zotero.Prefs = new function() {
+@@ -344,10 +344,17 @@ Zotero.Prefs = new function() {
  		"interceptKnownFileTypes": true,
  		"allowedCSLExtensionHosts": ["^https://raw\\.githubusercontent\\.com/", "^https://gitee\\.com/.+/raw/"],
  		"allowedInterceptHosts": [],
@@ -1022,13 +1055,18 @@ index 30fea4a..d358955 100644
 +		"firstSaveToServer": false,
 +		"prma.url": "",
 +		"prma.key": "",
++		// DOI buttons (prma-doi-button.js): on or off, and the EZproxy prefix.
++		// Same default prefix as userscripts/doi-button.user.js; "" means no
++		// library button.
++		"prma.doiButtons": true,
++		"prma.proxyBase": "https://login.ezproxy.libraries.wright.edu/login?url=",
  		"suppressAllHostsRecommendation": false,
 -		"reportTranslationFailure": true,
 +		"reportTranslationFailure": false,
  		"singleFileConfig": {},
  		"translatorMetadata": [],
  		
-@@ -359,7 +361,7 @@ Zotero.Prefs = new function() {
+@@ -359,7 +366,7 @@ Zotero.Prefs = new function() {
  		"proxies.proxies": [],
  		"proxies.loopPreventionTimestamp": 0,
  		

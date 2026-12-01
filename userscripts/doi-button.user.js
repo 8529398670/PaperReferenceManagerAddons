@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PRMA DOI Button
 // @namespace    prma
-// @version      1.0.1
+// @version      1.1.1
 // @description  Sci-Hub and library-proxy buttons for every DOI on paper and search pages, and green/orange highlighting for papers already in your PRMA library. Set your PRMA address and API key from the userscript menu: "PRMA settings".
 // @match        *://*/*
 // @grant        GM.xmlHttpRequest
@@ -27,6 +27,14 @@
 //      recolors in place without a reload,
 //   5. on Web of Science result lists, outlines records you have opened before.
 //
+// PRMA Connector (browser-connector/) ships this same file as a content script,
+// with browser-connector/prma-gm-shim.js standing in for the userscript manager,
+// so people with the extension don't need Tampermonkey. There the PRMA address
+// and API key are the extension's own, and its Options page also sets the library
+// proxy and can turn the buttons off. This copy stays for people without the
+// extension. If both run, the first one to start marks the page and the other
+// stops.
+//
 // Settings (PRMA address, API key, library proxy) are kept in the userscript manager's
 // storage for this browser, never in this file. Open them from the userscript menu
 // ("PRMA settings") or by clicking the status badge.
@@ -40,6 +48,12 @@
 
 ( function () {
   "use strict";
+
+  if ( document.documentElement.hasAttribute( "data-prma-doi-button" ) ) return;
+  document.documentElement.setAttribute( "data-prma-doi-button" , "" );
+
+  // True inside PRMA Connector (prma-gm-shim.js), false under a userscript manager.
+  const IN_EXTENSION = typeof GM !== "undefined" && GM.prmaConnector === true;
 
   /* ======================================================================
    * SETTINGS
@@ -897,12 +911,12 @@
           <label for="key">API key</label>
           <input id="key" name="key" type="password" autocomplete="off" spellcheck="false">
           <small>Make one on PRMA's API keys screen; a user key is enough. Both are kept only in
-            this browser's userscript storage.</small>
+            ${ IN_EXTENSION ? "PRMA Connector's settings (the same as on its Options page)" : "this browser's userscript storage" }.</small>
           <label for="proxy">Library proxy</label>
           <input id="proxy" name="proxy" autocomplete="off" spellcheck="false">
           <small>Your library's EZproxy <code>login?url=</code> prefix. Leave blank for no library button.</small>
-          <p class="tip">After you click Test, your userscript manager may ask whether this script
-            can reach your PRMA server. Choose <b>Always allow domain</b>.</p>
+          ${ IN_EXTENSION ? "" : `<p class="tip">After you click Test, your userscript manager may ask whether this script
+            can reach your PRMA server. Choose <b>Always allow domain</b>.</p>` }
           <div class="status" role="status"></div>
           <div class="row">
             <button type="button" data-act="test">Test</button>
@@ -945,8 +959,9 @@
         say( `Connected: ${ v.papers } papers in the library.` , "ok" );
       } catch ( e ) {
         say( e.kind === "key" ? "PRMA rejected that API key." :
-          e.kind === "unreachable" ? "Couldn't reach PRMA at that address. If your userscript manager " +
-            "was told to forbid it, allow the domain in this script's Settings tab." : e.message , "bad" );
+          e.kind === "unreachable" ? ( IN_EXTENSION ? "Couldn't reach PRMA at that address." :
+            "Couldn't reach PRMA at that address. If your userscript manager " +
+            "was told to forbid it, allow the domain in this script's Settings tab." ) : e.message , "bad" );
       }
     } );
 
@@ -973,6 +988,12 @@
    * ==================================================================== */
 
   ( async function start () {
+    // Inside PRMA Connector the Options page can turn the buttons off. Then
+    // step aside, so a userscript copy (if any) can still run.
+    if ( IN_EXTENSION && ( await GM.getValue( "doiButtons" , true ) ) === false ) {
+      document.documentElement.removeAttribute( "data-prma-doi-button" );
+      return;
+    }
     await loadSettings();
     const register = ( typeof GM !== "undefined" && GM.registerMenuCommand ) ||
       ( typeof GM_registerMenuCommand !== "undefined" && GM_registerMenuCommand );
