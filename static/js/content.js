@@ -140,7 +140,7 @@ const Content = {
     }
     if ( !badge || !key ) return out;
     if ( b.figures ) {
-      out.push( this.chip( I18n.get( "content.figures" ).replace( "{n}" , b.figures ) , tone.figures , "images" , I18n.get( "links.figures_title" ) , this.href( key , "figures" ) ) );
+      out.push( this.figuresChip( key , I18n.get( "content.figures" ).replace( "{n}" , b.figures ) , tone.figures ) );
       out.push( this.chip( I18n.get( "links.montage" ) , tone.figures , "grid-3x3-gap" , I18n.get( "links.montage_title" ) , this.href( key , "montage" ) ) );
     }
     if ( b.has_text || b.methods ) out.push( this.chip( I18n.get( "links.md" ) , tone.md , "file-earmark-text" , I18n.get( "links.md_title" ) , this.href( key , "md" ) ) );
@@ -208,6 +208,78 @@ const Content = {
     return Dom.el( "a" , { class: "badge content-badge content-badge-link " + tone , attrs: attrs , children: children } );
   },
 
+  // The Figures badge: a plain click shows the paper's figures in a dialog;
+  // a click with a modifier key (or the middle button) still opens the
+  // Figures screen in a new tab, as its href says.
+  figuresChip( key , text , tone ) {
+    const chip = this.chip( text , tone , "images" , I18n.get( "links.figures_modal_title" ) , this.href( key , "figures" ) );
+    chip.addEventListener( "click" , ( event ) => {
+      if ( event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ) return;
+      event.preventDefault();
+      this.showFigures( key );
+    } );
+    return chip;
+  },
+
+  // One figure as a card: the crop, small (a click opens it full size), its
+  // number and page, and its caption. Shared by the Paper screen and the
+  // figures dialog.
+  figureCard( key , figure ) {
+    const src = "/api/figures/image?key=" + encodeURIComponent( key ) + "&n=" + figure.n;
+    const img = Dom.el( "img" , { class: "figures-img" , attrs: { src: src , loading: "lazy" , alt: ( figure.caption || "" ).slice( 0 , 160 ) } } );
+    if ( figure.w && figure.h ) img.style.aspectRatio = figure.w + " / " + figure.h;
+    return Dom.el( "div" , { class: "col" , children: [ Dom.el( "div" , { class: "card h-100" , children: [ Dom.el( "div" , { class: "card-body p-2" , children: [
+      Dom.el( "a" , { attrs: { href: src + "&size=full" , target: "_blank" , rel: "noopener" , title: I18n.get( "paper.figures_open" ) } , children: [ img ] } ),
+      Dom.el( "div" , { class: "small text-body-secondary mt-1" , text: I18n.get( "figures.figure_label" ).replace( "{n}" , figure.n ).replace( "{page}" , figure.page || "?" ) } ),
+      Dom.el( "p" , { class: "figures-caption small mb-0" , text: figure.caption || "" } ),
+    ] } ) ] } ) ] } );
+  },
+
+  // The figures dialog for one paper, filled once its figures arrive. A
+  // later click on another paper wins: a slower answer for an earlier one
+  // is dropped.
+  async showFigures( key ) {
+    const element = Dom.get( "figures-modal" );
+    const grid = Dom.get( "figures-modal-grid" );
+    const status = Dom.get( "figures-modal-status" );
+    const ticket = ( this.figuresTicket = ( this.figuresTicket || 0 ) + 1 );
+    Dom.text( Dom.get( "figures-modal-title" ) , I18n.get( "links.figures" ) );
+    const screen = Dom.get( "figures-modal-screen" );
+    screen.setAttribute( "href" , this.href( key , "figures" ) );
+    // Going on to the Figures screen closes the dialog first, so its
+    // backdrop does not stay over the new screen.
+    if ( !screen._wired ) {
+      screen._wired = true;
+      screen.addEventListener( "click" , () => bootstrap.Modal.getOrCreateInstance( element ).hide() );
+    }
+    Dom.get( "figures-modal-montage" ).setAttribute( "href" , this.href( key , "montage" ) );
+    Dom.clear( grid );
+    Dom.text( status , I18n.get( "links.figures_loading" ) );
+    Dom.show( status , true );
+    bootstrap.Modal.getOrCreateInstance( element ).show();
+    let paper;
+    let content;
+    try {
+      [ paper , content ] = await Promise.all( [
+        Api.request( "/api/paper?key=" + encodeURIComponent( key ) ),
+        Api.request( "/api/paper/content?key=" + encodeURIComponent( key ) ),
+      ] );
+    } catch ( error ) {
+      if ( ticket === this.figuresTicket ) Dom.text( status , error.message );
+      return;
+    }
+    if ( ticket !== this.figuresTicket ) return;
+    const title = ( paper.paper && paper.paper.title ) || "";
+    if ( title ) Dom.text( Dom.get( "figures-modal-title" ) , title );
+    const shown = ( ( content.content || {} ).figures || [] ).filter( ( figure ) => !figure.dup );
+    if ( !shown.length ) {
+      Dom.text( status , I18n.get( "paper.figures_none" ) );
+      return;
+    }
+    Dom.show( status , false );
+    grid.replaceChildren( ...shown.map( ( figure ) => this.figureCard( key , figure ) ) );
+  },
+
   stageName( stage ) {
     return I18n.get( "content.stage_" + stage );
   },
@@ -238,7 +310,9 @@ const Content = {
     if ( !omit.has( "code" ) && badge.code ) out.push( this.chip( I18n.get( "content.code" ).replace( "{n}" , badge.code ) , "bg-success-subtle text-success-emphasis border" , "code-slash" , I18n.get( "content.found_title" ) , to( "found" ) ) );
     if ( !omit.has( "data" ) && badge.data ) out.push( this.chip( I18n.get( "content.data" ).replace( "{n}" , badge.data ) , "bg-info-subtle text-info-emphasis border" , "database" , I18n.get( "content.found_title" ) , to( "found" ) ) );
     if ( !omit.has( "figures" ) && badge.figures ) {
-      out.push( this.chip( I18n.get( "content.figures" ).replace( "{n}" , badge.figures ) , "text-bg-light border" , "images" , I18n.get( "links.figures_title" ) , to( "figures" ) ) );
+      out.push( key
+        ? this.figuresChip( key , I18n.get( "content.figures" ).replace( "{n}" , badge.figures ) , "text-bg-light border" )
+        : this.chip( I18n.get( "content.figures" ).replace( "{n}" , badge.figures ) , "text-bg-light border" , "images" , I18n.get( "links.figures_title" ) , "" ) );
       out.push( this.chip( I18n.get( "links.montage" ) , "text-bg-light border" , "grid-3x3-gap" , I18n.get( "links.montage_title" ) , to( "montage" ) ) );
     }
     ( badge.mods || [] ).forEach( ( mod ) => out.push( this.chip( mod , "bg-secondary-subtle text-secondary-emphasis border" , "" , I18n.get( "content.modality_title" ) , to( "sections" ) ) ) );

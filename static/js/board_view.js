@@ -393,12 +393,13 @@ const BoardView = {
     const title = paper.in_library === false
       ? Dom.el( "div" , { class: "paper-title" , text: item.title || item.key } )
       : Dom.el( "div" , { children: [ Content.titleLink( { key: item.key , title: item.title } , ctx.paperContext ) ] } );
-    const block = [
-      title,
-      Dom.el( "div" , { class: "paper-meta" , text: meta } ),
-      Dom.el( "div" , { class: "paper-foot" , children: foot } ),
-    ];
-    if ( cite && cite.intext ) block.push( this.citeLine( cite , ctx.handlers ) );
+    // The cite line already names the authors and year, so the meta line
+    // shows only when there is no cite line.
+    const hasCite = Boolean( cite && cite.intext );
+    const block = [ title ];
+    if ( !hasCite ) block.push( Dom.el( "div" , { class: "paper-meta" , text: meta } ) );
+    block.push( Dom.el( "div" , { class: "paper-foot" , children: foot } ) );
+    if ( hasCite ) block.push( this.citeLine( cite , ctx.handlers ) );
     block.push( this.tags( item , ctx ) );
     return block;
   },

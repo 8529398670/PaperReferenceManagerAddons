@@ -2388,6 +2388,30 @@
     </div>
   </div>
 
+  <!-- A paper's figures, from its Figures badge: see Content.showFigures. -->
+  <div id="figures-modal" class="modal fade" tabindex="-1" aria-labelledby="figures-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="figures-modal-title" class="modal-title fs-5"></h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" data-i18n-attr="aria-label:nav.close"></button>
+        </div>
+        <div class="modal-body">
+          <p id="figures-modal-status" class="text-body-secondary mb-0"></p>
+          <div id="figures-modal-grid" class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-2"></div>
+        </div>
+        <div class="modal-footer">
+          <a id="figures-modal-montage" class="btn btn-outline-secondary" target="_blank" rel="noopener">
+            <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> <span data-i18n="links.montage"></span>
+          </a>
+          <a id="figures-modal-screen" class="btn btn-primary">
+            <i class="bi bi-images" aria-hidden="true"></i> <span data-i18n="links.figures_screen"></span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- What ? opens: see shortcuts.js. -->
   <div id="shortcuts-modal" class="modal fade" tabindex="-1" aria-labelledby="shortcuts-title" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">

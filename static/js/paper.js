@@ -294,16 +294,7 @@ const PaperView = {
       holder.appendChild( Dom.el( "p" , { class: "col-12 text-body-secondary mb-0" , text: I18n.get( "paper.figures_none" ) } ) );
       return;
     }
-    shown.forEach( ( figure ) => {
-      const src = "/api/figures/image?key=" + encodeURIComponent( paper.key ) + "&n=" + figure.n;
-      const img = Dom.el( "img" , { class: "figures-img" , attrs: { src: src , loading: "lazy" , alt: ( figure.caption || "" ).slice( 0 , 160 ) } } );
-      if ( figure.w && figure.h ) img.style.aspectRatio = figure.w + " / " + figure.h;
-      holder.appendChild( Dom.el( "div" , { class: "col" , children: [ Dom.el( "div" , { class: "card h-100" , children: [ Dom.el( "div" , { class: "card-body p-2" , children: [
-        Dom.el( "a" , { attrs: { href: src + "&size=full" , target: "_blank" , rel: "noopener" , title: I18n.get( "paper.figures_open" ) } , children: [ img ] } ),
-        Dom.el( "div" , { class: "small text-body-secondary mt-1" , text: I18n.get( "figures.figure_label" ).replace( "{n}" , figure.n ).replace( "{page}" , figure.page || "?" ) } ),
-        Dom.el( "p" , { class: "figures-caption small mb-0" , text: figure.caption || "" } ),
-      ] } ) ] } ) ] } ) );
-    } );
+    shown.forEach( ( figure ) => holder.appendChild( Content.figureCard( paper.key , figure ) ) );
   },
 
   drawLinks( content ) {

@@ -607,6 +607,10 @@ links:
   pdf_title: "Open the PDF from your Zotero library"
   figures: "Figures"
   figures_title: "Show the paper's figures on the Figures screen"
+  # The Figures badge: a dialog of the paper's figures, with a link on to the Figures screen.
+  figures_modal_title: "Show the paper's figures"
+  figures_screen: "Open on the Figures screen"
+  figures_loading: "Loading figures..."
   montage: "Montage"
   montage_title: "Open all the paper's figures in one image (the montage)"
   md: "MD"
