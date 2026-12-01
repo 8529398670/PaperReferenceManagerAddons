@@ -7,7 +7,7 @@ index 5529e08..5a2fdb4 100644
  var injectIncludeSafari = ['reinjectGuard.js', 'browser-polyfill.js'].concat(
  	injectInclude,
 -	['api.js'],
-+	// PRMA Connector: no api.js in pages; Zotero.API calls go to the background (messages.js).
++	// PRMA References: no api.js in pages; Zotero.API calls go to the background (messages.js).
  	['inject/remoteTranslate.js'],
  	['frameMessaging.js'],
  	['historyMonitor.js'],
@@ -16,7 +16,7 @@ index 5529e08..5a2fdb4 100644
  var injectIncludeBrowserExt = ['browser-polyfill.js'].concat(
  	injectInclude,
 -	['api.js'],
-+	// PRMA Connector: no api.js in pages; Zotero.API calls go to the background (messages.js).
++	// PRMA References: no api.js in pages; Zotero.API calls go to the background (messages.js).
  	['inject/remoteTranslate.js'],
  	injectIncludeLast);
  
@@ -27,7 +27,7 @@ index a86bcf5..802afb5 100644
 @@ -1,5 +1,5 @@
  {
 -	"name": "Zotero Connector",
-+	"name": "PRMA Connector",
++	"name": "PRMA References",
  	"manifest_version": 3,
  	"version": "AUTOFILLED",
  	"description": "__MSG_extension_description__",
@@ -80,7 +80,7 @@ index dd291db..fd75bf1 100644
 @@ -1,5 +1,5 @@
  {
 -	"name": "Zotero Connector",
-+	"name": "PRMA Connector",
++	"name": "PRMA References",
  	"manifest_version": 2,
  	"version": "AUTOFILLED",
  	"description": "__MSG_extension_description__",
@@ -154,7 +154,7 @@ index a2deb7e..a560453 100644
                       George Mason University, Fairfax, Virginia, USA
                       http://zotero.org
 -    
-+    Changes for PRMA Connector: Paper Reference Manager.
++    Changes for PRMA References: Paper Reference Manager.
 +
      This file is part of Zotero.
 -    
@@ -179,7 +179,7 @@ index a2deb7e..a560453 100644
  */
  
 +/**
-+ * PRMA Connector: Zotero.API saves to Paper Reference Manager instead of
++ * PRMA References: Zotero.API saves to Paper Reference Manager instead of
 + * zotero.org.
 + *
 + * The connector's "save to server" path (ItemSaver._saveToServer and
@@ -342,7 +342,7 @@ index a2deb7e..a560453 100644
 +	async function request(method, path, body=null, contentType=null) {
 +		let { url, key } = await settings();
 +		if (!url || !key) {
-+			throw new PRMAError("PRMA Connector has no PRMA address or API key yet: set them in the PRMA Connector settings.", 401);
++			throw new PRMAError("PRMA References has no PRMA address or API key yet: set them in the PRMA References settings.", 401);
 +		}
 +		let headers = { Authorization: "Bearer " + key, Accept: "application/json" };
 +		if (contentType) headers["Content-Type"] = contentType;
@@ -414,7 +414,7 @@ index a2deb7e..a560453 100644
 -		}
 +			Zotero.Connector_Browser.openPreferences("general");
 +		} catch (e) {}
-+		throw new Error("Set your PRMA address and API key in the PRMA Connector settings, then save again.");
++		throw new Error("Set your PRMA address and API key in the PRMA References settings, then save again.");
 +	};
 +
 +	this.onAuthorizationComplete = async function() {};
@@ -710,7 +710,7 @@ index 84f1ddb..678f2f5 100644
  	const PASSIVE_METHODS = new Set(['ping', 'getTranslatorCode', 'getTranslators', 'getClientHostnames']);
  	
 -	this.isOnline = (Zotero.isSafari || Zotero.isFirefox) ? false : null;
-+	this.isOnline = false; // PRMA Connector never talks to desktop Zotero
++	this.isOnline = false; // PRMA References never talks to desktop Zotero
  	this.clientVersion = '';
  	this.prefs = {
  		reportActiveURL: true
@@ -718,7 +718,7 @@ index 84f1ddb..678f2f5 100644
  	 *     request was skipped without localhost access, leaving Zotero's status unknown
  	 */
  	this.checkIsOnline = async function({active=false, permissionPromptShown=false}={}, tab=null) {
-+		return false; // PRMA Connector never talks to desktop Zotero
++		return false; // PRMA References never talks to desktop Zotero
  		let hadLocalhostPermission = true;
  		if (Zotero.isSafari && active) {
  			hadLocalhostPermission = await browser.permissions.contains({
@@ -726,8 +726,8 @@ index 84f1ddb..678f2f5 100644
  	 * @param {Function} callback - Function to be called when requests complete.
  	 */
  	this.callMethod = async function(options, data = null, tab = null) {
-+		// PRMA Connector never talks to desktop Zotero
-+		throw new Zotero.Connector.CommunicationError('Connector: PRMA Connector does not use desktop Zotero');
++		// PRMA References never talks to desktop Zotero
++		throw new Zotero.Connector.CommunicationError('Connector: PRMA References does not use desktop Zotero');
  		if (typeof options == 'string') {
  			options = {method: options};
  		}
@@ -748,7 +748,7 @@ index f20b72d..aeac5c4 100644
 -			}
 -  			throw e;
 -		}
-+		// PRMA Connector: always save to PRMA (Zotero.API), never to desktop Zotero.
++		// PRMA References: always save to PRMA (Zotero.API), never to desktop Zotero.
 +		return this._saveToServer(items, attachmentCallback, itemsDoneCallback);
  	},
  	
@@ -824,7 +824,7 @@ index 1bbdb9d..5ce91eb 100644
 +					<p><label><input type="checkbox" data-pref="prma.doiButtons"/>&nbsp;Show Sci-Hub and library buttons for DOIs, and tint papers green (in your PRMA library) or orange (not yet)</label></p>
 +					<p><label style="display:block">Library proxy (your library's EZproxy <code>login?url=</code> prefix; blank for no library button)<br><input type="url" id="prma-proxy" size="45" placeholder="https://login.ezproxy.example.edu/login?url=" autocomplete="off" spellcheck="false"></label> <span id="prma-proxy-status"></span></p>
 +					<p>Changes apply to pages you open or reload afterwards.</p>
-+					<p class="prma-credit">PRMA Connector is built from the <a href="https://github.com/zotero/zotero-connectors" target="_blank">Zotero Connector</a> (GNU AGPL v3): Zotero's translators find each page's metadata and PDF.</p>
++					<p class="prma-credit">PRMA References is built from the <a href="https://github.com/zotero/zotero-connectors" target="_blank">Zotero Connector</a> (GNU AGPL v3): Zotero's translators find each page's metadata and PDF.</p>
  				</div>
  			</div>
  			<div class="group" style="display: none" id="intercept-and-import">
@@ -881,7 +881,7 @@ index 34f949b..126280b 100644
  Zotero_Preferences.General = {
  	init: function() {
  
-+		// PRMA Connector: importing BibTeX/RIS files needs desktop Zotero, so that group stays hidden.
++		// PRMA References: importing BibTeX/RIS files needs desktop Zotero, so that group stays hidden.
  		let elem = document.getElementById('intercept-and-import');
 -		elem.style.display = null;
  		this.mimeTypeHandlingComponent = React.createElement(Zotero_Preferences.Components.MIMETypeHandling, null);
@@ -1309,14 +1309,14 @@ index 5fead43..e56540e 100644
  	},
  	"permissions_siteAccess_message_intro": {
 -		"message": "<p>Zotero Connector requires permission to run on all websites to function properly.</p>"
-+		"message": "<p>PRMA Connector requires permission to run on all websites to function properly.</p>"
++		"message": "<p>PRMA References requires permission to run on all websites to function properly.</p>"
  	},
  	"permissions_siteAccess_message": {
  		"message": "<p>To enable this, change the \"Site Access\" setting to \"On all sites\" in the Extension Preferences page.</p>"
  	},
  	"permissions_siteAccess_message_safari_functionality": {
 -		"message": "<p>For full Zotero Connector functionality, including updating of the save button for each webpage, more reliable saving, and proxy redirection, allow Zotero Connector to run on all websites.</p>"
-+		"message": "<p>For full PRMA Connector functionality, including updating of the save button for each webpage, more reliable saving, and proxy redirection, allow PRMA Connector to run on all websites.</p>"
++		"message": "<p>For full PRMA References functionality, including updating of the save button for each webpage, more reliable saving, and proxy redirection, allow PRMA References to run on all websites.</p>"
  	},
  	"permissions_siteAccess_message_safari": {
  		"message": "<p>To enable this, open Safari Settings, select <b>Websites</b> at the top, select <b>$1</b> in the sidebar, and change the <b>For other websites</b> option to <b>Allow</b>.</p>",
@@ -1324,7 +1324,7 @@ index 5fead43..e56540e 100644
  	},
  	"permissions_siteAccess_message_localhost_required": {
 -		"message": "<p>To communicate with Zotero, Zotero Connector requires access to <b>127.0.0.1</b>, an address that refers to your own computer.</p>"
-+		"message": "<p>PRMA Connector requires access to your PRMA server.</p>"
++		"message": "<p>PRMA References requires access to your PRMA server.</p>"
  	},
  	"permissions_siteAccess_message_repo_required": {
 -		"message": "<p>Access to <b>repo.zotero.org</b> is required to download translators when Zotero is unavailable.</p>"
@@ -1341,7 +1341,7 @@ index 5fead43..e56540e 100644
  	},
  	"permissions_siteAccess_message_allHosts_nativePrompt_safari": {
 -		"message": "<p>For full Zotero Connector functionality, including updating of the save button for each webpage, more reliable saving, and proxy redirection, allow Zotero Connector to run on all websites by checking <b>Remember for other websites</b> in the same dialog.</p>",
-+		"message": "<p>For full PRMA Connector functionality, including updating of the save button for each webpage, more reliable saving, and proxy redirection, allow PRMA Connector to run on all websites by checking <b>Remember for other websites</b> in the same dialog.</p>",
++		"message": "<p>For full PRMA References functionality, including updating of the save button for each webpage, more reliable saving, and proxy redirection, allow PRMA References to run on all websites by checking <b>Remember for other websites</b> in the same dialog.</p>",
  		"description": "All-websites recommendation shown when Safari's own permission dialog is expected to follow"
  	},
  	"permissions_siteAccess_message_saveToServer": {

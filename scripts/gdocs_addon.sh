@@ -6,7 +6,7 @@
 #   scripts/gdocs_addon.sh push
 #
 # The add-on carries no PRMA address: each person enters their own, with an
-# API key, in Extensions → PRMA Citations → Style & settings. The build adds
+# API key, in Extensions → PRMA References → Style & settings. The build adds
 # Strings.js (config/language.yaml's gdocs block, as STRINGS) to the source.
 # "push" needs clasp signed in and gdocs-addon/.clasp.json naming the
 # project (rootDir "build"); see gdocs-addon/README.md.

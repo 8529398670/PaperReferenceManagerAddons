@@ -1,4 +1,4 @@
-// PRMA Citations for Google Docs: the connection, the text, and the server
+// PRMA References for Google Docs: the connection, the text, and the server
 // functions the add-on's pages call through google.script.run.
 //
 // Everyone runs their own Paper Reference Manager, so the add-on carries no

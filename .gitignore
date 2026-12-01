@@ -82,6 +82,6 @@ $RECYCLE.BIN/
 gdocs-addon/.clasp.json
 gdocs-addon/.firebase/
 
-# PRMA Connector: upstream Zotero Connector checkout and the AMO signing key
+# PRMA References: upstream Zotero Connector checkout and the AMO signing key
 .build/
 browser-connector/amo-key

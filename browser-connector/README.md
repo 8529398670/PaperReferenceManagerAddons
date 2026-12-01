@@ -1,12 +1,12 @@
-# PRMA Connector (browser extension)
+# PRMA References (browser extension)
 
-PRMA Connector saves the paper on the page you are reading to Paper Reference Manager. It works in Chrome (and other Chromium browsers) and Firefox. You don't need desktop Zotero.
+PRMA References saves the paper on the page you are reading to Paper Reference Manager. It works in Chrome (and other Chromium browsers) and Firefox. You don't need desktop Zotero.
 
 It is the [Zotero Connector](https://github.com/zotero/zotero-connectors) with one change: papers go to PRMA instead of desktop Zotero or zotero.org. So it finds things the way Zotero does. Zotero's site translators (about 700, kept up to date from Zotero's translator repository) read each page's metadata, DOI and PDF link. That includes Google Scholar and other result lists, where you pick the papers to save. The PDF is downloaded with your browser's cookies, so papers you can open through a library proxy or subscription are saved too.
 
 ## Install
 
-Download the files from the latest **PRMA Connector** release: https://github.com/8529398670/PaperReferenceManagerAddons/releases (or build them yourself, see below).
+Download the files from the latest **PRMA References** release: https://github.com/8529398670/PaperReferenceManagerAddons/releases (or build them yourself, see below).
 
 **Chrome, Edge, Brave:**
 1. Unzip `prma-connector-chrome.zip`, or use the `dist/prma-connector-chrome/` folder.
@@ -34,7 +34,7 @@ Which library it goes to is decided by PRMA, the same way as for the Zotero plug
 
 ## Google Docs button
 
-If you use PRMA's Google Docs add-on (`gdocs-addon/`), the extension adds a PRMA button to the Docs toolbar, after **Clear formatting**. It also adds a shortcut, Ctrl+Alt+C (Ctrl+Option+C on a Mac). Both open **Extensions → PRMA Citations → Add/Edit citation** for you. Right-click the button to pick another shortcut. It only clicks through the Docs menus: it reads nothing from the document and sends nothing anywhere.
+If you use PRMA's Google Docs add-on (`gdocs-addon/`), the extension adds a PRMA button to the Docs toolbar, after **Clear formatting**. It also adds a shortcut, Ctrl+Alt+C (Ctrl+Option+C on a Mac). Both open **Extensions → PRMA References → Add/Edit reference** for you. Right-click the button to pick another shortcut. It only clicks through the Docs menus: it reads nothing from the document and sends nothing anywhere.
 
 It is the same code as `userscripts/prma-docs.user.js`, so with the extension installed you don't need Tampermonkey for it. If both are installed, only one button appears.
 
@@ -87,7 +87,7 @@ All of it is in `patches/prma.patch`:
 - `itemSaver.js` and `connector.js` always take the connector's "save to server" path and never call desktop Zotero on `127.0.0.1:23119`.
 - `messages.js` and `gulpfile.js` make pages ask the background script for every save. Pages never get the key.
 - The settings page has the PRMA address, key and Test connection in place of the zotero.org sign-in. Zotero-desktop-only options are hidden.
-- The manifests and English strings say PRMA Connector, with its own Firefox id. The Google Docs integration is removed (PRMA has its own Google Docs add-on).
+- The manifests and English strings say PRMA References, with its own Firefox id. The Google Docs integration is removed (PRMA has its own Google Docs add-on).
 - `zotero_config.js` sets `CLIENT_NAME` to `PRMA`, so the toolbar tooltip, context menu and save window say "Save to PRMA" and "Saving to PRMA". Messages about desktop Zotero, zotero.org and Zotero's forums are reworded for PRMA, and the save window's error messages no longer link to zotero.org.
 - Nothing is sent to zotero.org: reporting broken translators is off by default and hidden, and the settings page no longer offers to submit error reports or debug output. Translators still come from `repo.zotero.org`.
 
@@ -100,4 +100,4 @@ All of it is in `patches/prma.patch`:
 
 ## License
 
-The Zotero Connector is free software under the GNU Affero General Public License v3, and so is PRMA Connector. Each build includes the license as `COPYING`. The source is this folder plus the upstream commit in `UPSTREAM`.
+The Zotero Connector is free software under the GNU Affero General Public License v3, and so is PRMA References. Each build includes the license as `COPYING`. The source is this folder plus the upstream commit in `UPSTREAM`.

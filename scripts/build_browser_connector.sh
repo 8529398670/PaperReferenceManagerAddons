@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build PRMA Connector, the browser extension (browser-connector/), for
+# Build PRMA References, the browser extension (browser-connector/), for
 # Chrome and Firefox.
 #
 #   scripts/build_browser_connector.sh          build

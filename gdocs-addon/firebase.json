@@ -1,7 +1,11 @@
 {
   "hosting": {
+    "site": "prma-references",
     "public": "site",
     "cleanUrls": false,
-    "ignore": ["firebase.json", "**/.*"]
+    "ignore": [
+      "firebase.json",
+      "**/.*"
+    ]
   }
 }

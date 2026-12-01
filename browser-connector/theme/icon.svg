@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- PRMA Connector's icon: static/icon.svg in PRMA's WSU colors (green, gold, a
+  <!-- PRMA References' icon: static/icon.svg in PRMA's WSU colors (green, gold, a
        light leaf). scripts/build_browser_connector.sh renders the extension's icons
        from this and icon-small.svg; the app's own icons stay static/icon.svg. -->
   <rect width="64" height="64" rx="14" fill="#046a38"/>

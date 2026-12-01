@@ -1,4 +1,4 @@
-// PRMA Connector: the few userscript-manager calls that
+// PRMA References: the few userscript-manager calls that
 // userscripts/doi-button.user.js uses, so the extension can run that file as a
 // content script with no Tampermonkey. Loaded just before it.
 //

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PRMA DOI Button
 // @namespace    prma
-// @version      1.1.1
+// @version      1.1.2
 // @description  Sci-Hub and library-proxy buttons for every DOI on paper and search pages, and green/orange highlighting for papers already in your PRMA library. Set your PRMA address and API key from the userscript menu: "PRMA settings".
 // @match        *://*/*
 // @grant        GM.xmlHttpRequest
@@ -27,7 +27,7 @@
 //      recolors in place without a reload,
 //   5. on Web of Science result lists, outlines records you have opened before.
 //
-// PRMA Connector (browser-connector/) ships this same file as a content script,
+// PRMA References (browser-connector/) ships this same file as a content script,
 // with browser-connector/prma-gm-shim.js standing in for the userscript manager,
 // so people with the extension don't need Tampermonkey. There the PRMA address
 // and API key are the extension's own, and its Options page also sets the library
@@ -52,7 +52,7 @@
   if ( document.documentElement.hasAttribute( "data-prma-doi-button" ) ) return;
   document.documentElement.setAttribute( "data-prma-doi-button" , "" );
 
-  // True inside PRMA Connector (prma-gm-shim.js), false under a userscript manager.
+  // True inside PRMA References (prma-gm-shim.js), false under a userscript manager.
   const IN_EXTENSION = typeof GM !== "undefined" && GM.prmaConnector === true;
 
   /* ======================================================================
@@ -911,7 +911,7 @@
           <label for="key">API key</label>
           <input id="key" name="key" type="password" autocomplete="off" spellcheck="false">
           <small>Make one on PRMA's API keys screen; a user key is enough. Both are kept only in
-            ${ IN_EXTENSION ? "PRMA Connector's settings (the same as on its Options page)" : "this browser's userscript storage" }.</small>
+            ${ IN_EXTENSION ? "PRMA References' settings (the same as on its Options page)" : "this browser's userscript storage" }.</small>
           <label for="proxy">Library proxy</label>
           <input id="proxy" name="proxy" autocomplete="off" spellcheck="false">
           <small>Your library's EZproxy <code>login?url=</code> prefix. Leave blank for no library button.</small>
@@ -988,7 +988,7 @@
    * ==================================================================== */
 
   ( async function start () {
-    // Inside PRMA Connector the Options page can turn the buttons off. Then
+    // Inside PRMA References the Options page can turn the buttons off. Then
     // step aside, so a userscript copy (if any) can still run.
     if ( IN_EXTENSION && ( await GM.getValue( "doiButtons" , true ) ) === false ) {
       document.documentElement.removeAttribute( "data-prma-doi-button" );

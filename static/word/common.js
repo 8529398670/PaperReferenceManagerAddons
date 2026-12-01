@@ -1,4 +1,4 @@
-// PRMA Citations for Word: what the ribbon commands, the pane and the picker
+// PRMA References for Word: what the ribbon commands, the pane and the picker
 // share. One Office.js add-in for Word on Mac, Windows and the web.
 //
 // The document model:

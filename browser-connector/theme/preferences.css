@@ -1,5 +1,5 @@
 /*
-  PRMA Connector theme for the Options page. scripts/build_browser_connector.sh
+  PRMA References theme for the Options page. scripts/build_browser_connector.sh
   appends this to upstream's preferences/preferences.css, so these rules win.
   Colors are PRMA's WSU theme (static/js/theme.js ThemePalettes.wsu).
 */
@@ -23,7 +23,7 @@ body {
 
 /* Header bar across the top (the icon is body::after). */
 body::before {
-	content: "PRMA Connector";
+	content: "PRMA References";
 	position: fixed;
 	left: 0;
 	right: 0;

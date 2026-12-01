@@ -1,4 +1,4 @@
-# PRMA Forwarder (Zotero plugin)
+# PRMA References (Zotero plugin)
 
 This plugin sends each new paper in desktop Zotero to Paper Reference Manager. Papers can come from the Zotero Connector in the browser, an import, Add Item by Identifier, or anything else. PRMA stores the paper in a ZoteroWebDAV library, and it is searchable in PRMA seconds later.
 
@@ -9,12 +9,12 @@ It works with Zotero 7 through 10.
 1. Build it: `scripts/build_zotero_plugin.sh` writes `dist/prma-zotero.xpi`.
 2. Install it in Zotero: **Tools → Plugins**, gear menu, **Install Plugin From File…**, then pick the `.xpi`.
 3. Make an API key in PRMA: **Account → API keys**. A user key is enough when you have your own library (see below).
-4. In Zotero, open **Tools → PRMA Forwarder Settings…**. Set the address (default `http://127.0.0.1:25620`) and paste the key.
+4. In Zotero, open **Tools → PRMA References Settings…**. Set the address (default `http://127.0.0.1:25620`) and paste the key.
 5. Press **Test connection**. It says which library your papers will go to.
 
 ## Changing the address or key later
 
-Open **Tools → PRMA Forwarder Settings…** at any time. It opens Zotero's settings at the **PRMA Forwarder** pane (also listed at the bottom of the left side of **Zotero → Settings…**). Edit the address or paste a new key; changes save as you type. Press **Test connection** to check them.
+Open **Tools → PRMA References Settings…** at any time. It opens Zotero's settings at the **PRMA References** pane (also listed at the bottom of the left side of **Zotero → Settings…**). Edit the address or paste a new key; changes save as you type. Press **Test connection** to check them.
 
 ## What it does
 

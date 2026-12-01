@@ -1,4 +1,4 @@
-// The Add/Edit Citation dialog. Empty search: the papers added to the
+// The Add/Edit Reference dialog. Empty search: the papers added to the
 // library most recently. Typing searches the library. Clicking a paper adds
 // it to the citation; Enter (or Insert) sends the keys back to commands.js.
 // When the document has no style yet, the style is picked here first.

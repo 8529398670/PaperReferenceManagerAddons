@@ -51,7 +51,7 @@ const Commands = {
     } );
   },
 
-  // Add/Edit Citation: the picker, with the style step first when the
+  // Add/Edit Reference: the picker, with the style step first when the
   // document has none, then place the citation and render the document.
   async addCitation( event ) {
     await Prma.loadText();

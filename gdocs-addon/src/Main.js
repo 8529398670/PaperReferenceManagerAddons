@@ -1,4 +1,4 @@
-// PRMA Citations for Google Docs: the Extensions menu and its commands.
+// PRMA References for Google Docs: the Extensions menu and its commands.
 // An Editor add-on: onOpen runs before the person has authorised anything,
 // so the menu's labels come from the bundled STRINGS, never from PRMA.
 // Everything that needs PRMA opens a page (picker, sidebar, progress
@@ -21,7 +21,7 @@ function onInstall( e ) {
 
 function alert_( error ) {
   const message = error && error.message ? error.message : String( error || "" );
-  DocumentApp.getUi().alert( t_( "menu.name" ) || "PRMA Citations" , message , DocumentApp.getUi().ButtonSet.OK );
+  DocumentApp.getUi().alert( t_( "menu.name" ) || "PRMA References" , message , DocumentApp.getUi().ButtonSet.OK );
 }
 
 // Data for a page, as JSON that is safe inside a <script> element.
@@ -33,7 +33,7 @@ function include_( name ) {
   return HtmlService.createHtmlOutputFromFile( name ).getContent();
 }
 
-// Add/Edit citation: the picker, with the style step first when the
+// Add/Edit reference: the picker, with the style step first when the
 // document has none. The picker inserts and renders through insertCitation.
 function menuAddCitation() {
   try {

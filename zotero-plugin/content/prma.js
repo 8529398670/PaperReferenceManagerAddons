@@ -1,4 +1,4 @@
-/* PRMA Forwarder: sends new papers to Paper Reference Manager.
+/* PRMA References: sends new papers to Paper Reference Manager.
  *
  * A paper added to the user library (by the Zotero Connector, an import, a
  * DOI lookup...) is sent once it has settled: no new attachments or notes for
@@ -89,7 +89,7 @@
         src: this.rootURI + "preferences.xhtml",
         scripts: [this.rootURI + "preferences.js"],
         id: PANE_ID,
-        label: "PRMA Forwarder",
+        label: "PRMA References",
         image: this.rootURI + "content/icons/icon-48.png",
       });
       this.observerID = Zotero.Notifier.registerObserver(
@@ -126,12 +126,12 @@
       menu.appendChild(separator);
       menu.appendChild(item);
 
-      // Tools → PRMA Forwarder Settings… opens the settings pane directly.
+      // Tools → PRMA References Settings… opens the settings pane directly.
       const tools = doc.getElementById("menu_ToolsPopup");
       if (tools && !doc.getElementById(TOOLS_MENU_ID)) {
         const settings = doc.createXULElement("menuitem");
         settings.id = TOOLS_MENU_ID;
-        settings.setAttribute("label", "PRMA Forwarder Settings…");
+        settings.setAttribute("label", "PRMA References Settings…");
         settings.addEventListener("command", () => this.openSettings());
         tools.appendChild(settings);
       }
@@ -287,7 +287,7 @@
     // onlyFiles: a Set of attachment keys whose files to upload; null uploads every file.
     async send(item, onlyFiles = null) {
       if (!this.baseURL() || !this.apiKey()) {
-        throw new Error("Set PRMA's address and an API key under Tools → PRMA Forwarder Settings.");
+        throw new Error("Set PRMA's address and an API key under Tools → PRMA References Settings.");
       }
       if (this.sending.has(item.key)) return;
       this.sending.add(item.key);
@@ -397,7 +397,7 @@
       }
       if (!response.ok) {
         const why = data.error || `HTTP ${response.status}`;
-        if (response.status === 401) throw new Error("PRMA refused the API key: check it under Tools → PRMA Forwarder Settings.");
+        if (response.status === 401) throw new Error("PRMA refused the API key: check it under Tools → PRMA References Settings.");
         throw new Error(why.endsWith(".") ? why : why + ".");
       }
       return data;

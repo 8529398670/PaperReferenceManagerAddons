@@ -127,7 +127,7 @@ class WordAddinTest(LibraryCase):
         ns = {"o": "http://schemas.microsoft.com/office/appforoffice/1.1"}
         self.assertEqual(root.find("o:DefaultSettings/o:SourceLocation", ns).get("DefaultValue"), "https://localhost:25643/word/pane.html")
         self.assertIn(b'FunctionName>addCitation<', response.content)
-        self.assertIn(b'DefaultValue="Add/Edit Citation"', response.content)
+        self.assertIn(b'DefaultValue="Add/Edit Reference"', response.content)
         # A Host that is not a host name is not echoed into the manifest.
         response = self.client.get("/word/manifest.xml", headers={"host": 'evil"><x'})
         self.assertNotIn(b"evil", response.content)

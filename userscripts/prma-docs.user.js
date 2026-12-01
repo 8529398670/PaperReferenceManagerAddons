@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         PRMA Citations: Google Docs toolbar button and shortcut
+// @name         PRMA References: Google Docs toolbar button and shortcut
 // @namespace    prma
-// @version      1.5.0
-// @description  Adds a PRMA citation button to the Google Docs toolbar and a keyboard shortcut (Ctrl+Alt+C by default; right-click the button to change it) that open the PRMA Citations add-on's "Add/Edit citation".
+// @version      1.5.1
+// @description  Adds a PRMA citation button to the Google Docs toolbar and a keyboard shortcut (Ctrl+Alt+C by default; right-click the button to change it) that open the PRMA References add-on's "Add/Edit reference".
 // @match        https://docs.google.com/document/*
 // @grant        none
 // @updateURL    https://raw.githubusercontent.com/8529398670/PaperReferenceManagerAddons/master/userscripts/prma-docs.user.js
@@ -11,13 +11,13 @@
 // @noframes
 // ==/UserScript==
 
-// The PRMA Citations add-on (gdocs-addon/) is an Editor add-on, which can only
+// The PRMA References add-on (gdocs-addon/) is an Editor add-on, which can only
 // live under Extensions. This script gives it a toolbar button and a shortcut
-// by opening Extensions -> PRMA Citations -> Add/Edit citation for you, the
+// by opening Extensions -> PRMA References -> Add/Edit reference for you, the
 // way a mouse would. It sends nothing anywhere and reads nothing from the
 // document. If Google renames the menus, change the labels below.
 //
-// PRMA Connector (browser-connector/) ships this same file as a content
+// PRMA References (browser-connector/) ships this same file as a content
 // script, so people with the extension don't need a userscript manager.
 // This copy stays for people who use the add-on without the extension.
 // If both run, the first one to start marks the page and the other stops.
@@ -30,8 +30,13 @@
 
   const LABELS = {
     extensions: "Extensions" ,
-    addon: "PRMA Citations" ,
-    cite: "Add/Edit citation" ,
+    addon: "PRMA References" ,
+    // The add-on's earlier name, which the published version shows until a
+    // version with the new name is approved.
+    addon_old: "PRMA Citations" ,
+    cite: "Add/Edit reference" ,
+    // The published add-on still shows the old command name.
+    cite_old: "Add/Edit citation" ,
   };
   // The default shortcut is Ctrl+Alt+C (Ctrl+Option+C on a Mac). Right-click
   // the PRMA button to record another one; it is kept in this browser's
@@ -113,11 +118,11 @@
       const menu = findExtensionsMenu();
       if ( !menu ) throw new Error( "The Extensions menu was not found." );
       press( menu );
-      const addon = await waitFor( function () { return findMenuItem( LABELS.addon ); } ).catch( function () {
+      const addon = await waitFor( function () { return findMenuItem( LABELS.addon ) || findMenuItem( LABELS.addon_old ); } ).catch( function () {
         throw new Error( "\"" + LABELS.addon + "\" is not under Extensions in this document." + shownItems() );
       } );
       press( addon );
-      const cite = await waitFor( function () { return findMenuItem( LABELS.cite ); } ).catch( function () {
+      const cite = await waitFor( function () { return findMenuItem( LABELS.cite ) || findMenuItem( LABELS.cite_old ); } ).catch( function () {
         throw new Error( "\"" + LABELS.cite + "\" did not appear under " + LABELS.addon + "." + shownItems() );
       } );
       press( cite );

@@ -1,4 +1,4 @@
-# PRMA Citations (Google Docs add-on)
+# PRMA References (Google Docs add-on)
 
 Cite papers from your Paper Reference Manager library while you write in Google Docs, and build the bibliography from them. It does what the Word add-in (`word-addin/README.md`) does, in the same way. Citations are rendered by the same `POST /api/cite/document` call and the same CSL styles in `config/citation-styles/`.
 
@@ -6,11 +6,11 @@ It is a Google Workspace **Editor add-on**. It carries no PRMA address: each per
 
 ## Using it
 
-The add-on adds **Extensions → PRMA Citations** to Google Docs:
+The add-on adds **Extensions → PRMA References** to Google Docs:
 
-- **Add/Edit citation.** The first time in a document, it asks for the citation style. The style is saved with the document, and everyone who uses the add-on on it shares that style. Then a picker opens on the papers you added most recently. Type to search by title, author or DOI. Click papers to add them to the citation, then press Enter. To edit a citation, put the cursor inside it (or just after it) first.
+- **Add/Edit reference.** The first time in a document, it asks for the citation style. The style is saved with the document, and everyone who uses the add-on on it shares that style. Then a picker opens on the papers you added most recently. Type to search by title, author or DOI. Click papers to add them to the citation, then press Enter. To edit a citation, put the cursor inside it (or just after it) first.
 - **Insert bibliography.** Puts the bibliography at the cursor, in its own paragraph. If the document already has one, it brings it up to date.
-- **Refresh citations.** Renders every citation and the bibliography again. It also lists papers that could not be cited. Press it after moving or deleting citations, so numbered styles renumber.
+- **Refresh references.** Renders every citation and the bibliography again. It also lists papers that could not be cited. Press it after moving or deleting citations, so numbered styles renumber.
 - **Style & settings.** Opens a sidebar where you change the style (everything re-renders), refresh, and connect to PRMA.
 
 Notes:
@@ -25,7 +25,7 @@ Notes:
 ## Connecting
 
 1. Make an API key in your PRMA under **Account → API keys**. A user key is enough.
-2. In Google Docs, open **Extensions → PRMA Citations → Style & settings**.
+2. In Google Docs, open **Extensions → PRMA References → Style & settings**.
 3. Enter your PRMA's address, the https address you open it at, with nothing after the host name or port. Paste the key.
 4. Press **Save**, then **Test connection**.
 
@@ -47,7 +47,7 @@ The code is in `gdocs-addon/src/`. `scripts/gdocs_addon.sh` builds it into `gdoc
 3. Create the Apps Script project. This writes `gdocs-addon/.clasp.json`, which is not committed:
 
    ```bash
-   cd gdocs-addon && npx @google/clasp create --type standalone --title "PRMA Citations" --rootDir build
+   cd gdocs-addon && npx @google/clasp create --type standalone --title "PRMA References" --rootDir build
    ```
 
 4. Build and upload:
@@ -60,7 +60,7 @@ After a change, run `scripts/gdocs_addon.sh push` again.
 
 ### Trying it yourself (test deployment)
 
-In the Apps Script editor (`npx @google/clasp open`), go to **Deploy → Test deployments → Editor add-on**. Add a test with "Installed and enabled" and pick a Google Doc, then press **Execute**. The doc opens with **Extensions → PRMA Citations**. The first command asks you to authorise the add-on. A test deployment works only for you, and only on the doc you picked.
+In the Apps Script editor (`npx @google/clasp open`), go to **Deploy → Test deployments → Editor add-on**. Add a test with "Installed and enabled" and pick a Google Doc, then press **Execute**. The doc opens with **Extensions → PRMA References**. The first command asks you to authorise the add-on. A test deployment works only for you, and only on the doc you picked.
 
 ### Letting other people use it (Marketplace listing)
 
@@ -71,7 +71,7 @@ A publisher with a consumer @gmail.com account can only publish with **Public** 
 The publishing account is banjo.kazooie.2955@gmail.com, and the Cloud project is `prma-citations`.
 
 1. **Cloud project.** In the Apps Script editor, go to **Project Settings → Google Cloud Platform project** and switch the script to the `prma-citations` project's number.
-2. **Website.** The home page, privacy policy and terms are in `gdocs-addon/site/` and are hosted by Firebase Hosting at https://prma-citations.web.app/. To publish a change, run this from `gdocs-addon/`:
+2. **Website.** The home page, privacy policy and terms are in `gdocs-addon/site/` and are hosted by Firebase Hosting at https://prma-references.web.app/. To publish a change, run this from `gdocs-addon/`:
 
    ```bash
    npx firebase-tools deploy --only hosting --project prma-citations
@@ -79,8 +79,8 @@ The publishing account is banjo.kazooie.2955@gmail.com, and the Cloud project is
 
 3. **Google Auth Platform.** In the Cloud project, set up the branding and audience:
    - User type **External**.
-   - App home page https://prma-citations.web.app/, privacy policy https://prma-citations.web.app/privacy.html, terms https://prma-citations.web.app/terms.html.
-   - Authorized domain `prma-citations.web.app`.
+   - App home page https://prma-references.web.app/, privacy policy https://prma-references.web.app/privacy.html, terms https://prma-references.web.app/terms.html.
+   - Authorized domain `prma-references.web.app`.
    - Add the two scopes from `src/appsscript.json`: `documents` and `script.container.ui`.
 4. **OAuth verification.** The `documents` scope is sensitive, so the app must be verified before the listing can be approved. Google checks the brand (name, logo, domains) and then reviews the sensitive scope. The review needs a demo video and a justification for each scope. Both are in `gdocs-addon/listing/listing.md` (sections "OAuth verification justification" and "Demo video script"). While it is unverified, people see an "unverified app" warning when they authorise it.
 5. **Marketplace SDK app configuration.** Enable the **Google Workspace Marketplace SDK**. Under **App Configuration**, choose **Editor add-on → Docs add-on**, and give it the script ID and the version number of a deployment. Make the deployment with **Deploy → New deployment → Add-on** in the Apps Script editor.
@@ -93,7 +93,7 @@ After approval, share the listing's link. Each person installs it from there and
 
 - **Who calls PRMA.** The calls to PRMA come from the add-on's pages (the picker, the sidebar, and a small progress dialog), in the person's browser. Apps Script does not make them.
   - Apps Script could only reach addresses fixed in the published add-on's manifest (`urlFetchWhitelist`), and here every person has their own PRMA.
-  - So the menu's **Refresh citations** and **Insert bibliography** open a small dialog that does the work and closes itself.
+  - So the menu's **Refresh references** and **Insert bibliography** open a small dialog that does the work and closes itself.
 - **What PRMA allows.** PRMA lets those pages in with one narrow CORS rule (`GdocsCors` in `app/core/middleware.py`):
   - only Google's add-on page origin (`https://…-script.googleusercontent.com`);
   - only the six read-only routes the add-on uses;
@@ -115,4 +115,4 @@ After approval, share the listing's link. Each person installs it from there and
 
 ## Website
 
-A small static website for the add-on (home page, privacy policy, terms of service and support links, as needed for Google OAuth verification and the Marketplace listing) is in `gdocs-addon/site/`. It is served from Firebase Hosting at https://prma-citations.web.app/. Its pages link to each other with relative links only.
+A small static website for the add-on (home page, privacy policy, terms of service and support links, as needed for Google OAuth verification and the Marketplace listing) is in `gdocs-addon/site/`. It is served from Firebase Hosting at https://prma-references.web.app/. Its pages link to each other with relative links only.

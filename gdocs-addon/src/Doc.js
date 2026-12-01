@@ -1,4 +1,4 @@
-// PRMA Citations for Google Docs: reading and writing the document.
+// PRMA References for Google Docs: reading and writing the document.
 //
 // The document model, the same as the Word add-in's (static/word/common.js)
 // with named ranges in place of content controls:

@@ -1,4 +1,4 @@
-# PRMA Citations (Word add-in)
+# PRMA References (Word add-in)
 
 Cite papers from your Paper Reference Manager library while you write in Word, and build the bibliography from them. It does what Zotero's Word plugin does, without Zotero.
 
@@ -8,7 +8,7 @@ One add-in works in Word for Mac, Word for Windows and Word on the web. PRMA ser
 
 The add-in adds a **PRMA** group to Word's **Home** tab:
 
-- **Add/Edit Citation.** The first time in a document, it asks for the citation style. The style is saved in the document, so it travels with the file. Then a picker opens on the papers you added most recently. Type to search by title, author or DOI. Click papers to add them to the citation (several make one citation, such as "(Adams, 2019; Brown, 2018)"), then press Enter. With the cursor in an existing citation, the picker opens with its papers, so you can add or remove some.
+- **Add/Edit Reference.** The first time in a document, it asks for the citation style. The style is saved in the document, so it travels with the file. Then a picker opens on the papers you added most recently. Type to search by title, author or DOI. Click papers to add them to the citation (several make one citation, such as "(Adams, 2019; Brown, 2018)"), then press Enter. With the cursor in an existing citation, the picker opens with its papers, so you can add or remove some.
 - **Bibliography.** Puts the bibliography at the cursor, in its own paragraph. If the document already has one, it brings it up to date.
 - **Refresh.** Renders every citation and the bibliography again. Adding or editing a citation refreshes on its own. Press Refresh after moving or deleting citations, so numbered styles renumber.
 - **Style & Settings.** Opens a pane where you change the document's style (everything re-renders), refresh, see papers that could not be cited, and connect to PRMA.

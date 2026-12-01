@@ -1,4 +1,4 @@
-// PRMA Connector: background side of prma-gm-shim.js, for the DOI buttons
+// PRMA References: background side of prma-gm-shim.js, for the DOI buttons
 // (userscripts/doi-button.user.js) running as a content script.
 //
 // Messages are objects with prmaGm: true. Zotero's own messages are arrays and

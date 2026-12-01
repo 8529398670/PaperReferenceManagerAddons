@@ -24,7 +24,7 @@ from app.routes.helpers import get_config
 # Fixed for good: Word knows an add-in by this id, so a new one would install
 # beside the old instead of replacing it.
 ADDIN_ID = "7c99597d-21df-426d-8afa-f0cf6e37beba"
-ADDIN_VERSION = "1.0.0.0"
+ADDIN_VERSION = "1.0.1.0"
 HOST = re.compile(r"^[A-Za-z0-9.-]+(:\d{1,5})?$|^\[[0-9A-Fa-f:.]+\](:\d{1,5})?$")
 
 TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
