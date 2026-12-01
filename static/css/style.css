@@ -1211,6 +1211,10 @@ body.data-table-dragging, body.data-table-dragging * { cursor: col-resize !impor
 .figures-card.is-picked { border-color: var(--bs-primary); box-shadow: 0 0 0 2px var(--bs-primary); }
 .figures-caption { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; margin-top: 0.25rem; }
 .figures-caption mark { padding: 0 0.1em; }
+/* The figures dialog (Content.showFigures) takes the window's full height,
+   whatever the number of figures, so the grid scrolls inside it. */
+.figures-modal-dialog { height: calc(100% - var(--bs-modal-margin) * 2); }
+.figures-modal-dialog .modal-content { height: 100%; }
 .figures-sentinel { height: 1px; }
 
 /* The Code screen (static/js/code.js): a repository's description is kept to
