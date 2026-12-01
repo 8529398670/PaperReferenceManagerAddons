@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PRMA DOI Button
 // @namespace    prma
-// @version      1.0.0
+// @version      1.0.1
 // @description  Sci-Hub and library-proxy buttons for every DOI on paper and search pages, and green/orange highlighting for papers already in your PRMA library. Set your PRMA address and API key from the userscript menu: "PRMA settings".
 // @match        *://*/*
 // @grant        GM.xmlHttpRequest
@@ -30,6 +30,13 @@
 // Settings (PRMA address, API key, library proxy) are kept in the userscript manager's
 // storage for this browser, never in this file. Open them from the userscript menu
 // ("PRMA settings") or by clicking the status badge.
+//
+// The first request to your PRMA server makes the userscript manager ask whether
+// this script may reach that domain (Tampermonkey: "A userscript wants to access a
+// cross-origin resource"). Choose "Always allow domain": it allows only your PRMA
+// server and is remembered. "Allow once" would ask again on every page, and any
+// "forbid" choice stops the highlighting until you undo it in the script's
+// Settings tab (XHR security / connect whitelist).
 
 ( function () {
   "use strict";
@@ -873,7 +880,8 @@
         input { box-sizing: border-box; width: 100%; padding: 7px 9px; font: inherit;
                 border: 1px solid #bbb; border-radius: 6px; }
         small { display: block; color: #555; margin-top: 4px; }
-        .status { min-height: 20px; margin-top: 14px; }
+        .tip  { margin: 14px 0 0; padding: 8px 10px; background: #eff6ff; border-radius: 6px; color: #1e3a8a; }
+        .status { min-height: 20px; margin-top: 10px; }
         .ok { color: #15803d; } .bad { color: #b91c1c; }
         .row  { display: flex; gap: 8px; margin-top: 12px; }
         .row .grow { flex: 1; }
@@ -893,6 +901,8 @@
           <label for="proxy">Library proxy</label>
           <input id="proxy" name="proxy" autocomplete="off" spellcheck="false">
           <small>Your library's EZproxy <code>login?url=</code> prefix. Leave blank for no library button.</small>
+          <p class="tip">After you click Test, your userscript manager may ask whether this script
+            can reach your PRMA server. Choose <b>Always allow domain</b>.</p>
           <div class="status" role="status"></div>
           <div class="row">
             <button type="button" data-act="test">Test</button>
@@ -935,7 +945,8 @@
         say( `Connected: ${ v.papers } papers in the library.` , "ok" );
       } catch ( e ) {
         say( e.kind === "key" ? "PRMA rejected that API key." :
-          e.kind === "unreachable" ? "Couldn't reach PRMA at that address." : e.message , "bad" );
+          e.kind === "unreachable" ? "Couldn't reach PRMA at that address. If your userscript manager " +
+            "was told to forbid it, allow the domain in this script's Settings tab." : e.message , "bad" );
       }
     } );
 
