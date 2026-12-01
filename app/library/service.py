@@ -18,6 +18,7 @@ from app.core import graceful, sse
 from app.core.config import Config
 from app.core.config_live import Holder
 from app.library.catalogue import Catalogue
+from app.library.native import NativeLibrary, create as create_native
 from app.library.remote import Remote, RemoteLibrary
 from app.library.zotero import Library
 from app.models.user_library import Source, server_source
@@ -56,12 +57,24 @@ def open_remote(source: Source, folder: Path, poll_seconds: int, remote: Remote 
     return library
 
 
-def make_library(cfg: Config) -> Library | RemoteLibrary:
+def open_native(store: Any, library_id: str, folder: Path) -> NativeLibrary:
+    """A library this server keeps (app/library/native.py), made empty the
+    first time."""
+    create_native(store, library_id)
+    return NativeLibrary(store, library_id, folder)
+
+
+def make_library(cfg: Config, store: Any = None) -> Library | RemoteLibrary | NativeLibrary:
     """library.source picks where the server's papers come from: none (the
-    default) has the server read no library of its own."""
+    default) has the server read no library of its own; native keeps them
+    here, in store."""
     library = cfg.library
     if library.source == "none":
         return NoLibrary()  # type: ignore[return-value]
+    if library.source == "native":
+        if store is None:
+            raise ValueError("library.source native needs the database")
+        return open_native(store, "server", library.index_path.parent)
     if library.source == "remote":
         return open_remote(server_source(cfg), library.index_path.parent, library.remote_poll_seconds)
     return Library(library.zotero_dir, library.index_path.parent)
@@ -72,9 +85,9 @@ class LibraryService:
     is made from cfg alone; a user's own one (app/library/registry.py) is
     handed its library and index path, in a folder of its own."""
 
-    def __init__(self, cfg: Config, library: Library | RemoteLibrary | None = None, index_path: Path | None = None,
-                 source_id: str = "server") -> None:
-        library = library if library is not None else make_library(cfg)
+    def __init__(self, cfg: Config, library: Library | RemoteLibrary | NativeLibrary | None = None, index_path: Path | None = None,
+                 source_id: str = "server", store: Any = None) -> None:
+        library = library if library is not None else make_library(cfg, store)
         self.library = library
         self.source_id = source_id
         self.index = Index(index_path or cfg.library.index_path)

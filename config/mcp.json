@@ -2946,6 +2946,10 @@
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "at": {
+            "description": "A paper's key: the reply's at says where it sits in this order.",
+            "type": "string"
+          },
           "chip": {
             "default": "all",
             "description": "all (default: every paper not skipped), lead (a structural term opens a caption), selected (a figure is picked), skipped, other (a figure is picked in the other view).",

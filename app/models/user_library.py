@@ -41,14 +41,17 @@ class LibrarySourceError(ValueError):
 
 @dataclass(frozen=True)
 class Source:
-    """A ZoteroWebDAV library to read: a user's own, or (user_id 0) the
-    server's, from config.yaml. id names its cache folder."""
+    """A library to read: a ZoteroWebDAV server's, a user's own or (user_id
+    0) the server's from config.yaml; or, native, one this server keeps
+    (app/library/native.py), with no address or key. id names its cache
+    folder and its records."""
 
     user_id: int
     url: str
     key: str
     name: str
     set_at: datetime | None
+    native: bool = False
 
     @property
     def id(self) -> str:
@@ -111,6 +114,15 @@ def check(url: str, key: str, name: str, *, public_only: bool, host_ok: Callable
 def source_of(user: User, secret_key: str) -> Source | None:
     """The user's own library, or None for the server's. A field that will
     not open (a key restored from elsewhere) counts as none."""
+    if user.library_native:
+        return Source(user.id, "", "", "", user.library_set_at, native=True)
+    return remote_source_of(user, secret_key)
+
+
+def remote_source_of(user: User, secret_key: str) -> Source | None:
+    """The ZoteroWebDAV server the user stored, whether or not they read it
+    now (their library may be kept here): what `manage import-library`
+    copies from."""
     if not user.library_url or not user.library_key:
         return None
     try:
@@ -128,15 +140,31 @@ def set_source(store: Store, user_id: int, url: str, key: str, name: str, secret
         record["library_key"] = _seal(secret_key, key)
         record["library_name"] = name
         record["library_set_at"] = to_iso(utc_now())
+        # Reading that server from now on; a library kept here stays kept.
+        record["library_native"] = False
+
+    return store.update_value(BUCKET_USERS, user_id, mutate) is not None
+
+
+def set_native(store: Store, user_id: int, native: bool) -> bool:
+    """Keep this user's own library on this server (true), or read their
+    ZoteroWebDAV server again, if one is stored (false). What either holds
+    stays where it is. False if there is no such account."""
+
+    def mutate(record: Record) -> None:
+        record["library_native"] = bool(native)
+        record["library_set_at"] = to_iso(utc_now())
 
     return store.update_value(BUCKET_USERS, user_id, mutate) is not None
 
 
 def clear_source(store: Store, user_id: int) -> bool:
-    """Back to the server's library. False if there is no such account."""
+    """Back to the server's library. False if there is no such account. A
+    library kept on this server is not deleted: it is there again when the
+    user keeps their library here once more."""
 
     def mutate(record: Record) -> None:
-        for field in ("library_url", "library_key", "library_name", "library_set_at"):
+        for field in ("library_url", "library_key", "library_name", "library_set_at", "library_native"):
             record.pop(field, None)
 
     return store.update_value(BUCKET_USERS, user_id, mutate) is not None

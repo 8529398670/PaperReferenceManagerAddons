@@ -48,7 +48,7 @@ from app.content import store as st
 from app.content.pool import Pool
 from app.core import db, graceful
 from app.library.catalogue import Catalogue, Paper
-from app.library.remote import RemoteLibrary, is_remote_path
+from app.library.remote import JsonLibrary, is_remote_path
 from app.review import screen as review_screen
 from app.search import query as q
 
@@ -176,7 +176,9 @@ class ContentService:
         # A paper from a user's own library (app/library/registry.py, always
         # remote) is on demand too, whatever the server's library is: see
         # _on_demand.
-        self.on_demand = isinstance(catalogue.library, RemoteLibrary)
+        # A library kept here (native) is the same JSON, its files at the same
+        # paths: what ran before it moved here is kept the same way.
+        self.on_demand = isinstance(catalogue.library, JsonLibrary)
         self._demanded_path = content_dir / DEMANDED_FILE
         self.demanded: set[str] = self._load_demanded()
         self._wids: dict[str, str] = {}

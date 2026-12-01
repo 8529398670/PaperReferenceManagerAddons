@@ -266,28 +266,132 @@ def _item_id(zkey: str) -> int:
         return 0
 
 
-class RemoteLibrary:
-    """The library on a ZoteroWebDAV server. Same face as zotero.Library:
-    stamp() is cheap and None when there is no library at all; read()
-    returns every item keyed by paper key."""
+class JsonLibrary:
+    """A library held as Zotero's JSON: the items ({key: {rev, updated,
+    data}}), the collections' names and the attachments that have a file
+    ({key: {md5, mtime, ok, updated}}). It builds the same Item objects
+    zotero.Library does, so the catalogue cannot tell the sources apart.
+    RemoteLibrary fills it from a ZoteroWebDAV server; NativeLibrary
+    (app/library/native.py) keeps it in this server's database.
 
-    def __init__(self, remote: Remote, cache_dir: Path, poll_seconds: int = 30) -> None:
-        self.remote = remote
+    Every file is at <cache_dir>/remote-files/<attachment key>/<md5>/<name>.
+    The folder keeps that name for both kinds, because the content queue
+    records these paths (content.service.pdf_signature): a library moved
+    from a ZoteroWebDAV server to this server keeps every path, and so every
+    figure, OCR text and stage already worked out."""
+
+    def __init__(self, cache_dir: Path) -> None:
         self.cache_dir = cache_dir
-        self.mirror_path = cache_dir / MIRROR_FILE
         self.files_dir = cache_dir / REMOTE_FILES_DIR
-        self.poll_seconds = poll_seconds
         self.read_fell_back = False
         # Why the last look failed, for the catalogue's status. Never holds
-        # the address or the key.
+        # an address or a key.
         self.error = ""
         self._lock = threading.Lock()
-        self._fetch_locks: dict[str, threading.Lock] = {}
         self._loaded = False
         self._rev = 0
         self._items: dict[str, dict[str, Any]] = {}
         self._collections: dict[str, str] = {}
         self._attachments: dict[str, dict[str, Any]] = {}
+
+    def _load_mirror(self) -> None:
+        self._loaded = True
+
+    def _file_of(self, attach_key: str, data: dict[str, Any]) -> str | None:
+        """Where an attachment's file is, when the library holds one: an
+        imported file only, as Zotero's WebDAV sync carries no other."""
+        if data.get("linkMode") not in IMPORTED_LINK_MODES:
+            return None
+        held = self._attachments.get(attach_key)
+        if not held or not held.get("ok"):
+            return None
+        return str(file_path(self.files_dir, attach_key, held.get("md5") or "", str(data.get("filename") or "") or "file.pdf"))
+
+    def read(self) -> dict[str, Item]:
+        with self._lock:
+            if not self._loaded:
+                self._load_mirror()
+            return self._read()
+
+    def _read(self) -> dict[str, Item]:
+        parents: dict[str, list[tuple[int, str, str]]] = {}
+        for attach_key, entry in self._items.items():
+            data = entry["data"]
+            if data.get("itemType") != "attachment" or data.get("deleted"):
+                continue
+            parent = str(data.get("parentItem") or "")
+            if not parent:
+                continue
+            filename = str(data.get("filename") or "")
+            is_pdf = data.get("contentType") == "application/pdf" or filename.lower().endswith(".pdf")
+            path = self._file_of(attach_key, data) if is_pdf else None
+            if path is None:
+                continue
+            parents.setdefault(parent, []).append((entry.get("rev") or 0, attach_key, path))
+
+        ordered = sorted(self._items.items(), key=lambda pair: (pair[1].get("rev") or 0, pair[0]))
+        items: dict[str, Item] = {}
+        for zkey, entry in ordered:
+            data = entry["data"]
+            kind = str(data.get("itemType") or "")
+            if not kind or kind in SKIPPED_TYPES or data.get("deleted"):
+                continue
+            # The same rule as zotero.Library, so a paper keeps its key across sources.
+            doi = normalize_doi(data.get("DOI")) or ""
+            title = str(data.get("title") or "").strip()
+            pdfs = [path for _, _, path in sorted(parents.get(zkey, []))]
+            if not title and not doi and not pdfs:
+                continue
+            key = doi or synthetic_key(zkey)
+            if key in items:
+                continue  # the same DOI twice: the first wins, as in zotero.Library
+            creators = [_creator(c) for c in data.get("creators") or [] if isinstance(c, dict)]
+            authors = [" ".join(p for p in (c["first"], c["last"]) if p) for c in creators if c["type"] == "author"]
+            updated = _stamp_time(entry.get("updated") or "")
+            items[key] = Item(
+                key=key,
+                zkey=zkey,
+                item_id=_item_id(zkey),
+                type=kind,
+                title=title or doi,
+                doi=doi,
+                year=year_of(data.get("date")),
+                journal=str(data.get("publicationTitle") or data.get("bookTitle") or data.get("proceedingsTitle") or "").strip(),
+                abstract=str(data.get("abstractNote") or "").strip(),
+                url=str(data.get("url") or "").strip(),
+                date_added=_stamp_time(data.get("dateAdded") or "") or updated,
+                date_modified=_stamp_time(data.get("dateModified") or "") or updated,
+                authors=[name for name in authors if name],
+                creators=creators,
+                tags=sorted({str(t.get("tag") or "") for t in data.get("tags") or [] if isinstance(t, dict) and t.get("tag")}),
+                collections=sorted({self._collections[c] for c in data.get("collections") or [] if self._collections.get(c)}),
+                pdfs=pdfs,
+                # The zips carry no .zotero-ft-cache: the text comes from the
+                # worker (its text layer, else OCR).
+                fulltext_files=[],
+                text_known=False,
+            )
+        return items
+
+    def ensure_pdf(self, path: str | Path) -> Path | None:
+        """The file at path when it is one of this library's and on disk."""
+        path = Path(path)
+        if attachment_of(path) is None or self.files_dir not in path.parents:
+            return None
+        return path if path.is_file() else None
+
+
+class RemoteLibrary(JsonLibrary):
+    """The library on a ZoteroWebDAV server. Same face as zotero.Library:
+    stamp() is cheap and None when there is no library at all; read()
+    returns every item keyed by paper key."""
+
+    def __init__(self, remote: Remote, cache_dir: Path, poll_seconds: int = 30) -> None:
+        super().__init__(cache_dir)
+        self.remote = remote
+        self.mirror_path = cache_dir / MIRROR_FILE
+        self.poll_seconds = poll_seconds
+        self._fetch_locks: dict[str, threading.Lock] = {}
         self._attachments_at = 0.0
         # The server's files_stamp as of _attachments (None: the server does
         # not have it, or we have not asked yet), and whether it holds a
@@ -534,75 +638,6 @@ class RemoteLibrary:
     def poll_now(self) -> None:
         """Make the next stamp() ask the server, however recent the last."""
         self._polled_at = float("-inf")
-
-    # -- reading -------------------------------------------------------------
-
-    def read(self) -> dict[str, Item]:
-        with self._lock:
-            if not self._loaded:
-                self._load_mirror()
-            return self._read()
-
-    def _read(self) -> dict[str, Item]:
-        parents: dict[str, list[tuple[int, str, str]]] = {}
-        for attach_key, entry in self._items.items():
-            data = entry["data"]
-            if data.get("itemType") != "attachment" or data.get("deleted"):
-                continue
-            parent = str(data.get("parentItem") or "")
-            if not parent or data.get("linkMode") not in IMPORTED_LINK_MODES:
-                continue
-            filename = str(data.get("filename") or "")
-            is_pdf = data.get("contentType") == "application/pdf" or filename.lower().endswith(".pdf")
-            held = self._attachments.get(attach_key)
-            if not is_pdf or not held or not held.get("ok"):
-                continue
-            path = file_path(self.files_dir, attach_key, held.get("md5") or "", filename or "file.pdf")
-            parents.setdefault(parent, []).append((entry.get("rev") or 0, attach_key, str(path)))
-
-        ordered = sorted(self._items.items(), key=lambda pair: (pair[1].get("rev") or 0, pair[0]))
-        items: dict[str, Item] = {}
-        for zkey, entry in ordered:
-            data = entry["data"]
-            kind = str(data.get("itemType") or "")
-            if not kind or kind in SKIPPED_TYPES or data.get("deleted"):
-                continue
-            # The same rule as zotero.Library, so a paper keeps its key across sources.
-            doi = normalize_doi(data.get("DOI")) or ""
-            title = str(data.get("title") or "").strip()
-            pdfs = [path for _, _, path in sorted(parents.get(zkey, []))]
-            if not title and not doi and not pdfs:
-                continue
-            key = doi or synthetic_key(zkey)
-            if key in items:
-                continue  # the same DOI twice: the first wins, as in zotero.Library
-            creators = [_creator(c) for c in data.get("creators") or [] if isinstance(c, dict)]
-            authors = [" ".join(p for p in (c["first"], c["last"]) if p) for c in creators if c["type"] == "author"]
-            updated = _stamp_time(entry.get("updated") or "")
-            items[key] = Item(
-                key=key,
-                zkey=zkey,
-                item_id=_item_id(zkey),
-                type=kind,
-                title=title or doi,
-                doi=doi,
-                year=year_of(data.get("date")),
-                journal=str(data.get("publicationTitle") or data.get("bookTitle") or data.get("proceedingsTitle") or "").strip(),
-                abstract=str(data.get("abstractNote") or "").strip(),
-                url=str(data.get("url") or "").strip(),
-                date_added=_stamp_time(data.get("dateAdded") or "") or updated,
-                date_modified=_stamp_time(data.get("dateModified") or "") or updated,
-                authors=[name for name in authors if name],
-                creators=creators,
-                tags=sorted({str(t.get("tag") or "") for t in data.get("tags") or [] if isinstance(t, dict) and t.get("tag")}),
-                collections=sorted({self._collections[c] for c in data.get("collections") or [] if self._collections.get(c)}),
-                pdfs=pdfs,
-                # The zips carry no .zotero-ft-cache: the text comes from the
-                # worker (its text layer, else OCR).
-                fulltext_files=[],
-                text_known=False,
-            )
-        return items
 
     # -- files ---------------------------------------------------------------
 

@@ -254,16 +254,18 @@ backups:
   keep: 7                          # [live]
 
 # The Zotero library this app reads: none of its own (each user connects
-# their own ZoteroWebDAV server), your Zotero folder on this machine, or a
-# ZoteroWebDAV server (source). It is only ever read, and papers saved there
-# show up here within seconds -- there is no import or reindex to run.
+# their own), your Zotero folder on this machine, a ZoteroWebDAV server, or
+# one kept on this server (source). Papers saved show up here within seconds
+# -- there is no reindex to run.
 library:
   # Where the server's library comes from: none (the default) has no server
-  # library, so everyone, the owner too, connects their own ZoteroWebDAV
-  # server on the Account screen; local reads zotero_dir on this machine;
-  # remote reads a ZoteroWebDAV server (remote_url and remote_key below),
-  # read-only, with PDFs fetched as they are needed. (one of: none, local,
-  # remote) [restart]
+  # library, so everyone, the owner too, sets their own on the Account
+  # screen; local reads zotero_dir on this machine; remote reads a
+  # ZoteroWebDAV server (remote_url and remote_key below), read-only, with
+  # PDFs fetched as they are needed; native keeps the library on this
+  # server, filled by the Zotero plugin and the browser connector (`manage
+  # import-library` moves a ZoteroWebDAV library here). (one of: none,
+  # local, remote, native) [restart]
   source: none
   # The ZoteroWebDAV server's address, such as https://zotero.example.org.
   # Only this file sets it. [restart]

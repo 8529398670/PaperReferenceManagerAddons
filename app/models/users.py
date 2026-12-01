@@ -116,6 +116,9 @@ class User:
     library_key: str = ""
     library_name: str = ""
     library_set_at: datetime | None = None
+    # True: their own library is kept on this server (app/library/native.py),
+    # whatever library_url says (kept, so they can go back to it).
+    library_native: bool = False
 
     @property
     def expired(self) -> bool:
@@ -162,6 +165,7 @@ class User:
             "library_key": self.library_key,
             "library_name": self.library_name,
             "library_set_at": to_iso(self.library_set_at),
+            "library_native": self.library_native,
         }
 
     @classmethod
@@ -189,6 +193,7 @@ class User:
             library_key=record.get("library_key", ""),
             library_name=record.get("library_name", ""),
             library_set_at=from_iso(record.get("library_set_at")),
+            library_native=bool(record.get("library_native", False)),
         )
 
 

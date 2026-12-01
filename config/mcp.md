@@ -1344,6 +1344,7 @@ The papers whose figures have been cropped, with their figures, a page of papers
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `at` | string | no |  | A paper's key: the reply's at says where it sits in this order. |
 | `chip` | string | no | one of `all`, `lead`, `selected`, `skipped`, `other`; default `all` | all (default: every paper not skipped), lead (a structural term opens a caption), selected (a figure is picked), skipped, other (a figure is picked in the other view). |
 | `dir` | string | no | one of `asc`, `desc`; default `desc` | Default desc. |
 | `limit` | integer | no | 1 to 200; default `40` | Papers to return. Default 40. |

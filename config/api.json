@@ -1104,6 +1104,10 @@
             "description": "The WebDAV library read on that server. Empty: your default one.",
             "type": "string"
           },
+          "native": {
+            "description": "Whether your own library is kept on this server (own is true too, url empty).",
+            "type": "boolean"
+          },
           "own": {
             "description": "Whether you read your own ZoteroWebDAV server. false: the server's library.",
             "type": "boolean"
@@ -2871,6 +2875,65 @@
           }
         ],
         "summary": "Your WebDAV libraries on a server",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/account/library/native": {
+      "post": {
+        "description": "Your own library is kept on this server from now on: papers you send from Zotero or the browser connector are stored here. A ZoteroWebDAV address and key you stored are kept, so you can go back to them; nothing on that server is copied (an admin copies it with manage import-library).",
+        "operationId": "post_api_account_library_native",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyLibrary"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Keep your library on this server",
         "tags": [
           "Account"
         ]
@@ -10050,6 +10113,14 @@
               "minimum": 0,
               "type": "integer"
             }
+          },
+          {
+            "description": "A paper's key: the reply's at says where it sits in this order.",
+            "in": "query",
+            "name": "at",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10058,6 +10129,13 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "at": {
+                      "description": "Where the paper named by at sits among the matching papers (null: not among them).",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
                     "counts": {
                       "additionalProperties": {
                         "type": "integer"
@@ -10114,6 +10192,7 @@
                     }
                   },
                   "required": [
+                    "at",
                     "counts",
                     "figures",
                     "mods",

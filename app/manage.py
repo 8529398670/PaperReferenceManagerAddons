@@ -58,6 +58,9 @@ Usage:
   rotate-key      --yes                 move to a new secret key; the server must be
                                         stopped (in Docker: docker/rotate-key.sh)
   paths                                 where this app keeps its state
+  import-library  [--user 3] [--apply]  copy a ZoteroWebDAV library, files and all, into
+                                        one kept on this server; without --apply, a plan
+  verify-library  [--user 3]            check every file of a library kept here
   logs            [--day 2026-11-02] [--q "status:5xx"] [--limit 50]
                                         the activity log: days, or one day's
                                         entries newest first, as JSON lines
@@ -190,6 +193,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="ask the server what it would do, change nothing")
     p.add_argument("--apply", action="store_true", help="send the moves (without it, only the plan is printed)")
 
+    p = commands.add_parser("import-library", help="copy a ZoteroWebDAV library, files and all, into one kept on this server")
+    p.add_argument("--user", type=int, default=0, help="a user's own library (the server they set on the Account screen); without it, the server's (library.remote_* in config.yaml)")
+    p.add_argument("--apply", action="store_true", help="copy it (without it, only what would be copied is printed, and nothing is downloaded)")
+
+    p = commands.add_parser("verify-library", help="check every file of a library kept on this server: there, and its md5 unchanged")
+    p.add_argument("--user", type=int, default=0, help="a user's own library; without it, the server's")
+
     p = commands.add_parser("import-legacy", help="bring in the old prma's lists (or, with --openalex, its OpenAlex cache), once")
     p.add_argument("--from", dest="source", required=True, help="the old prma's output/ folder")
     p.add_argument("--replace", action="store_true", help="replace lists already here (their old version is kept)")
@@ -282,6 +292,8 @@ def run(arguments: list[str]) -> None:
         "create-invite": command_create_invite,
         "backup": command_backup,
         "import-legacy": command_import_legacy,
+        "import-library": command_import_library,
+        "verify-library": command_verify_library,
     }
     try:
         handlers[args.command](store, cfg, args)
@@ -364,7 +376,7 @@ def open_content(store: db.Store, cfg: config.Config) -> Any:
     from app.library.registry import LibraryRegistry
     from app.library.service import LibraryService
 
-    library = LibraryService(cfg)
+    library = LibraryService(cfg, store=store)
     library._load_and_sync()
     # Users' own libraries too, as their indexes last saw them: their papers'
     # results are theirs to keep.
@@ -451,6 +463,89 @@ def import_legacy_summaries(store: db.Store, cfg: config.Config, source: Path) -
         content.close()
         content._library.close()
     print(f"Summaries: {imported} brought in, {kept} already here, {unknown} for papers not in the library.")
+
+
+def _library_place(store: db.Store, cfg: config.Config, user_id: int) -> tuple[str, Path]:
+    """A library's id and folder: the server's, or user_id's own."""
+    from app.library.registry import LIBRARIES_DIR
+
+    root = cfg.library.index_path.parent
+    if not user_id:
+        return "server", root
+    if users.get_user(store, user_id) is None:
+        raise ManageError(f"no user {user_id}")
+    return f"u{user_id}", root / LIBRARIES_DIR / f"u{user_id}"
+
+
+def command_import_library(store: db.Store, cfg: config.Config, args: argparse.Namespace) -> None:
+    """Copies a ZoteroWebDAV library into one kept here (app/library/native.py).
+    Only GET requests reach the server; its address and key are never printed."""
+    from app.library import native
+    from app.library.remote import Remote, RemoteError, RemoteLibrary
+    from app.models import user_library
+
+    library_id, folder = _library_place(store, cfg, args.user)
+    if args.user:
+        user = users.get_user(store, args.user)
+        assert user is not None
+        source = user_library.remote_source_of(user, cfg.secret_key)
+        if source is None:
+            raise ManageError(f"user {args.user} has no ZoteroWebDAV server stored to copy from")
+    else:
+        source = user_library.server_source(cfg)
+        if not source.url or not source.key:
+            raise ManageError("library.remote_url and library.remote_key in config.yaml name the server to copy from")
+    remote = RemoteLibrary(Remote(source.url, source.key, source.name), folder)
+    if args.apply:
+        native.create(store, library_id)
+    target = native.NativeLibrary(store, library_id, folder)
+    try:
+        report = native.import_remote(remote, target, apply=args.apply, log=lambda line: print(f"[import] {line}", file=sys.stderr, flush=True))
+    except RemoteError as error:
+        raise ManageError(str(error)) from None
+    report["library"] = library_id
+    for name in ("md5_mismatch", "failed"):
+        if len(report[name]) > 50:
+            report[name] = report[name][:50] + [f"... {len(report[name]) - 50} more"]
+    print(json.dumps(report, indent=2))
+    if not args.apply:
+        print("Nothing was copied: run again with --apply.", file=sys.stderr)
+        return
+    if report["failed"] or report["md5_mismatch"]:
+        print("Some files did not come over as the server has them (see failed and md5_mismatch); the library was "
+              "not switched. Run again to retry them.", file=sys.stderr)
+        return
+    if args.user:
+        user_library.set_native(store, args.user, True)
+        print(f"User {args.user} now reads the library kept here. Their ZoteroWebDAV address and key are kept, "
+              "and the server is left as it was.", file=sys.stderr)
+    else:
+        print("Copied. To read it, set library.source: native in config.yaml and restart. The ZoteroWebDAV server "
+              "is left as it was.", file=sys.stderr)
+
+
+def command_verify_library(store: db.Store, cfg: config.Config, args: argparse.Namespace) -> None:
+    from app.library import native
+
+    library_id, folder = _library_place(store, cfg, args.user)
+    if not native.exists(store, library_id):
+        raise ManageError(f"no library {library_id} is kept on this server")
+    library = native.NativeLibrary(store, library_id, folder)
+
+    def progress(done: int, total: int) -> None:
+        if done % 500 == 0 or done == total:
+            print(f"[verify] {done} of {total} files", file=sys.stderr, flush=True)
+
+    report = library.verify(progress)
+    report["library"] = library_id
+    report.update({k: v for k, v in library.counts().items() if k != "rev"})
+    problems = len(report["missing"]) + len(report["damaged"])
+    for name in ("missing", "damaged"):
+        if len(report[name]) > 50:
+            report[name] = report[name][:50] + [f"... {len(report[name]) - 50} more"]
+    print(json.dumps(report, indent=2))
+    if problems:
+        raise ManageError(f"{problems} files are missing or damaged")
 
 
 def command_mend_remote_keys(cfg: config.Config, args: argparse.Namespace) -> None:

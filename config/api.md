@@ -61,6 +61,7 @@ An error reply is a JSON object whose `error` says what went wrong.
 | POST | [`/api/account/library`](#post-apiaccountlibrary) | Read your own library | browser session only, anyone signed in |
 | POST | [`/api/account/library/clear`](#post-apiaccountlibraryclear) | Read the server's library again | browser session only, anyone signed in |
 | POST | [`/api/account/library/libraries`](#post-apiaccountlibrarylibraries) | Your WebDAV libraries on a server | browser session only, anyone signed in |
+| POST | [`/api/account/library/native`](#post-apiaccountlibrarynative) | Keep your library on this server | browser session only, anyone signed in |
 | POST | [`/api/account/login-link`](#post-apiaccountlogin-link) | A login link for yourself | browser session or API key, anyone signed in |
 | POST | [`/api/account/login-link/cancel`](#post-apiaccountlogin-linkcancel) | Stop your own login link working | browser session or API key, anyone signed in |
 | POST | [`/api/account/pin`](#post-apiaccountpin) | Set or clear your PIN | browser session only, anyone signed in |
@@ -150,6 +151,27 @@ The WebDAV libraries an API key can read on a ZoteroWebDAV server, to choose whi
 **Reply 200**: Success
 
 [`WebDAVLibraries`](#webdavlibraries).
+
+### POST /api/account/library/native
+
+Keep your library on this server
+
+Your own library is kept on this server from now on: papers you send from Zotero or the browser connector are stored here. A ZoteroWebDAV address and key you stored are kept, so you can go back to them; nothing on that server is copied (an admin copies it with manage import-library).
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`MyLibrary`](#mylibrary).
 
 ### POST /api/account/login-link
 
@@ -3405,11 +3427,13 @@ The papers whose figures have been cropped, with their figures, a page of papers
 | `q` | query | string | no |  | Only papers whose title, DOI or a caption contains this. |
 | `limit` | query | integer | no | 1 to 200; default `40` | Papers to return. Default 40. |
 | `offset` | query | integer | no | at least 0 | Papers to skip: the next value of the previous page. |
+| `at` | query | string | no |  | A paper's key: the reply's at says where it sits in this order. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `at` | integer or null | yes |  | Where the paper named by at sits among the matching papers (null: not among them). |
 | `counts` | map of integer | yes |  | Papers under each chip: all, lead, selected, skipped, other. |
 | `figures` | integer | yes |  | How many figures the matching papers show. |
 | `mods` | array of object | yes |  | The modalities of the papers shown, with counts. |
@@ -5931,6 +5955,7 @@ One of these:
 | `key_set` | boolean | yes |  | Whether an API key is stored. The key itself is never sent back. |
 | `last_sync` | number | yes |  | When your library was last read, in Unix seconds. 0: not yet. |
 | `name` | string | yes |  | The WebDAV library read on that server. Empty: your default one. |
+| `native` | boolean | no |  | Whether your own library is kept on this server (own is true too, url empty). |
 | `own` | boolean | yes |  | Whether you read your own ZoteroWebDAV server. false: the server's library. |
 | `papers` | integer | yes |  |  |
 | `ready` | boolean | yes |  |  |

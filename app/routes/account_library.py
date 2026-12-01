@@ -38,6 +38,7 @@ class MyLibrary(Reply, kw_only=True):
     error: Annotated[str, Meta(description="Why the last look at your library failed. Empty when it did not.")]
     last_sync: Annotated[float, Meta(description="When your library was last read, in Unix seconds. 0: not yet.")]
     server_allowed: Annotated[bool, Meta(description="Whether you may read the server's library (library.users_read_server; always for the owner and admins). false: until you connect your own, you see no papers.")] = True
+    native: Annotated[bool, Meta(description="Whether your own library is kept on this server (own is true too, url empty).")] = False
 
 
 def my_library(request: Request, user: User) -> MyLibrary:
@@ -59,8 +60,8 @@ def my_library(request: Request, user: User) -> MyLibrary:
                          server_allowed=allowed)
     status = service.catalogue.status
     error = status.error or getattr(service.library, "error", "")
-    return MyLibrary(own=True, url=source.url, key_set=True, name=source.name, ready=status.ready, papers=status.papers,
-                     error=error, last_sync=status.last_sync, server_allowed=allowed)
+    return MyLibrary(own=True, url=source.url, key_set=not source.native, name=source.name, ready=status.ready, papers=status.papers,
+                     error=error, last_sync=status.last_sync, server_allowed=allowed, native=source.native)
 
 
 class SetMyLibrary(RequestType):
@@ -177,6 +178,25 @@ def find_my_libraries(request: Request, body: FindLibraries) -> WebDAVLibraries:
         raise Refused(400, str(invalid)) from None
     factory: Any = libraries.remote_factory if libraries is not None else (lambda s: Remote(s.url, s.key, s.name))
     return WebDAVLibraries(libraries=list_libraries(factory(user_library.Source(actor.user.id, url, key, "", None))))
+
+
+@route(
+    "POST /api/account/library/native", summary="Keep your library on this server",
+    tag=TAG, access=SESSION_ONLY,
+    description="Your own library is kept on this server from now on: papers you send from Zotero or the browser "
+    "connector are stored here. A ZoteroWebDAV address and key you stored are kept, so you can go back to them; "
+    "nothing on that server is copied (an admin copies it with manage import-library).",
+)
+def keep_my_library_here(request: Request) -> MyLibrary:
+    store, actor = get_store(request), actor_from(request)
+    if not user_library.set_native(store, actor.user.id, True):
+        raise Refused.internal("account library: the signed-in account has no record")
+    audit(request, KIND_AUTH, "own library kept here", {"user_id": actor.user.id})
+    user = users.get_user(store, actor.user.id)
+    libraries = getattr(request.app.state, "libraries", None)
+    if libraries is not None and user is not None:
+        libraries.for_user(user)
+    return my_library(request, user or actor.user)
 
 
 @route(

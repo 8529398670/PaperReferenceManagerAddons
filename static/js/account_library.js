@@ -1,6 +1,6 @@
-// "Your library" on the Account screen: choose this server's library or your
-// own ZoteroWebDAV server, and which of that server's WebDAV libraries to
-// read (a dropdown filled from it). Browser sessions only, like two-factor.
+// "Your library" on the Account screen: choose this server's library, one
+// kept for you on this server, or your own ZoteroWebDAV server and which of
+// that server's WebDAV libraries to read (a dropdown filled from it). Browser sessions only, like two-factor.
 // The stored key is never sent back: the key field is empty and says whether
 // one is stored, and the list is fetched with the stored key when it is left
 // empty. See app/routes/account_library.py.
@@ -28,7 +28,7 @@ const AccountLibrary = {
   show( state , fill ) {
     this.state = state;
     const badge = Dom.get( "account-library-badge" );
-    Dom.text( badge , I18n.get( state.own ? "account.library_own" : "account.library_server" ) );
+    Dom.text( badge , I18n.get( state.native ? "account.library_native" : state.own ? "account.library_own" : "account.library_server" ) );
     badge.className = "badge " + ( state.own ? "text-bg-primary" : "text-bg-secondary" );
     const status = Dom.get( "account-library-status" );
     status.className = "small mb-3 " + ( state.error ? "text-danger" : "text-body-secondary" );
@@ -39,6 +39,8 @@ const AccountLibrary = {
       line = I18n.get( "account.library_status_none" );
     } else if ( !state.own ) {
       line = I18n.get( "account.library_status_server" ).replace( "{papers}" , String( state.papers ) );
+    } else if ( state.native ) {
+      line = I18n.get( "account.library_status_native" ).replace( "{papers}" , String( state.papers ) );
     } else if ( !state.ready && !state.last_sync ) {
       line = I18n.get( "account.library_status_loading" );
     } else {
@@ -50,20 +52,22 @@ const AccountLibrary = {
     const key = Dom.get( "account-library-key" );
     key.placeholder = I18n.get( state.key_set ? "account.library_key_placeholder_set" : "account.library_key_placeholder_new" );
     key.required = !state.key_set;
-    // Without the server's library to fall back on, the only choice is your
-    // own server: the form is always open.
+    // Without the server's library to fall back on, the choice is between
+    // your own server and a library kept here.
     const serverAllowed = state.server_allowed !== false;
-    Dom.show( Dom.get( "account-library-choices" ) , serverAllowed );
+    Dom.show( Dom.get( "account-library-choice-server" ) , serverAllowed );
+    Dom.show( document.querySelector( "label[for='account-library-choice-server']" ) , serverAllowed );
     if ( !serverAllowed ) badge.className = "badge text-bg-warning";
     if ( !serverAllowed && !state.own ) Dom.text( badge , I18n.get( "account.library_none" ) );
     if ( fill ) {
-      Dom.get( state.own ? "account-library-choice-own" : "account-library-choice-server" ).checked = true;
-      Dom.show( Dom.get( "account-library-form" ) , state.own || !serverAllowed );
+      const choice = state.native ? "native" : state.own ? "own" : "server";
+      Dom.get( "account-library-choice-" + choice ).checked = true;
+      Dom.show( Dom.get( "account-library-form" ) , ( state.own && !state.native ) || ( !serverAllowed && !state.own ) );
       Dom.get( "account-library-url" ).value = state.url;
       key.value = "";
       this.listedFor = "";
       this.setOptions( [] , state.name );
-      if ( state.own ) this.loadLibraries( false );
+      if ( state.own && !state.native ) this.loadLibraries( false );
     }
     this.follow();
   },
@@ -118,7 +122,7 @@ const AccountLibrary = {
   // then, so the count appears without a reload.
   follow() {
     window.clearTimeout( this.timer );
-    if ( !this.state || !this.state.own || this.state.error || ( this.state.ready && this.state.last_sync ) ) return;
+    if ( !this.state || !this.state.own || this.state.native || this.state.error || ( this.state.ready && this.state.last_sync ) ) return;
     this.timer = window.setTimeout( async () => {
       try {
         const me = await Api.request( "/api/me" );
@@ -129,19 +133,40 @@ const AccountLibrary = {
     } , 5000 );
   },
 
+  // Puts the radio back on what is in use, after a choice was not made.
+  restoreChoice() {
+    const state = this.state || {};
+    Dom.get( "account-library-choice-" + ( state.native ? "native" : state.own ? "own" : "server" ) ).checked = true;
+  },
+
   async onChoice( event ) {
-    const own = event.target.value === "own";
-    if ( own ) {
+    const choice = event.target.value;
+    if ( choice === "own" ) {
       Dom.show( Dom.get( "account-library-form" ) , true );
       this.loadLibraries( false );
       return;
     }
-    if ( !this.state.own ) {
-      Dom.show( Dom.get( "account-library-form" ) , false );
+    Dom.show( Dom.get( "account-library-form" ) , false );
+    if ( choice === "native" ) {
+      if ( this.state.native ) return;
+      if ( !( await Dom.confirm( I18n.get( "account.library_native_confirm" ) ) ) ) {
+        this.restoreChoice();
+        return;
+      }
+      try {
+        const state = await Api.post( "/api/account/library/native" , {} );
+        this.show( state , true );
+        Dom.toast( I18n.get( "account.library_native_saved" ) , "ok" );
+      } catch ( error ) {
+        this.restoreChoice();
+        App.showError( Dom.worded( error ) );
+      }
       return;
     }
-    if ( !( await Dom.confirm( I18n.get( "account.library_clear_confirm" ) ) ) ) {
-      Dom.get( "account-library-choice-own" ).checked = true;
+    if ( !this.state.own ) return;
+    const ask = this.state.native ? "account.library_clear_native_confirm" : "account.library_clear_confirm";
+    if ( !( await Dom.confirm( I18n.get( ask ) ) ) ) {
+      this.restoreChoice();
       return;
     }
     try {
@@ -149,7 +174,7 @@ const AccountLibrary = {
       this.show( state , true );
       Dom.toast( I18n.get( "account.library_cleared" ) , "ok" );
     } catch ( error ) {
-      Dom.get( "account-library-choice-own" ).checked = true;
+      this.restoreChoice();
       App.showError( Dom.worded( error ) );
     }
   },

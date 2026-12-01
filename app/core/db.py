@@ -83,6 +83,16 @@ BUCKET_SUMMARIES = "summaries"
 # pushed (the last grid written), last push / pull and error}. See
 # app/boards/sheetsync.py.
 BUCKET_SHEET_MIRRORS = "sheet_mirrors"
+# Libraries kept here rather than read from Zotero or a ZoteroWebDAV server
+# (app/library/native.py). "libraries" holds one record per library, by its
+# id ("server", "u<user id>"): {rev, created}. The others are keyed
+# "<library id>/<Zotero key>": an item {rev, updated, data} (Zotero's JSON),
+# a collection {rev, updated, data}, an attachment's file {md5, size, mtime,
+# name, ok, updated}. The files themselves are on disk.
+BUCKET_LIBRARIES = "libraries"
+BUCKET_LIBRARY_ITEMS = "library_items"
+BUCKET_LIBRARY_COLLECTIONS = "library_collections"
+BUCKET_LIBRARY_FILES = "library_files"
 
 BUCKETS = (
     BUCKET_USERS,
@@ -106,6 +116,10 @@ BUCKETS = (
     BUCKET_SAVED_SEARCHES,
     BUCKET_SUMMARIES,
     BUCKET_SHEET_MIRRORS,
+    BUCKET_LIBRARIES,
+    BUCKET_LIBRARY_ITEMS,
+    BUCKET_LIBRARY_COLLECTIONS,
+    BUCKET_LIBRARY_FILES,
 )
 
 # How long a writer waits for another writer before giving up. Without it a
@@ -141,6 +155,17 @@ def _bound(bucket: str, key: Key) -> bytes:
     copy of the same one, but not move one."""
     raw = key.to_bytes(8, "big") if isinstance(key, int) else str(key).encode("utf-8")
     return bucket.encode("utf-8") + b"\0" + raw
+
+
+def _prefixed_query(bucket: str, prefix: str) -> tuple[str, tuple[str, str]]:
+    # A range on the key's text, so the primary key's index does the work.
+    # typeof() keeps integer keys out: they sort before every string.
+    if not prefix:
+        raise ValueError("a prefix is needed")
+    return (
+        f"SELECT key, value FROM {_table(bucket)} WHERE typeof(key) = 'text' AND key >= ? AND key < ? ORDER BY key",
+        (prefix, prefix + "\U0010ffff"),
+    )
 
 
 # The sealing table holds one row, how values are sealed. No row on a database
@@ -275,6 +300,14 @@ class Store:
             rows = connection.execute(f"SELECT key, value FROM {_table(bucket)} ORDER BY key").fetchall()
         return [(key, self.decode(bucket, key, value)) for key, value in rows]
 
+    def all_prefixed(self, bucket: str, prefix: str) -> list[tuple[Key, Record]]:
+        """Every record whose string key starts with prefix, in key order:
+        one library's records out of a bucket several share, without
+        decoding the others."""
+        with self._connection() as connection:
+            rows = connection.execute(*_prefixed_query(bucket, prefix)).fetchall()
+        return [(key, self.decode(bucket, key, value)) for key, value in rows]
+
     def next_sequence(self, bucket: str) -> int:
         """Monotonic ids handed out inside a write transaction, so two
         concurrent creates can never collide on the same id."""
@@ -359,6 +392,10 @@ class Transaction:
 
     def all(self, bucket: str) -> list[tuple[Key, Record]]:
         rows = self._connection.execute(f"SELECT key, value FROM {_table(bucket)} ORDER BY key").fetchall()
+        return [(key, self._store.decode(bucket, key, value)) for key, value in rows]
+
+    def all_prefixed(self, bucket: str, prefix: str) -> list[tuple[Key, Record]]:
+        rows = self._connection.execute(*_prefixed_query(bucket, prefix)).fetchall()
         return [(key, self._store.decode(bucket, key, value)) for key, value in rows]
 
     def next_sequence(self, bucket: str) -> int:

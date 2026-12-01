@@ -39,7 +39,8 @@ from app.core.db import Store
 from app.library.catalogue import Catalogue, Paper, Status
 from app.library.remote import Remote
 from app.library.service import NO_LIBRARY_ERROR, NoLibrary  # noqa: F401 -- NO_LIBRARY_ERROR re-exported
-from app.library.service import LibraryService, open_remote
+from app.library import native
+from app.library.service import LibraryService, open_native, open_remote
 from app.models import user_library, users
 from app.models.users import User
 
@@ -54,6 +55,8 @@ RETIRED_KEEP_SECONDS = 30 * 86400
 
 
 def _fingerprint(source: user_library.Source) -> str:
+    if source.native:
+        return "native"
     return hashlib.sha256(f"{source.url}\n{source.key}\n{source.name}".encode("utf-8")).hexdigest()
 
 
@@ -157,7 +160,7 @@ class LibraryRegistry:
                 return entry
         # Everyone but the owner reads public servers only, checked at every
         # connection (an address can be pointed elsewhere after it was saved).
-        if user.id != users.get_owner_id(self.store) and not self.host_ok(source.url):
+        if not source.native and user.id != users.get_owner_id(self.store) and not self.host_ok(source.url):
             self._drop(user.id)
             return None
         with self._lock:
@@ -165,10 +168,12 @@ class LibraryRegistry:
             if entry is not None and entry.fingerprint == fingerprint:
                 return entry
             if entry is not None:
-                # Another source: the old one's folder is not this one's.
+                # Another source: the old one's folder is not this one's --
+                # unless either is kept here, whose files are in that folder.
                 self._retire(entry)
                 self._dispose(entry)
-                shutil.rmtree(self.folder(user.id), ignore_errors=True)
+                if not source.native and not self._keeps_files(user.id):
+                    shutil.rmtree(self.folder(user.id), ignore_errors=True)
             entry = _Entry(self._build(source), fingerprint)
             self._entries[user.id] = entry
             return entry
@@ -176,7 +181,11 @@ class LibraryRegistry:
     def _build(self, source: user_library.Source) -> LibraryService:
         folder = self.folder(source.user_id)
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-        library = open_remote(source, folder, self.settings.get().library.remote_poll_seconds, remote=self.remote_factory(source))
+        library: Any
+        if source.native:
+            library = open_native(self.store, source.id, folder)
+        else:
+            library = open_remote(source, folder, self.settings.get().library.remote_poll_seconds, remote=self.remote_factory(source))
         service = LibraryService(self.cfg, library=library, index_path=folder / "search.db", source_id=source.id)
         service.load()
         service.catalogue.text_fallback = self.text_fallback
@@ -202,7 +211,10 @@ class LibraryRegistry:
             self._retire(entry)
             self._dispose(entry)
         if self.folder(user_id).exists():
-            shutil.rmtree(self.folder(user_id), ignore_errors=True)
+            # A library kept here is the user's data, not a cache: it stays,
+            # files and all, to come back when they keep it here again.
+            if not self._keeps_files(user_id):
+                shutil.rmtree(self.folder(user_id), ignore_errors=True)
             if self.after_sync is not None:
                 self.after_sync()
 
@@ -215,6 +227,10 @@ class LibraryRegistry:
             entry.service.close()
 
         self._call(dispose)
+
+    def _keeps_files(self, user_id: int) -> bool:
+        """Whether this user's folder holds a library kept here."""
+        return native.exists(self.store, f"u{int(user_id)}")
 
     def forget_user(self, user_id: int) -> None:
         self._drop(user_id)
@@ -247,7 +263,7 @@ class LibraryRegistry:
         """Every user library is loaded (not watched), so app/content knows
         their papers from the start and never takes them for gone."""
         for user in users.list_users(self.store):
-            if user.library_url:
+            if user.library_url or user.library_native:
                 try:
                     self.for_user(user, start=False)
                 except Exception as error:  # noqa: BLE001 -- one broken library must not stop the server

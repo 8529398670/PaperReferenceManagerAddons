@@ -3,14 +3,15 @@
 A paper saved in desktop Zotero (by the Zotero Connector, say) arrives here
 as Zotero's own JSON for the item, its attachments and notes, and the
 collections it is filed in, then its files in pieces. All of it is passed on
-to a ZoteroWebDAV library, keys unchanged, and nothing is kept here: the
-library's watcher (app/library/service.py) then reads it back like any other
+to the library, keys unchanged: written here when the library is kept here
+(app/library/native.py), else passed on to its ZoteroWebDAV server. The
+library's watcher (app/library/service.py) then reads it like any other
 change, so the paper is searchable seconds later with no reindex.
 
 Which library (target_for):
-  - the caller's own, when they connected one on the Account screen;
-  - else the server's library (library.source remote), for admins only --
-    its remote_key can write, and a plain user must not fill it;
+  - the caller's own, when they set one on the Account screen;
+  - else the server's library (library.source native or remote), for admins
+    only -- a plain user must not fill it;
   - never a local Zotero folder: PRMA only ever reads zotero.sqlite.
 
 Only the standard library and app.library.remote are needed here. The
@@ -24,6 +25,7 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from app.library.native import NativeError, NativeLibrary
 from app.library.remote import Remote, RemoteError, RemoteLibrary, safe_name
 
 ITEMS_PATH = "/api/bulk/library/items"
@@ -51,12 +53,13 @@ class IngestError(Exception):
 
 @dataclass
 class Target:
-    """Where a caller's papers go: the remote to write and the library
-    service to wake once it is written."""
+    """Where a caller's papers go: the library kept here (native), else the
+    remote to write; and the library service to wake once it is written."""
 
-    remote: Remote
+    remote: Remote | None
     kind: str  # "own" or "server"
     service: Any = None
+    native: NativeLibrary | None = None
 
     def poke(self) -> None:
         """Have the library ask the server on its next turn, rather than
@@ -79,11 +82,19 @@ def target_for(libraries: Any, user: Any, is_admin: bool, secret_key: str, serve
     if source is not None:
         service = libraries.for_user(user)
         library = getattr(service, "library", None)
+        if service is not libraries.server and isinstance(library, NativeLibrary):
+            return Target(None, "own", service, native=library)
         if service is libraries.server or not isinstance(library, RemoteLibrary):
             raise IngestError(409, "your own library cannot be opened: check it on the Account screen")
         return Target(library.remote, "own", service)
     if not is_admin:
         raise IngestError(403, "connect your own library on the Account screen first: only admins add to the server's library")
+    if server_source == "native":
+        service = libraries.server
+        library = getattr(service, "library", None)
+        if not isinstance(library, NativeLibrary):
+            raise IngestError(409, "the server's library cannot be opened")
+        return Target(None, "server", service, native=library)
     if server_source != "remote":
         if server_source == "local":
             raise IngestError(409, "the server's library is a local Zotero folder, which PRMA only reads: add the paper in Zotero")
@@ -187,6 +198,10 @@ def store(target: Target, items: Any, collections: Any) -> dict[str, Any]:
     children. {results: [{kind, key, ok, changed, error}], stored, failed}."""
     checked_items, checked_collections = check(items, collections)
     results: list[dict[str, Any]] = []
+    if target.native is not None:
+        results = target.native.put_records(checked_collections, checked_items)
+        return {"results": results, "stored": len(results), "failed": 0}
+    assert target.remote is not None
     try:
         if checked_collections:
             results += [dict(r, kind="collection") for r in _bulk(target.remote, COLLECTIONS_PATH, "collection_key", checked_collections)]
@@ -217,6 +232,12 @@ def store_piece(target: Target, key: str, filename: str, size: int, offset: int,
     if len(data) != expected:
         raise IngestError(400, f"this piece must be {expected} bytes, not {len(data)}")
     params = {"key": key, "filename": name, "size": size, "offset": offset, "mtime": mtime or int(time.time() * 1000)}
+    if target.native is not None:
+        try:
+            return target.native.put_piece(key, name, size, offset, int(params["mtime"]), data)
+        except NativeError as error:
+            raise IngestError(error.status, str(error)) from None
+    assert target.remote is not None
     try:
         reply = _with_retry(lambda: target.remote.post_bytes(UPLOAD_PATH, params, data, timeout=300))
     except RemoteError as error:

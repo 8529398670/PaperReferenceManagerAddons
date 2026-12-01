@@ -91,7 +91,7 @@ def build_app(
     log_hub = sse.Hub()
     # The Zotero library and the lists built from it. See app/library/ and
     # app/boards/.
-    library = LibraryService(cfg)
+    library = LibraryService(cfg, store=store)
     registry.register("library-sync", housekeeping.HOUR_SECONDS, library.sync_job)
     # And every user's own library (the Account screen): a request reads its
     # user's. The content queue reads them all at once (libraries.union).
