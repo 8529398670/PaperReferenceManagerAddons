@@ -30,7 +30,9 @@
 
     <section>
       <h2 class="h6" data-i18n="word.pane.connection_heading"></h2>
-      <div class="small mb-2"><span data-i18n="word.pane.server"></span>: <code id="server"></code></div>
+      <label for="server" class="form-label small mb-1" data-i18n="word.pane.server_label"></label>
+      <input id="server" type="url" class="form-control form-control-sm mb-1" autocomplete="off" spellcheck="false" />
+      <p class="small text-body-secondary mb-2" data-i18n="word.pane.server_help"></p>
       <label for="key" class="form-label small mb-1" data-i18n="word.pane.key_label"></label>
       <input id="key" type="password" class="form-control form-control-sm mb-1" autocomplete="off" spellcheck="false" data-i18n-attr="placeholder:word.pane.key_placeholder" />
       <p class="small text-body-secondary mb-2" data-i18n="word.pane.key_help"></p>

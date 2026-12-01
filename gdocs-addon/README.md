@@ -94,8 +94,8 @@ After approval, share the listing's link. Each person installs it from there and
 - **Who calls PRMA.** The calls to PRMA come from the add-on's pages (the picker, the sidebar, and a small progress dialog), in the person's browser. Apps Script does not make them.
   - Apps Script could only reach addresses fixed in the published add-on's manifest (`urlFetchWhitelist`), and here every person has their own PRMA.
   - So the menu's **Refresh references** and **Insert bibliography** open a small dialog that does the work and closes itself.
-- **What PRMA allows.** PRMA lets those pages in with one narrow CORS rule (`GdocsCors` in `app/core/middleware.py`):
-  - only Google's add-on page origin (`https://…-script.googleusercontent.com`);
+- **What PRMA allows.** PRMA lets those pages in with one narrow CORS rule (`AddinCors` in `app/core/middleware.py`, shared with the Word add-in):
+  - only https page origins (Google's is `https://…-script.googleusercontent.com`);
   - only the six read-only routes the add-on uses;
   - only with an API key, never with cookies.
 

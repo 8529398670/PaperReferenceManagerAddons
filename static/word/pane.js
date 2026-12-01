@@ -1,5 +1,6 @@
 // The Style & Settings pane: the document's citation style, a refresh that
-// lists papers that could not be cited, and the API key for this computer.
+// lists papers that could not be cited, and the PRMA address and API key for
+// this computer.
 "use strict";
 
 const Pane = {
@@ -38,7 +39,9 @@ const Pane = {
     Prma.adapt();
     await Prma.loadText();
     I18n.apply( document );
-    document.getElementById( "server" ).textContent = window.location.origin;
+    const server = document.getElementById( "server" );
+    server.placeholder = window.location.origin;
+    server.value = Prma.savedServer();
     document.getElementById( "key" ).value = Prma.apiKey() ? "••••••••" : "";
 
     document.getElementById( "style" ).addEventListener( "change" , async function ( event ) {
@@ -57,16 +60,27 @@ const Pane = {
         Pane.status( "refresh-status" , error.message , false );
       }
     } );
+    // Saves the address, and the key unless it is left as it was.
     document.getElementById( "save-key" ).addEventListener( "click" , function () {
       const value = document.getElementById( "key" ).value.trim();
-      if ( !value || value === "••••••••" ) return;
-      Prma.setApiKey( value );
-      document.getElementById( "key" ).value = "••••••••";
+      try {
+        Prma.setServer( server.value );
+      } catch ( error ) {
+        Pane.status( "key-status" , error.message , false );
+        return;
+      }
+      server.value = Prma.savedServer();
+      if ( value && value !== "••••••••" ) {
+        Prma.setApiKey( value );
+        document.getElementById( "key" ).value = "••••••••";
+      }
       Pane.status( "key-status" , Prma.t( "word.pane.key_saved" ) , true );
-      Pane.loadStyles();
+      if ( Prma.apiKey() ) Pane.loadStyles();
     } );
     document.getElementById( "forget-key" ).addEventListener( "click" , function () {
       Prma.setApiKey( "" );
+      Prma.setServer( "" );
+      server.value = "";
       document.getElementById( "key" ).value = "";
       Pane.status( "key-status" , Prma.t( "word.pane.key_forgotten" ) , true );
     } );

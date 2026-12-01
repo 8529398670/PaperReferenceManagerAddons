@@ -37,9 +37,10 @@ Notes:
 ## Connecting
 
 1. Make an API key in PRMA under **Account → API keys**. A user key is enough.
-2. In Word or PowerPoint, open **Home → PRMA → Style & Settings**. Paste the key, press **Save key**, then **Test connection**.
+2. In Word or PowerPoint, open **Home → PRMA → Style & Settings**. Paste the key, press **Save**, then **Test connection**.
+3. To use a different PRMA than the one the add-in was installed from, type its https address under **Your PRMA address** before pressing **Save**. Empty means the installing PRMA.
 
-The key is kept on this computer only, in the add-in's own storage. It is sent only to the PRMA that served the add-in.
+The address and key are kept on this computer only, in the add-in's own storage. The key is sent only to that address. Word and PowerPoint keep separate storage, so each needs them once. A PRMA called from another address must be new enough to allow it (`AddinCors` in `app/core/middleware.py`); an older one shows "could not be reached".
 
 ## Installing
 

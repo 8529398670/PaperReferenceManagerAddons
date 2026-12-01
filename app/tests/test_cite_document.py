@@ -157,9 +157,10 @@ class WordAddinTest(LibraryCase):
 GDOCS = "https://n-abc123def-0lu-script.googleusercontent.com"
 
 
-class GdocsCorsTest(LibraryCase):
-    """The Google Docs add-on calls the citation routes from Google's sandbox
-    origin, with an API key; nothing else gets CORS."""
+class AddinCorsTest(LibraryCase):
+    """The add-ins call the citation routes from any https page (Google's
+    sandbox, another PRMA serving the Word pages), with an API key; nothing
+    else gets CORS."""
 
     def preflight(self, path: str, origin: str = GDOCS, method: str = "POST", headers: str = "authorization, content-type") -> Any:
         return self.client.options(path, headers={"origin": origin, "access-control-request-method": method, "access-control-request-headers": headers})
@@ -171,7 +172,9 @@ class GdocsCorsTest(LibraryCase):
         self.assertNotIn("access-control-allow-credentials", ok.headers)
         self.assertEqual(self.preflight("/api/cite/document", headers="authorization, x-other").status_code, 403)
         self.assertEqual(self.preflight("/api/cite/document", method="DELETE").status_code, 403)
-        for origin in ("https://evil.example", "https://x.googleusercontent.com", GDOCS + ".evil.example", "http://n-abc-script.googleusercontent.com"):
+        word = self.preflight("/api/cite/styles", origin="https://prma.example.org:8443", method="GET", headers="authorization")
+        self.assertEqual(word.headers["access-control-allow-origin"], "https://prma.example.org:8443")
+        for origin in ("http://n-abc-script.googleusercontent.com", "null", "https://x.example/path", "file://"):
             self.assertNotIn("access-control-allow-origin", self.preflight("/api/cite/document", origin=origin).headers)
         self.assertNotIn("access-control-allow-origin", self.preflight("/api/account").headers)
 
@@ -182,8 +185,10 @@ class GdocsCorsTest(LibraryCase):
         self.assertIn("Origin", with_key.headers["vary"])
         without = self.client.get("/api/cite/styles", headers={"origin": GDOCS})
         self.assertNotIn("access-control-allow-origin", without.headers)
-        other = self.client.get("/api/cite/styles", headers={"origin": "https://evil.example", "authorization": f"Bearer {self.user_key}"})
-        self.assertNotIn("access-control-allow-origin", other.headers)
+        plain = self.client.get("/api/cite/styles", headers={"origin": "http://prma.example.org", "authorization": f"Bearer {self.user_key}"})
+        self.assertNotIn("access-control-allow-origin", plain.headers)
+        cookie_only = self.client.get("/api/account", headers={"origin": GDOCS, "authorization": f"Bearer {self.user_key}"})
+        self.assertNotIn("access-control-allow-origin", cookie_only.headers)
 
 
 if __name__ == "__main__":

@@ -101,7 +101,8 @@ WORD_CONTENT_SECURITY_POLICY = "; ".join(
         "style-src 'self'",
         "img-src 'self' data:",
         "font-src 'self'",
-        f"connect-src 'self' {OFFICE_SCRIPTS}",
+        # https: so the pane can reach the PRMA address typed into it.
+        f"connect-src 'self' https: {OFFICE_SCRIPTS}",
         f"frame-src 'self' {OFFICE_HOSTS}",
         "object-src 'none'",
         "base-uri 'self'",
@@ -123,17 +124,18 @@ WORD_PLAIN_HEADERS = _for_word(PLAIN_HEADERS)
 WORD_SECURE_HEADERS = _for_word(SECURE_HEADERS)
 
 
-# The Google Docs add-on (gdocs-addon/) is the one cross-origin caller. Its
-# dialog and sidebar run in Google's sandbox, on an origin like
-# https://n-abc123-0lu-script.googleusercontent.com, and call PRMA from the
-# browser: Apps Script's own fetches are limited to addresses fixed when the
-# add-on is published, and each person points the add-on at their own PRMA.
-# So these few read-only citation routes answer CORS for that origin pattern
-# only, for requests carrying an API key (Authorization: Bearer). Cookies are
-# never allowed (no Access-Control-Allow-Credentials), so a signed-in browser
-# session cannot be used from there; a page there needs the key itself.
-GDOCS_ORIGIN = re.compile(r"^https://[a-z0-9-]{1,200}-script\.googleusercontent\.com$")
-GDOCS_PATHS = frozenset({
+# The add-ins are the one cross-origin caller. The Google Docs add-on's pages
+# run in Google's sandbox (https://n-abc123-0lu-script.googleusercontent.com)
+# and the Word/PowerPoint add-in's pages are served by whichever PRMA (or dev
+# proxy) its manifest names; both let each person type their own PRMA's
+# address, so the calling origin can be any https page. So these few
+# read-only citation routes answer CORS for any https origin, for requests
+# carrying an API key (Authorization: Bearer). Cookies are never allowed (no
+# Access-Control-Allow-Credentials), so a signed-in browser session cannot be
+# used from there; a page needs the key itself, which it could equally send
+# from outside a browser.
+ADDIN_ORIGIN = re.compile(r"^https://[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$")
+ADDIN_PATHS = frozenset({
     "/api/cite/document",
     "/api/cite/styles",
     "/api/papers",
@@ -141,32 +143,32 @@ GDOCS_PATHS = frozenset({
     "/api/paper",
     "/api/library/status",
 })
-GDOCS_METHODS = frozenset({"GET", "POST"})
-GDOCS_HEADERS = frozenset({"authorization", "content-type", "accept"})
+ADDIN_METHODS = frozenset({"GET", "POST"})
+ADDIN_HEADERS = frozenset({"authorization", "content-type", "accept"})
 
 
-class GdocsCors:
-    """Answers the add-on's preflights and lets it read the replies. Anything
-    else -- another origin, another path, another method, a header beyond the
+class AddinCors:
+    """Answers the add-ins' preflights and lets them read the replies. Anything
+    else -- a non-https origin, another path, another method, a header beyond the
     three -- gets no CORS headers at all, exactly as before."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope.get("path") not in GDOCS_PATHS:
+        if scope["type"] != "http" or scope.get("path") not in ADDIN_PATHS:
             await self.app(scope, receive, send)
             return
         headers = Headers(scope=scope)
         origin = headers.get("origin", "")
-        if not GDOCS_ORIGIN.match(origin):
+        if not ADDIN_ORIGIN.match(origin):
             await self.app(scope, receive, send)
             return
         method = scope.get("method", "")
         if method == "OPTIONS":
             wanted = headers.get("access-control-request-method", "").upper()
             asked = {h.strip().lower() for h in headers.get("access-control-request-headers", "").split(",") if h.strip()}
-            if wanted in GDOCS_METHODS and asked <= GDOCS_HEADERS:
+            if wanted in ADDIN_METHODS and asked <= ADDIN_HEADERS:
                 response = Response(status_code=204, headers={
                     "access-control-allow-origin": origin,
                     "access-control-allow-methods": "GET, POST",
@@ -178,7 +180,7 @@ class GdocsCors:
                 response = Response(status_code=403)
             await response(scope, receive, send)
             return
-        if method not in GDOCS_METHODS or not headers.get("authorization", "").strip():
+        if method not in ADDIN_METHODS or not headers.get("authorization", "").strip():
             await self.app(scope, receive, send)
             return
 

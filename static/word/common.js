@@ -17,12 +17,16 @@
 // - A note style (Chicago full note) keeps each citation in a footnote;
 //   switching between a note style and an in-text one moves them.
 //
-// The API key is kept in this origin's localStorage on this computer, sent
-// only as the Authorization header to this same origin, and never logged.
+// The PRMA address and API key are kept in this origin's localStorage on this
+// computer. The address is empty until someone types one, which means the
+// PRMA that serves these pages. The key is sent only as the Authorization
+// header to that address, and never logged.
 "use strict";
 
 const Prma = {
   KEY_STORE: "prma.word.apiKey",
+  SERVER_STORE: "prma.word.server",
+  SERVER_PATTERN: /^https:\/\/[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$/,
   STYLE_SETTING: "prma.style",
   CITE_TAG: "PRMA:CITE:",
   BIB_TAG: "PRMA:BIB",
@@ -68,7 +72,33 @@ const Prma = {
     return text;
   },
 
-  // -- the API key and calls ---------------------------------------------------
+  // -- the PRMA address, the API key and calls ----------------------------------
+
+  // The address typed in Style & Settings, or "" for the PRMA serving these pages.
+  savedServer() {
+    try {
+      return window.localStorage.getItem( this.SERVER_STORE ) || "";
+    } catch ( error ) {
+      return "";
+    }
+  },
+
+  // The PRMA the calls go to.
+  server() {
+    return this.savedServer() || window.location.origin;
+  },
+
+  // Saves an address as PRMA's origin (https, a host name, maybe a port, no
+  // path), or clears it with "". Throws on anything else.
+  setServer( value ) {
+    const server = String( value || "" ).trim().replace( /\/+$/ , "" ).toLowerCase();
+    if ( !server || server === window.location.origin ) {
+      window.localStorage.removeItem( this.SERVER_STORE );
+      return;
+    }
+    if ( !this.SERVER_PATTERN.test( server ) ) throw new PrmaError( this.t( "word.errors.bad_server" ) , "bad_server" );
+    window.localStorage.setItem( this.SERVER_STORE , server );
+  },
 
   apiKey() {
     try {
@@ -84,7 +114,6 @@ const Prma = {
     else window.localStorage.removeItem( this.KEY_STORE );
   },
 
-  // Same origin only: the add-in is served by the PRMA it talks to.
   async api( path , options ) {
     const settings = options || {};
     const key = this.apiKey();
@@ -97,9 +126,9 @@ const Prma = {
     }
     let response;
     try {
-      response = await fetch( path , { method: settings.method || ( body ? "POST" : "GET" ) , headers: headers , body: body , credentials: "omit" , cache: "no-store" } );
+      response = await fetch( this.server() + path , { method: settings.method || ( body ? "POST" : "GET" ) , headers: headers , body: body , credentials: "omit" , cache: "no-store" } );
     } catch ( error ) {
-      throw new PrmaError( this.t( "word.errors.network" ) , "network" );
+      throw new PrmaError( this.t( "word.errors.network" , { server: this.server() } ) , "network" );
     }
     if ( response.status === 401 || response.status === 403 ) {
       throw new PrmaError( this.t( "word.errors.unauthorized" ) , "unauthorized" );

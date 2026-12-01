@@ -2531,18 +2531,19 @@ word:
     style_none: Choose a style…
     style_saved: Style saved. References updated.
     connection_heading: Connection
-    server: Server
+    server_label: Your PRMA address
+    server_help: The https address of your Paper Reference Manager, as you open it in a browser. Leave it empty to use the one this add-in was installed from.
     key_label: API key
-    key_help: Make one in Paper Reference Manager under Account → API keys, and paste it here. It is kept on this computer only.
+    key_help: Make one in Paper Reference Manager under Account → API keys, and paste it here. The address and key are kept on this computer only.
     key_placeholder: Paste your API key
-    save_key: Save key
-    forget_key: Forget key
+    save_key: Save
+    forget_key: Forget
     test: Test connection
     testing: Checking…
     test_ok: "Connected: {papers} papers in your library."
     test_failed: "Could not connect: {error}"
-    key_saved: Key saved.
-    key_forgotten: Key removed from this computer.
+    key_saved: Saved.
+    key_forgotten: Address and key removed from this computer.
     missing_heading: Papers that could not be cited
     missing_help: These keys are cited in the document but are not in your library, or have no author.
     actions_heading: This document
@@ -2566,7 +2567,8 @@ word:
   errors:
     no_key: Not connected to Paper Reference Manager. Open Style & Settings on the PRMA ribbon and paste your API key.
     unauthorized: The API key was refused. Paste a new one in Style & Settings.
-    network: Paper Reference Manager could not be reached.
+    network: "Paper Reference Manager could not be reached at {server}. Check the address in Style & Settings, and that your PRMA is up to date (it must allow the add-in to call it)."
+    bad_server: "Enter your PRMA's address as https://host or https://host:port, with nothing after it."
     old_word: This version of Word is too old for PRMA References (it needs Word API 1.3).
     old_powerpoint: This version of PowerPoint is too old for PRMA References (it needs PowerPoint API 1.5).
     no_text_cursor: Click inside a text box first, where the reference should go.
