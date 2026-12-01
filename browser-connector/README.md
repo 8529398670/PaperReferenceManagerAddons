@@ -32,6 +32,12 @@ Which library it goes to is decided by PRMA, the same way as for the Zotero plug
 - your own ZoteroWebDAV library, if you connected one on PRMA's **Account** screen;
 - otherwise the server's library, which needs `library.source: remote` and an **admin** key.
 
+## Google Docs button
+
+If you use PRMA's Google Docs add-on (`gdocs-addon/`), the extension adds a PRMA button to the Docs toolbar, after **Clear formatting**. It also adds a shortcut, Ctrl+Alt+C (Ctrl+Option+C on a Mac). Both open **Extensions → PRMA Citations → Add/Edit citation** for you. Right-click the button to pick another shortcut. It only clicks through the Docs menus: it reads nothing from the document and sends nothing anywhere.
+
+It is the same code as `userscripts/prma-docs.user.js`, so with the extension installed you don't need Tampermonkey for it. If both are installed, only one button appears.
+
 The extension never contacts desktop Zotero or zotero.org. It reads translators from `repo.zotero.org` (as the Zotero Connector does) and talks only to your PRMA and the pages you save from.
 
 ## Building
@@ -40,7 +46,7 @@ The extension never contacts desktop Zotero or zotero.org. It reads translators 
 scripts/build_browser_connector.sh
 ```
 
-It needs git, node and npm, jq, zip and rsvg-convert. It checks out the Zotero Connector at the commit in `UPSTREAM` into `.build/zotero-connectors/` (gitignored), applies `patches/prma.patch`, puts PRMA's icon in place of Zotero's (including on the toolbar button), and builds:
+It needs git, node and npm, jq, zip and rsvg-convert. It checks out the Zotero Connector at the commit in `UPSTREAM` into `.build/zotero-connectors/` (gitignored), applies `patches/prma.patch`, puts PRMA's icon in place of Zotero's (including on the toolbar button), adds `userscripts/prma-docs.user.js` as a content script for Google Docs, and builds:
 
 - `dist/prma-connector-chrome/` and `dist/prma-connector-chrome.zip`
 - `dist/prma-connector-firefox.xpi` (unsigned)

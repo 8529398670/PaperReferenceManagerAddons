@@ -100,6 +100,13 @@ for dir in build/manifestv3 build/firefox; do
   render 16 "$dir/images/zotero-z-16px.png"
   render 32 "$dir/images/zotero-z-32px.png"
   render 32 "$dir/images/zotero-z-32px-offline.png"
+  # The Google Docs toolbar button and shortcut for PRMA's Docs add-on: the
+  # same file as userscripts/prma-docs.user.js, so no userscript manager is
+  # needed. Its userscript header is only comments here.
+  cp "$root/userscripts/prma-docs.user.js" "$dir/prma-docs.js"
+  jq '.content_scripts += [{ "matches": ["https://docs.google.com/document/*"], "js": ["prma-docs.js"], "run_at": "document_idle" }]' \
+    "$dir/manifest.json" > "$dir/manifest.json.new"
+  mv "$dir/manifest.json.new" "$dir/manifest.json"
 done
 
 # 4. Package.

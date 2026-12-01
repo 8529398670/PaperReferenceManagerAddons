@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PRMA Citations: Google Docs toolbar button and shortcut
 // @namespace    prma
-// @version      1.4.0
+// @version      1.5.0
 // @description  Adds a PRMA citation button to the Google Docs toolbar and a keyboard shortcut (Ctrl+Alt+C by default; right-click the button to change it) that open the PRMA Citations add-on's "Add/Edit citation".
 // @match        https://docs.google.com/document/*
 // @grant        none
@@ -16,9 +16,17 @@
 // by opening Extensions -> PRMA Citations -> Add/Edit citation for you, the
 // way a mouse would. It sends nothing anywhere and reads nothing from the
 // document. If Google renames the menus, change the labels below.
+//
+// PRMA Connector (browser-connector/) ships this same file as a content
+// script, so people with the extension don't need a userscript manager.
+// This copy stays for people who use the add-on without the extension.
+// If both run, the first one to start marks the page and the other stops.
 
 ( function () {
   "use strict";
+
+  if ( document.documentElement.hasAttribute( "data-prma-docs" ) ) return;
+  document.documentElement.setAttribute( "data-prma-docs" , "" );
 
   const LABELS = {
     extensions: "Extensions" ,
