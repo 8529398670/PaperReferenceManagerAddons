@@ -80,6 +80,7 @@ $RECYCLE.BIN/
 # The Google Docs add-on's Apps Script project id (scripts/gdocs_addon.sh);
 # its build/ is ignored above.
 gdocs-addon/.clasp.json
+gdocs-addon/.firebase/
 
 # PRMA Connector: upstream Zotero Connector checkout and the AMO signing key
 .build/

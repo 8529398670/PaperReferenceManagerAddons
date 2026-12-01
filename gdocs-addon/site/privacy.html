@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRMA Citations - Privacy policy</title>
+<meta name="description" content="Privacy policy for the PRMA Citations Google Docs add-on.">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1d2330;--muted:#5a6475;--accent:#2b5797;--line:#d9dee7}
+@media (prefers-color-scheme:dark){:root{--bg:#14171d;--fg:#e4e8ef;--muted:#9aa4b4;--accent:#7fa0d4;--line:#2d3340}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 16px 48px}
+header{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:8px}
+header img{width:40px;height:40px}
+header a.name{font-size:1.25rem;font-weight:600;color:var(--fg);text-decoration:none}
+nav{margin-left:auto;font-size:.95rem}nav a{margin-left:14px}
+a{color:var(--accent)}
+h1{font-size:1.7rem;line-height:1.3;margin:24px 0 8px}h2{font-size:1.2rem;margin:28px 0 6px}
+p,li{margin:8px 0}ul,ol{padding-left:22px}
+.meta{color:var(--muted);font-size:.9rem}
+footer{border-top:1px solid var(--line);margin-top:36px;padding-top:12px;color:var(--muted);font-size:.9rem}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}
+</style>
+</head>
+<body>
+<main>
+<header>
+<img src="icon.svg" alt="" width="40" height="40">
+<a class="name" href="index.html">PRMA Citations</a>
+<nav><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
+</header>
+<h1>Privacy policy</h1>
+<p class="meta">Effective date: 2026-11-30</p>
+<p>This policy describes how the PRMA Citations Google Docs add-on ("the add-on") handles data. In short: the add-on has no server of its own, and its publisher collects nothing.</p>
+
+<h2>What the publisher collects</h2>
+<p>Nothing. The publisher operates no server for the add-on and receives no document content, no account information, no addresses, no API keys and no usage data. The add-on contains no analytics, no advertising and no tracking, and no data is sold or shared with anyone.</p>
+
+<h2>How the add-on works</h2>
+<p>The add-on runs inside Google Docs, on Google's Apps Script platform. Each user connects it to their own Paper Reference Manager (PRMA) server, which the user (or their organisation) operates. The add-on's pages, running in your browser, talk directly to that server.</p>
+
+<h2>Data the add-on stores</h2>
+<ul>
+<li><strong>Your PRMA address and API key.</strong> You enter these in Style &amp; settings. They are stored in Apps Script user properties belonging to your Google account, so they are available in every document you open. They are never written into a document and are not visible to other people who use the add-on on the same document. The <strong>Forget</strong> button deletes both. This data is held by Google as part of the Apps Script platform and is not accessible to the publisher.</li>
+<li><strong>The citation style</strong> for a document is stored in that document's properties, shared by everyone who uses the add-on on it.</li>
+<li><strong>Citations</strong> are stored in the document as named ranges. The list of cited papers' keys is part of the document (or, for very long lists, of its properties).</li>
+</ul>
+
+<h2>Google user data and permissions</h2>
+<p>The add-on requests two Google permissions (OAuth scopes):</p>
+<ul>
+<li><code>https://www.googleapis.com/auth/documents</code>: used only to read and write the citations and the bibliography in the document in which you run one of the add-on's commands, through Apps Script's DocumentApp and the advanced Docs service. The add-on does not read or modify any other document and does not use your Google Drive.</li>
+<li><code>https://www.googleapis.com/auth/script.container.ui</code>: used to show the add-on's sidebar and dialogs inside Google Docs.</li>
+</ul>
+<p>Google user data accessed through these permissions is used only to provide the add-on's visible features. It is not transferred to the publisher, is not used for advertising, and is not read by humans.</p>
+<p>PRMA Citations' use and transfer of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+<h2>What is sent, and where</h2>
+<p>Only your browser sends data, and only to the PRMA server address you entered. It is sent with your API key, and the key is never sent anywhere else. The following is sent:</p>
+<ul>
+<li>When citations are rendered: the citation style name and, for each citation in the document, the keys of the papers it cites (in document order). The text of the document is not sent.</li>
+<li>When you search in the paper picker: the words you type in the search box.</li>
+<li>When you add papers or choose a style: the keys of those papers, and requests for the list of available styles and for your library's status.</li>
+</ul>
+<p>The add-on's server-side code (Apps Script) makes no requests to any external server. The data on your PRMA server is governed by whoever runs that server, not by this policy.</p>
+<p>Because the add-on runs on Google Apps Script, Google processes the document and the add-on's stored properties under Google's own terms and privacy policy. Apps Script may also record error logs for the script in its own Google Cloud project; the add-on does not deliberately write document content or credentials to any log.</p>
+
+<h2>Retention and deletion</h2>
+<p>The publisher holds no data, so there is nothing to retain or delete on the publisher's side. You can remove your stored PRMA address and API key at any time with <strong>Forget</strong>, and revoke the add-on's access to your Google account at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Citations and styles stored in a document stay in that document until you delete them or the document.</p>
+
+<h2>Children</h2>
+<p>The add-on is not directed at children and collects no personal information from anyone.</p>
+
+<h2>Changes</h2>
+<p>If this policy changes, the new version will be posted on this page with a new effective date.</p>
+
+<h2>Contact</h2>
+<p>Questions about this policy: <a href="mailto:banjo.kazooie.2955@gmail.com">banjo.kazooie.2955@gmail.com</a>. The add-on's source code is open: <a href="https://github.com/8529398670/PaperReferenceManagerAddons">github.com/8529398670/PaperReferenceManagerAddons</a>.</p>
+<footer>
+<p><a href="index.html">Home</a> · <a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of service</a> · <a href="mailto:banjo.kazooie.2955@gmail.com">Contact</a> · <a href="https://github.com/8529398670/PaperReferenceManagerAddons">Source code</a></p>
+</footer>
+</main>
+</body>
+</html>

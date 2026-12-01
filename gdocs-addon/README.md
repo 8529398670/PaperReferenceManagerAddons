@@ -62,16 +62,32 @@ After a change, run `scripts/gdocs_addon.sh push` again.
 
 In the Apps Script editor (`npx @google/clasp open`), go to **Deploy → Test deployments → Editor add-on**. Add a test with "Installed and enabled" and pick a Google Doc, then press **Execute**. The doc opens with **Extensions → PRMA Citations**. The first command asks you to authorise the add-on. A test deployment works only for you, and only on the doc you picked.
 
-### Letting other people use it (unlisted Marketplace listing)
+### Letting other people use it (Marketplace listing)
 
-Google only lets an add-on run for other accounts once it is published on the Google Workspace Marketplace. **Unlisted** means only people with the link can find it.
+Google only lets an add-on run for other accounts once it is published on the Google Workspace Marketplace. Until Google approves the listing, only the test deployment above works, and only for you.
 
-1. In Google Cloud Console, create a project. In the Apps Script editor, go to **Project Settings → Google Cloud Platform project** and switch the script to that project's number.
-2. In that Cloud project, set up the **OAuth consent screen** (External). Add the two scopes from `src/appsscript.json`. While the app is in "Testing", add each person's Google account as a test user. That works for up to 100 people, with no verification.
-3. Enable the **Google Workspace Marketplace SDK**. Under **App Configuration**, choose **Editor add-on → Docs add-on**, and give it the script ID and the version number of a deployment. Make the deployment with **Deploy → New deployment → Add-on** in the Apps Script editor.
-4. Under **Store Listing**, set visibility to **Unlisted**, upload the icons from `gdocs-addon/listing/` (32 and 128 px), then publish. Share the listing's link. Each person installs it from there and connects it to their own PRMA, with their own API key.
+A publisher with a consumer @gmail.com account can only publish with **Public** visibility. The **Unlisted** option just keeps the add-on out of Marketplace search, so people need the link. Either way, Google reviews the app before it goes live, and that takes days to weeks.
 
-The `documents` scope is a sensitive scope. Until Google verifies the app, people will see an "unverified app" warning when they authorise it, and they continue through **Advanced**. Google requires verification only to go beyond test users or to list the add-on publicly.
+The publishing account is banjo.kazooie.2955@gmail.com, and the Cloud project is `prma-citations`.
+
+1. **Cloud project.** In the Apps Script editor, go to **Project Settings → Google Cloud Platform project** and switch the script to the `prma-citations` project's number.
+2. **Website.** The home page, privacy policy and terms are in `gdocs-addon/site/` and are hosted by Firebase Hosting at https://prma-citations.web.app/. To publish a change, run this from `gdocs-addon/`:
+
+   ```bash
+   npx firebase-tools deploy --only hosting --project prma-citations
+   ```
+
+3. **Google Auth Platform.** In the Cloud project, set up the branding and audience:
+   - User type **External**.
+   - App home page https://prma-citations.web.app/, privacy policy https://prma-citations.web.app/privacy.html, terms https://prma-citations.web.app/terms.html.
+   - Authorized domain `prma-citations.web.app`.
+   - Add the two scopes from `src/appsscript.json`: `documents` and `script.container.ui`.
+4. **OAuth verification.** The `documents` scope is sensitive, so the app must be verified before the listing can be approved. Google checks the brand (name, logo, domains) and then reviews the sensitive scope. The review needs a demo video and a justification for each scope. Both are in `gdocs-addon/listing/listing.md` (sections "OAuth verification justification" and "Demo video script"). While it is unverified, people see an "unverified app" warning when they authorise it.
+5. **Marketplace SDK app configuration.** Enable the **Google Workspace Marketplace SDK**. Under **App Configuration**, choose **Editor add-on → Docs add-on**, and give it the script ID and the version number of a deployment. Make the deployment with **Deploy → New deployment → Add-on** in the Apps Script editor.
+6. **Store listing.** Under **Store Listing**, paste the fields from `gdocs-addon/listing/listing.md` (name, descriptions, category, links, contact). Upload the icons (`icon-32.png`, `icon-128.png`) and the card banner (`banner-220x140.png`) from `gdocs-addon/listing/`, and add screenshots.
+7. **Visibility.** Set visibility to **Public** (required for a @gmail.com publisher), and choose **Unlisted** if you want it out of search. Submit for review.
+
+After approval, share the listing's link. Each person installs it from there and connects it to their own PRMA, with their own API key. After a code change, make a new deployment version, then update the version number under App Configuration.
 
 ## How it works
 
@@ -96,3 +112,7 @@ The `documents` scope is a sensitive scope. Until Google verifies the app, peopl
     - The Docs REST API (the advanced Docs service) finds that marker's index, reads the named ranges, footnotes and tabs, and writes each refresh as one `batchUpdate`.
   - `src/Client.html`: what the pages share, including the calls to PRMA and the refresh.
   - `src/Picker.html`, `src/Sidebar.html`, `src/Work.html`, `src/Style.html`: the pages.
+
+## Website
+
+A small static website for the add-on (home page, privacy policy, terms of service and support links, as needed for Google OAuth verification and the Marketplace listing) is in `gdocs-addon/site/`. It is served from Firebase Hosting at https://prma-citations.web.app/. Its pages link to each other with relative links only.
