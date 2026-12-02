@@ -3,9 +3,27 @@
     "site": "prma-references",
     "public": "site",
     "cleanUrls": false,
+    "predeploy": [
+      "\"$PROJECT_DIR/../../scripts/build_office_site.sh\""
+    ],
     "ignore": [
       "firebase.json",
       "**/.*"
+    ],
+    "headers": [
+      {
+        "source": "/api/language",
+        "headers": [
+          { "key": "Content-Type", "value": "application/json; charset=utf-8" },
+          { "key": "Cache-Control", "value": "no-cache" }
+        ]
+      },
+      {
+        "source": "/@(word|js|vendor)/**",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache" }
+        ]
+      }
     ]
   }
 }

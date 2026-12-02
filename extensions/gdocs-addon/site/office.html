@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRMA References for Microsoft Office</title>
+<meta name="description" content="Microsoft Word, PowerPoint and Excel add-in for citing papers from your own Paper Reference Manager library.">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1d2330;--muted:#5a6475;--accent:#2b5797;--line:#d9dee7}
+@media (prefers-color-scheme:dark){:root{--bg:#14171d;--fg:#e4e8ef;--muted:#9aa4b4;--accent:#7fa0d4;--line:#2d3340}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 16px 48px}
+header{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:8px}
+header img{width:40px;height:40px}
+header a.name{font-size:1.25rem;font-weight:600;color:var(--fg);text-decoration:none}
+nav{margin-left:auto;font-size:.95rem}nav a{margin-left:14px}
+a{color:var(--accent)}
+h1{font-size:1.7rem;line-height:1.3;margin:24px 0 8px}h2{font-size:1.2rem;margin:28px 0 6px}
+p,li{margin:8px 0}ul,ol{padding-left:22px}
+.meta{color:var(--muted);font-size:.9rem}
+footer{border-top:1px solid var(--line);margin-top:36px;padding-top:12px;color:var(--muted);font-size:.9rem}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}
+</style>
+</head>
+<body>
+<main>
+<header>
+<img src="icon.svg" alt="" width="40" height="40">
+<a class="name" href="index.html">PRMA References</a>
+<nav><a href="office.html">Office</a><a href="office-privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
+</header>
+<h1>PRMA References for Microsoft Office</h1>
+<p>PRMA References is an add-in for Microsoft Word, PowerPoint and Excel that lets you cite papers from your own Paper Reference Manager (PRMA) library while you write, and builds the bibliography from those references. References are rendered by your PRMA server with CSL styles. The add-in has no server of its own: you connect it to your own PRMA, and nothing passes through the publisher.</p>
+
+<h2>Features</h2>
+<ul>
+<li><strong>Add/Edit Reference.</strong> Search your library by title, author or DOI, pick one or more papers, and insert the reference at the cursor. Place the cursor in an existing reference to edit it.</li>
+<li><strong>Bibliography.</strong> Put the bibliography at the cursor, or bring an existing one up to date.</li>
+<li><strong>Refresh.</strong> Render every reference and the bibliography again in the document's style, for example after moving or deleting references so that numbered styles renumber. Citations pasted in as plain text, such as &ldquo;(Smith et al., 2020)&rdquo; or &ldquo;[3]&rdquo;, are found and turned into managed references; any it is not sure of are listed so you can pick the paper.</li>
+<li><strong>Reference styles.</strong> Choose any reference style your PRMA offers and change it at any time. In Word, note styles such as Chicago full note place each reference in a footnote.</li>
+</ul>
+
+<h2>How to connect</h2>
+<ol>
+<li>In your PRMA, make an API key under <strong>Account &rarr; API keys</strong>. A user key is enough.</li>
+<li>In Word, PowerPoint or Excel, open <strong>Style &amp; Settings</strong> in the PRMA group on the Home tab.</li>
+<li>Enter your PRMA's address (the https address you open it at, with nothing after the host name or port) and paste the key.</li>
+<li>Press <strong>Save</strong>, then <strong>Test connection</strong>.</li>
+</ol>
+<p>Your PRMA must be reachable over https from your computer, and up to date enough to allow add-in calls. The address and key are stored on your computer, in the add-in's own browser storage, never in a document, and you can remove them at any time with <strong>Forget</strong>.</p>
+
+<h2>Policies and support</h2>
+<ul>
+<li><a href="office-privacy.html">Privacy policy</a></li>
+<li><a href="terms.html">Terms of service</a></li>
+<li>Support by email: <a href="mailto:banjo.kazooie.2955@gmail.com">banjo.kazooie.2955@gmail.com</a></li>
+<li>Bug reports and questions: <a href="https://github.com/8529398670/PaperReferenceManagerAddons/issues">GitHub issues</a></li>
+<li>Source code: <a href="https://github.com/8529398670/PaperReferenceManagerAddons">github.com/8529398670/PaperReferenceManagerAddons</a></li>
+</ul>
+<footer>
+<p><a href="index.html">Home</a> · <a href="office-privacy.html">Privacy policy</a> · <a href="terms.html">Terms of service</a> · <a href="mailto:banjo.kazooie.2955@gmail.com">Contact</a> · <a href="https://github.com/8529398670/PaperReferenceManagerAddons">Source code</a></p>
+</footer>
+</main>
+</body>
+</html>

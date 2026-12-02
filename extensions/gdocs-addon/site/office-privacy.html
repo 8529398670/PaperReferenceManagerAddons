@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy - PRMA References for Microsoft Office</title>
+<meta name="description" content="Privacy policy for the PRMA References add-in for Microsoft Word, PowerPoint and Excel.">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1d2330;--muted:#5a6475;--accent:#2b5797;--line:#d9dee7}
+@media (prefers-color-scheme:dark){:root{--bg:#14171d;--fg:#e4e8ef;--muted:#9aa4b4;--accent:#7fa0d4;--line:#2d3340}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 16px 48px}
+header{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:8px}
+header img{width:40px;height:40px}
+header a.name{font-size:1.25rem;font-weight:600;color:var(--fg);text-decoration:none}
+nav{margin-left:auto;font-size:.95rem}nav a{margin-left:14px}
+a{color:var(--accent)}
+h1{font-size:1.7rem;line-height:1.3;margin:24px 0 8px}h2{font-size:1.2rem;margin:28px 0 6px}
+p,li{margin:8px 0}ul,ol{padding-left:22px}
+.meta{color:var(--muted);font-size:.9rem}
+footer{border-top:1px solid var(--line);margin-top:36px;padding-top:12px;color:var(--muted);font-size:.9rem}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}
+</style>
+</head>
+<body>
+<main>
+<header>
+<img src="icon.svg" alt="" width="40" height="40">
+<a class="name" href="index.html">PRMA References</a>
+<nav><a href="office.html">Office</a><a href="office-privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
+</header>
+<h1>Privacy policy (Microsoft Office add-in)</h1>
+<p class="meta">Effective date: 2026-12-02</p>
+<p>This policy describes how the PRMA References add-in for Microsoft Word, PowerPoint and Excel (&ldquo;the add-in&rdquo;) handles data. In short: the add-in has no server of its own, and its publisher collects nothing.</p>
+
+<h2>What the publisher collects</h2>
+<p>Nothing. The publisher operates no server for the add-in and receives no document content, no account information, no addresses, no API keys and no usage data. The add-in contains no analytics, no advertising and no tracking, and no data is sold or shared with anyone.</p>
+
+<h2>How the add-in works</h2>
+<p>The add-in's pages are plain files served from this website (prma-references.web.app), which only delivers them and receives nothing back from them. Each user connects the add-in to their own Paper Reference Manager (PRMA) server, which the user (or their organisation) operates. The add-in's pages, running inside Office on your computer, talk directly to that server.</p>
+
+<h2>Data the add-in stores</h2>
+<ul>
+<li><strong>Your PRMA address and API key.</strong> You enter these in Style &amp; Settings. They are stored in the add-in's browser storage on your computer, are never written into a document, and are not visible to other people who open the document. The Forget button deletes both.</li>
+<li><strong>The reference style</strong> for a document is stored in that document's settings, shared by everyone who uses the add-in on it.</li>
+<li><strong>References</strong> are stored in the document: in Word as content controls, in PowerPoint as shape tags, and in Excel as named cells. Each holds the keys of the papers it cites.</li>
+</ul>
+
+<h2>What is sent, and where</h2>
+<p>The add-in sends data only to the PRMA server address you entered, with your API key, and the key is never sent anywhere else. The following is sent:</p>
+<ul>
+<li>When references are rendered: the reference style name and, for each reference in the document, the keys of the papers it cites (in document order).</li>
+<li>When you press Refresh: the document's text, so that your PRMA can find references that were pasted in as plain text and offer to turn them into managed references. The text of existing managed references is blanked out first. Your PRMA uses the text only to answer that request.</li>
+<li>When you search in the paper picker: the words you type in the search box.</li>
+<li>When you add papers or choose a style: the keys of those papers, and requests for the list of available styles and for your library's status.</li>
+</ul>
+<p>The data on your PRMA server is governed by whoever runs that server, not by this policy. Microsoft Office itself processes your documents under Microsoft's own terms and privacy statement.</p>
+
+<h2>Retention and deletion</h2>
+<p>The publisher holds no data, so there is nothing to retain or delete on the publisher's side. You can remove your stored PRMA address and API key at any time with Forget, and remove the add-in from Office at any time. References and styles stored in a document stay in that document until you delete them or the document.</p>
+
+<h2>Children</h2>
+<p>The add-in is not directed at children and collects no personal information from anyone.</p>
+
+<h2>Changes</h2>
+<p>If this policy changes, the new version will be posted on this page with a new effective date.</p>
+
+<h2>Contact</h2>
+<p>Questions about this policy: <a href="mailto:banjo.kazooie.2955@gmail.com">banjo.kazooie.2955@gmail.com</a>. The add-in's source code is open: <a href="https://github.com/8529398670/PaperReferenceManagerAddons">github.com/8529398670/PaperReferenceManagerAddons</a>.</p>
+<footer>
+<p><a href="index.html">Home</a> · <a href="office-privacy.html">Privacy policy</a> · <a href="terms.html">Terms of service</a> · <a href="mailto:banjo.kazooie.2955@gmail.com">Contact</a> · <a href="https://github.com/8529398670/PaperReferenceManagerAddons">Source code</a></p>
+</footer>
+</main>
+</body>
+</html>

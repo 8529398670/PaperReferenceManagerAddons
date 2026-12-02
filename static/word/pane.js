@@ -70,6 +70,7 @@ const Pane = {
     Prma.adapt();
     await Prma.loadText();
     I18n.apply( document );
+    if ( Prma.standalone() ) document.getElementById( "server-help" ).textContent = Prma.t( "word.pane.server_help_standalone" );
     const server = document.getElementById( "server" );
     Pane.showSaved();
 

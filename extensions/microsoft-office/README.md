@@ -109,6 +109,15 @@ scripts/word_dev.sh sideload
 
 `word_dev.sh` puts an https front on the local PRMA at `https://localhost:25643`, with a certificate it makes in `~/.prma-word-dev-certs`. The first run asks macOS to trust it (a "PRMA Word dev CA" in your login keychain), which shows the password dialog once. To undo that, delete the CA in Keychain Access. With `sideload`, it also writes the manifest into Word's, PowerPoint's and Excel's `wef` folders. Keep it running while you use them, then quit and reopen the app.
 
+## The store copy
+
+The install scripts above sideload the add-in from your own PRMA (`/word/manifest.xml`), and that keeps working. For the Microsoft store (AppSource), the same pages are also served from the Firebase site `prma-references.web.app`, which is not anyone's PRMA:
+
+- `scripts/build_office_site.sh` copies `static/word/`, the two scripts and the stylesheet it uses, and the `word` text from `config/language.yaml` into `extensions/gdocs-addon/site/`, at the same paths PRMA serves them at. It also writes the store manifest, `site/word/manifest.xml`, which has an add-in Id of its own (`STORE_ADDIN_ID` in `app/routes/word.py`), so a sideloaded PRMA and the store add-in can be installed together.
+- Each copied page carries `<meta name="prma-standalone">`. There, the pane asks for a PRMA address instead of calling the host that serves it.
+- The copy is generated and not committed. `firebase deploy` (run in `extensions/gdocs-addon/`) runs the build script first.
+- The support page is `site/office.html`, and the privacy policy is `site/office-privacy.html`.
+
 ## Removing Adobe Acrobat's buttons
 
 Adobe Acrobat adds its own PDF buttons to Word, PowerPoint and Excel ("Create and Share Adobe PDF" on Mac, the Acrobat tab on Windows). These scripts turn them off without uninstalling Acrobat. Run either one again with `restore` to bring them back. An Acrobat update may turn them on again; run the script again if so.

@@ -29,6 +29,9 @@ from app.routes.helpers import get_config
 # Fixed for good: Word knows an add-in by this id, so a new one would install
 # beside the old instead of replacing it.
 ADDIN_ID = "7c99597d-21df-426d-8afa-f0cf6e37beba"
+# The store copy (scripts/build_office_site.py, served from the Firebase site)
+# has an id of its own, so it and a sideloaded PRMA can be installed together.
+STORE_ADDIN_ID = "03f58036-1910-4894-a38a-0ea45aac2026"
 # Icons carry ?v=ADDIN_VERSION: Office caches them by address, so a new
 # version is what makes it fetch redrawn ones.
 ADDIN_VERSION = "1.0.3.0"
@@ -93,7 +96,7 @@ TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
   <Description DefaultValue="{description}"/>
   <IconUrl DefaultValue="{origin}/word/icons/icon-32.png?v={version}"/>
   <HighResolutionIconUrl DefaultValue="{origin}/word/icons/icon-64.png?v={version}"/>
-  <SupportUrl DefaultValue="{origin}/word/pane.html"/>
+  <SupportUrl DefaultValue="{support}"/>
   <AppDomains>
     <AppDomain>{origin}</AppDomain>
   </AppDomains>
@@ -163,16 +166,22 @@ def origin_for(request: Request) -> str:
     return "https://" + host
 
 
-async def manifest(request: Request) -> Response:
-    lang = request.app.state.language
-
+def render(origin: str, lang, *, addin_id: str = ADDIN_ID, support: str = "") -> str:
+    """The manifest for pages served from origin (https://host[:port])."""
     def text(key: str) -> str:
         return escape(lang.get(f"word.manifest.{key}"), {'"': "&quot;"})
 
-    body = TEMPLATE.format(ribbon=RIBBON,
-        id=ADDIN_ID, version=ADDIN_VERSION, origin=escape(origin_for(request), {'"': "&quot;"}),
+    def attr(value: str) -> str:
+        return escape(value, {'"': "&quot;"})
+
+    return TEMPLATE.format(ribbon=RIBBON,
+        id=addin_id, version=ADDIN_VERSION, origin=attr(origin), support=attr(support or origin + "/word/pane.html"),
         provider=text("provider"), name=text("name"), description=text("description"),
         group=text("group"), cite=text("cite"), bib=text("bibliography"), refresh=text("refresh"), pane=text("pane"),
         cite_tip=text("cite_tip"), bib_tip=text("bibliography_tip"), refresh_tip=text("refresh_tip"), pane_tip=text("pane_tip"),
     )
+
+
+async def manifest(request: Request) -> Response:
+    body = render(origin_for(request), request.app.state.language)
     return Response(body, media_type="application/xml", headers={"content-disposition": 'inline; filename="prma-word-manifest.xml"'})

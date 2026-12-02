@@ -23,8 +23,10 @@
 //
 // The PRMA address and API key are kept in this origin's localStorage on this
 // computer. The address is empty until someone types one, which means the
-// PRMA that serves these pages. The key is sent only as the Authorization
-// header to that address, and never logged.
+// PRMA that serves these pages. The store copy of these pages is served by a
+// plain web host (scripts/build_office_site.py marks its pages with
+// <meta name="prma-standalone">), so there an address must be typed. The key
+// is sent only as the Authorization header to that address, and never logged.
 //
 // The install scripts can bake a setup into the installed manifest: the
 // pages' URLs carry ?prma_setup=<base64url JSON {server, key, style}>. Each
@@ -133,9 +135,14 @@ const Prma = {
     }
   },
 
-  // The PRMA the calls go to.
+  // Whether these pages are the store copy, served by a host that is not a PRMA.
+  standalone() {
+    return Boolean( document.querySelector( 'meta[name="prma-standalone"]' ) );
+  },
+
+  // The PRMA the calls go to, or "" when none is set (store copy only).
   server() {
-    return this.savedServer() || window.location.origin;
+    return this.savedServer() || ( this.standalone() ? "" : window.location.origin );
   },
 
   // Saves an address as PRMA's origin (https, a host name, maybe a port, no
@@ -168,6 +175,7 @@ const Prma = {
     const settings = options || {};
     const key = this.apiKey();
     if ( !key ) throw new PrmaError( this.t( "word.errors.no_key" ) , "no_key" );
+    if ( !this.server() ) throw new PrmaError( this.t( "word.errors.no_server" ) , "no_server" );
     const headers = { Accept: "application/json" , Authorization: "Bearer " + key };
     let body;
     if ( settings.json !== undefined ) {

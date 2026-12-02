@@ -2553,6 +2553,7 @@ word:
     server_label: Your PRMA address
     server_placeholder: https://prma.example.org
     server_help: The https address of your Paper Reference Manager, as you open it in a browser. Empty means the one this add-in was installed from.
+    server_help_standalone: The https address of your Paper Reference Manager, as you open it in a browser.
     key_label: API key
     key_help: Make one in Paper Reference Manager under Account → API keys, and paste it here. The address and key are kept on this computer only.
     key_placeholder: Paste your API key
@@ -2612,6 +2613,7 @@ word:
     unauthorized: The API key was refused. Paste a new one in Style & Settings.
     network: "Paper Reference Manager could not be reached at {server}. Check the address in Style & Settings, and that your PRMA is up to date (it must allow the add-in to call it)."
     bad_server: "Enter your PRMA's address as https://host or https://host:port, with nothing after it."
+    no_server: Enter your PRMA's address in Style & Settings on the PRMA ribbon, then press Save.
     old_word: This version of Word is too old for PRMA References (it needs Word API 1.3).
     old_powerpoint: This version of PowerPoint is too old for PRMA References (it needs PowerPoint API 1.5).
     old_excel: This version of Excel is too old for PRMA References (it needs Excel API 1.7).
