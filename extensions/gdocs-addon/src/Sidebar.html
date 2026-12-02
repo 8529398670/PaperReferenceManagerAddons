@@ -23,6 +23,10 @@
         <p class="small muted" data-t="pane.missing_help"></p>
         <ul id="missing" class="small"></ul>
       </div>
+      <div id="adopt-box" hidden>
+        <p id="adopt-waiting" class="small"></p>
+        <button id="adopt-open" type="button" data-t="pane.adopt_open"></button>
+      </div>
     </section>
 
     <section>
@@ -45,7 +49,8 @@
   <?!= include_( "Client" ) ?>
   <script>
   // The Style & settings sidebar: the document's citation style, a refresh
-  // that lists papers that could not be cited, and this person's API key.
+  // that lists papers that could not be cited and points to the dialog for
+  // citations written as text, and this person's API key.
   "use strict";
 
   const MASK = "••••••••";
@@ -67,11 +72,18 @@
     async refresh() {
       Prma.status( "refresh-status" , Prma.t( "pane.working" ) );
       const reply = await Prma.refresh();
-      Prma.status( "refresh-status" , Prma.t( "pane.refreshed" , { citations: reply.count } ) , true );
+      let text = Prma.t( "pane.refreshed" , { citations: reply.count } );
+      if ( reply.adopted ) text += " " + Prma.t( "pane.adopted" , { adopted: reply.adopted } );
+      if ( reply.adoptError ) text += " " + Prma.t( "pane.adopt_failed" , { error: reply.adoptError } );
+      Prma.status( "refresh-status" , text , !reply.adoptError );
       const list = document.getElementById( "missing" );
       list.replaceChildren();
       ( reply.missing || [] ).forEach( function ( key ) { list.appendChild( Prma.el( "li" , "" , key ) ); } );
       document.getElementById( "missing-box" ).hidden = !( reply.missing || [] ).length;
+      // Choosing papers for pasted citations has a dialog of its own.
+      const asks = ( reply.asks || [] ).length;
+      document.getElementById( "adopt-waiting" ).textContent = asks ? Prma.t( "pane.adopt_waiting" , { count: asks } ) : "";
+      document.getElementById( "adopt-box" ).hidden = !asks;
     },
 
     async start() {
@@ -96,6 +108,13 @@
         } catch ( error ) {
           Prma.status( "style-status" , error.message , false );
           Prma.status( "refresh-status" , "" );
+        }
+      } );
+      document.getElementById( "adopt-open" ).addEventListener( "click" , async function () {
+        try {
+          await Prma.call( "showAdopt" );
+        } catch ( error ) {
+          Prma.status( "refresh-status" , error.message , false );
         }
       } );
       document.getElementById( "refresh" ).addEventListener( "click" , async function () {

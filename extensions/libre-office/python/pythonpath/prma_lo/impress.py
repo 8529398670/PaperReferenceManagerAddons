@@ -477,6 +477,67 @@ class Host:
         after = [dict(e, start=e["start"] + shift) for e in entries if e["start"] >= start]
         save_cites(shape, before + [{"keys": keys, "text": PENDING, "start": start}] + after)
 
+    # -- citations written as text -------------------------------------------------
+
+    def _scan(self):
+        """One record per text shape, in reading order slide by slide, with its
+        references blanked: [{id, text, sup, shape, entries}]. The id is
+        "slide:shape", the shape's number among its slide's shapes in reading
+        order. The bibliography and notes boxes are left out: PRMA wrote them."""
+        self._end_text_edit()
+        out = []
+        pages = self.model.getDrawPages()
+        for index in range(pages.getCount()):
+            shapes = sorted(_flatten(pages.getByIndex(index)), key=_reading_order)
+            for number, shape in enumerate(shapes):
+                if not shape.supportsService(TEXT_SERVICE):
+                    continue
+                if get_attr(shape, BIB_ATTR) is not None or get_attr(shape, NOTES_ATTR) is not None:
+                    continue
+                string, sup = core.text_and_sup(shape)
+                if not string.strip():
+                    continue
+                entries = locate(string, parse_cites(get_attr(shape, CITES_ATTR)))
+                for entry in entries:
+                    start, end = entry["start"], entry["start"] + len(entry["text"])
+                    string = string[:start] + " " * (end - start) + string[end:]
+                    sup = [[a, b] for a, b in sup if b <= start or a >= end]
+                out.append({"id": "%d:%d" % (index, number), "text": string, "sup": sup, "shape": shape, "entries": entries})
+        return out
+
+    def scan_text(self):
+        paragraphs = [{"id": p["id"], "text": p["text"], "sup": p["sup"]} for p in self._scan()]
+        return paragraphs, [cite.keys for cite in self.collect()[1]]
+
+    def wrap_spans(self, spans):
+        """Adds a {keys, text, at} entry for each span, as _place_at does, but
+        leaves the text as it is: Refresh then renders it in place."""
+        records = {p["id"]: p for p in self._scan()}
+        wrapped = 0
+        skipped = []
+        touched = {}
+        for span in spans:
+            record = records.get(span.get("paragraph"))
+            try:
+                start, end, keys = int(span["start"]), int(span["end"]), core.good_keys(span.get("keys"))
+            except (KeyError, TypeError, ValueError):
+                start, end, keys = 0, 0, []
+            string = record["text"] if record else ""
+            if not record or not keys or not 0 <= start < end <= len(string) or string[start:end] != span.get("text"):
+                skipped.append((span.get("text"), "changed"))
+                continue
+            entries = record["entries"]
+            if any(start < e["start"] + len(e["text"]) and end > e["start"] for e in entries):
+                skipped.append((span.get("text"), "changed"))
+                continue
+            entries.append({"keys": keys, "text": span["text"], "start": start})
+            entries.sort(key=lambda e: e["start"])
+            touched[record["id"]] = record
+            wrapped += 1
+        for record in touched.values():
+            save_cites(record["shape"], record["entries"])
+        return wrapped, skipped
+
     # -- refresh ---------------------------------------------------------------
 
     def refresh(self):

@@ -10,8 +10,18 @@ The add-in adds a **PRMA** group to Word's **Home** tab:
 
 - **Add/Edit Reference.** The first time in a document, it asks for the reference style. The style is saved in the document, so it travels with the file. Then a picker opens on the papers you added most recently. Type to search by title, author or DOI. Click papers to add them to the reference (several make one reference, such as "(Adams, 2019; Brown, 2018)"), then press Enter. With the cursor in an existing reference, the picker opens with its papers, so you can add or remove some.
 - **Bibliography.** Puts the bibliography at the cursor, in its own paragraph. If the document already has one, it brings it up to date.
-- **Refresh.** Renders every reference and the bibliography again. Adding or editing a reference refreshes on its own. Press Refresh after moving or deleting references, so numbered styles renumber.
+- **Refresh.** Renders every reference and the bibliography again. Adding or editing a reference refreshes on its own. Press Refresh after moving or deleting references, so numbered styles renumber. Refresh also picks up citations written as plain text (see below).
 - **Style & Settings.** Opens a pane where you change the document's style (everything re-renders), refresh, see papers that could not be cited, and connect to PRMA.
+
+### Pasted citations
+
+Citations pasted as plain text, such as "(Smith et al., 2020)", "(Lee, 2021a; Kim, 2018)", "[3]", "[1–3]" or a superscript number, become references on the next Refresh. So do references copied from another document without their hidden marker (Paste as text, a PDF, a web page). PRMA matches each one by its first author and year, narrowed by a second author or "et al.". It checks this document's own references first, which settles 2020a / 2020b and numbers, then a reference list pasted as text in the document, then your library.
+
+- When PRMA is sure of the paper, the text becomes a reference and is rendered in the document's style.
+- When it is not sure (several papers could match, or none), Refresh opens the **Pasted citations** dialog. For each citation, pick the paper (or search for it), or press **Leave as text**, which stops asking about it in this document. **Apply** makes the chosen ones references; **Not now** leaves everything as it is, and the next Refresh asks again. Style & Settings shows how many are waiting, with a button that opens the dialog.
+- A citation written into the sentence, such as "Smith (2020) showed", is left alone: a reference would render as "(Smith, 2020)" and change the sentence.
+- In Word, the dialog also offers to swap a reference list pasted as text for the managed bibliography (**Replace it with the bibliography**).
+- In Excel, a cell holds one reference, at the end of its text, so a pasted citation in the middle of a cell is listed instead.
 
 Notes:
 
@@ -31,7 +41,7 @@ The same **PRMA** group appears on PowerPoint's **Home** tab, with the same butt
 Notes:
 
 - With a note style (Chicago full note), each reference is a superscript number, and that slide's notes go in a small text box along the bottom of the slide. Numbers start at 1 on each slide.
-- PowerPoint has no content controls, so each text box keeps a hidden list of its references and their text (a shape tag, `PRMACITES`). Refresh finds each reference by that text. Retyping a reference's text, or typing inside it, makes refresh lose it, and it is dropped. Delete a reference by deleting its text.
+- PowerPoint has no content controls, so each text box keeps a hidden list of its references and their text (a shape tag, `PRMACITES`). Refresh finds each reference by that text. Retyping a reference's text, or typing inside it, makes refresh lose it, and it is dropped; if what is left still reads as a citation, refresh picks it up again as a pasted one. Delete a reference by deleting its text. Text inside groups is not searched for pasted citations, and superscript numbers are not found (PowerPoint's add-in API cannot read them).
 - The add-in cannot write speaker notes: PowerPoint's add-in API has no access to them.
 
 ## In Excel
@@ -47,7 +57,7 @@ Notes:
 - Excel's add-in API cannot format part of a cell, so references and the bibliography are plain text (no italics or superscripts).
 - With a note style (Chicago full note), the full note goes in the cell: Excel has no footnotes.
 - Numbered styles count references sheet by sheet in tab order, then row by row, then column by column.
-- Each reference is a workbook name, `PRMA_CITE_…`, that refers to its cell (see **Formulas → Name Manager**), so it follows the cell when rows or columns are inserted or deleted, or the cell is cut and pasted. Its papers and last text are kept in the workbook's add-in settings. Retyping a reference's text, or deleting the cell, drops it on the next refresh. The References sheet's title cell is the name `PRMA_BIB`.
+- Each reference is a workbook name, `PRMA_CITE_…`, that refers to its cell (see **Formulas → Name Manager**), so it follows the cell when rows or columns are inserted or deleted, or the cell is cut and pasted. Its papers and last text are kept in the workbook's add-in settings. Retyping a reference's text, or deleting the cell, drops it on the next refresh; a citation still at the end of the cell's text is then picked up again as a pasted one. A copied cell, which loses the name, is picked up the same way. The References sheet's title cell is the name `PRMA_BIB`.
 
 ## Connecting
 

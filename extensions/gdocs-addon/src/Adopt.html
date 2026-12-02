@@ -1,0 +1,247 @@
+<!doctype html>
+<html>
+<head>
+  <base target="_top" />
+  <meta charset="utf-8" />
+  <?!= include_( "Style" ) ?>
+</head>
+<body>
+  <main class="page">
+    <p class="small muted" data-t="adopt.hint"></p>
+    <p id="reflist-text" class="small muted" hidden></p>
+    <p id="status" class="small" role="status"></p>
+    <div id="list" class="ask-list"></div>
+    <div class="bar">
+      <span id="nothing" class="small muted grow" data-t="adopt.nothing"></span>
+      <button id="apply" type="button" class="action" data-t="adopt.apply" disabled></button>
+      <button id="cancel" type="button" data-t="adopt.cancel"></button>
+    </div>
+  </main>
+  <script type="application/json" id="boot"><?!= boot ?></script>
+  <?!= include_( "Client" ) ?>
+  <script>
+  // Pasted citations to check: a modal dialog opened from the menu's Refresh
+  // or the sidebar. It looks at the document afresh (the refresh that opened
+  // it may be a while ago), asks about every citation PRMA was not sure of,
+  // and on Apply makes the picked ones references with one write, so every
+  // span still comes from the same reading of the document.
+  "use strict";
+
+  const Adopt = {
+    cards: [],
+
+    reason( span ) {
+      if ( span.stuck ) return Prma.t( "pane.adopt_stuck_" + ( span.reason || "changed" ) ) || Prma.t( "pane.adopt_stuck_changed" );
+      return Prma.t( span.status === "none" ? "pane.adopt_none" : "pane.adopt_unsure" );
+    },
+
+    // Apply is for what has been decided: a card with a paper for each of its
+    // citations, or one marked to leave as text. Everything else stays asked.
+    ready( card ) {
+      return card.leave || ( !card.span.stuck && card.chosen.every( Boolean ) );
+    },
+
+    refreshApply() {
+      const any = Adopt.cards.some( Adopt.ready );
+      document.getElementById( "apply" ).disabled = !any;
+      document.getElementById( "nothing" ).hidden = any || !Adopt.cards.length;
+    },
+
+    // The spans that were fully picked, with their papers' keys, and the
+    // texts to leave alone.
+    decisions() {
+      const spans = [];
+      const leave = [];
+      Adopt.cards.forEach( function ( card ) {
+        if ( card.leave ) {
+          leave.push( card.span.text );
+        } else if ( !card.span.stuck && card.chosen.every( Boolean ) ) {
+          const keys = card.chosen.filter( function ( id , index ) { return card.chosen.indexOf( id ) === index; } );
+          spans.push( Object.assign( {} , card.span , { keys: keys } ) );
+        }
+      } );
+      return { spans: spans , leave: leave };
+    },
+
+    // One citation: its text and why it is asked, each paper it cites with the
+    // papers it may be and a search box, and a toggle to leave it as text.
+    card( span ) {
+      const state = {
+        span: span ,
+        leave: false ,
+        chosen: span.items.map( function ( item ) {
+          return item.candidates.length === 1 && item.candidates[ 0 ].title ? Prma.paperId( item.candidates[ 0 ] ) : "";
+        } ) ,
+      };
+      const node = Prma.el( "div" , "ask" );
+      node.appendChild( Prma.el( "div" , "ask-text small" , "“" + span.text + "”" ) );
+      node.appendChild( Prma.el( "div" , "small muted" , Adopt.reason( span ) ) );
+      const items = Prma.el( "div" , "" );
+      if ( !span.stuck ) {
+        span.items.forEach( function ( item , index ) {
+          items.appendChild( Adopt.item( span , item , function ( id ) {
+            state.chosen[ index ] = id;
+            Adopt.refreshApply();
+          } , state.chosen[ index ] ) );
+        } );
+      }
+      node.appendChild( items );
+      const label = Prma.el( "label" , "small" );
+      label.style.display = "block";
+      label.style.marginTop = "6px";
+      const box = Prma.el( "input" , "" );
+      box.type = "checkbox";
+      box.addEventListener( "change" , function () {
+        state.leave = box.checked;
+        items.hidden = box.checked;
+        Adopt.refreshApply();
+      } );
+      label.appendChild( box );
+      label.appendChild( document.createTextNode( " " + Prma.t( "adopt.leave" ) ) );
+      node.appendChild( label );
+      Adopt.cards.push( state );
+      return node;
+    },
+
+    item( span , item , pick , initial ) {
+      const box = Prma.el( "div" , "" );
+      box.style.marginTop = "4px";
+      if ( span.items.length > 1 ) box.appendChild( Prma.el( "div" , "small" , item.text ) );
+      if ( item.hint ) box.appendChild( Prma.el( "div" , "small muted" , Prma.t( "pane.adopt_hint" , { entry: item.hint } ) ) );
+      const group = Prma.el( "div" , "" );
+      const found = Prma.el( "div" , "" );
+      let current = initial || "";
+      const row = function ( paper ) {
+        const line = Prma.paperLine( paper );
+        const node = Prma.el( "div" , "ask-paper" );
+        node.tabIndex = 0;
+        node.setAttribute( "role" , "button" );
+        node.dataset.id = Prma.paperId( paper );
+        node.appendChild( Prma.el( "div" , "paper-title" , line.title ) );
+        node.appendChild( Prma.el( "div" , "paper-meta" , line.who ) );
+        node.classList.toggle( "active" , node.dataset.id === current );
+        const choose = function () {
+          current = node.dataset.id;
+          box.querySelectorAll( ".ask-paper" ).forEach( function ( other ) { other.classList.toggle( "active" , other.dataset.id === current ); } );
+          pick( current );
+        };
+        node.addEventListener( "click" , choose );
+        node.addEventListener( "keydown" , function ( event ) {
+          if ( event.key === " " || event.key === "Enter" ) {
+            event.preventDefault();
+            choose();
+          }
+        } );
+        return node;
+      };
+      item.candidates.filter( function ( paper ) { return paper.title; } ).forEach( function ( paper ) { group.appendChild( row( paper ) ); } );
+      box.appendChild( group );
+      const search = Prma.el( "input" , "" );
+      search.type = "search";
+      search.placeholder = Prma.t( "picker.search_placeholder" );
+      let timer = 0;
+      let asked = 0;
+      search.addEventListener( "input" , function () {
+        window.clearTimeout( timer );
+        timer = window.setTimeout( async function () {
+          const query = search.value.trim();
+          const ticket = ++asked;
+          if ( !query ) {
+            found.replaceChildren();
+            return;
+          }
+          try {
+            const papers = await Prma.searchPapers( query , 5 );
+            if ( ticket !== asked ) return;
+            found.replaceChildren();
+            papers.forEach( function ( paper ) { found.appendChild( row( paper ) ); } );
+            if ( !papers.length ) found.appendChild( Prma.el( "div" , "small muted" , Prma.t( "picker.no_results" ) ) );
+          } catch ( error ) {
+            if ( ticket === asked ) found.replaceChildren( Prma.el( "div" , "small bad" , error.message ) );
+          }
+        } , 250 );
+      } );
+      box.appendChild( search );
+      box.appendChild( found );
+      return box;
+    },
+
+    // Looks at the document now: every citation PRMA is not sure of, and the
+    // ones it is sure of that the document would not take (with their reason,
+    // no paper to pick).
+    async load() {
+      const list = document.getElementById( "list" );
+      list.replaceChildren();
+      Adopt.cards = [];
+      Prma.status( "status" , Prma.t( "pane.working" ) );
+      const found = await Prma.findPasted();
+      const spans = found.found.map( function ( span ) {
+        return span.status === "sure" ? Object.assign( {} , span , { stuck: true , reason: "changed" } ) : span;
+      } );
+      spans.forEach( function ( span ) { list.appendChild( Adopt.card( span ) ); } );
+      const note = document.getElementById( "reflist-text" );
+      note.hidden = !found.reflist;
+      note.textContent = found.reflist ? Prma.t( "pane.reflist_found" , { total: found.reflist.total , matched: found.reflist.matched } ) : "";
+      Prma.status( "status" , spans.length ? "" : Prma.t( "adopt.none" ) );
+      // With nothing to ask there is nothing to apply: Close is all there is.
+      document.getElementById( "apply" ).hidden = !spans.length;
+      document.getElementById( "nothing" ).hidden = !spans.length;
+      document.getElementById( "cancel" ).textContent = Prma.t( spans.length ? "adopt.cancel" : "work.close" );
+      Adopt.refreshApply();
+    },
+
+    // One write for every picked citation (offsets from one reading), then
+    // the leave-as-text marks, then a render so the new references show.
+    async apply() {
+      const apply = document.getElementById( "apply" );
+      const cancel = document.getElementById( "cancel" );
+      const todo = Adopt.decisions();
+      apply.disabled = true;
+      cancel.disabled = true;
+      Prma.status( "status" , Prma.t( "pane.working" ) );
+      try {
+        let skipped = 0;
+        if ( todo.spans.length ) skipped = ( await Prma.call( "adoptWrap" , todo.spans ) ).skipped.length;
+        for ( const text of todo.leave ) await Prma.ignoreAdopt( text );
+        await Prma.render();
+        if ( skipped ) {
+          // Part of the document moved under us: show what is left, not a
+          // closed dialog that looks as if everything was done.
+          await Adopt.load();
+          Prma.status( "status" , Prma.t( "errors.adopt_changed" ) , false );
+          cancel.disabled = false;
+          return;
+        }
+        google.script.host.close();
+      } catch ( error ) {
+        Prma.status( "status" , error.message , false );
+        cancel.disabled = false;
+        Adopt.refreshApply();
+      }
+    },
+
+    async start() {
+      Prma.apply( document );
+      const cancel = document.getElementById( "cancel" );
+      cancel.addEventListener( "click" , function () { google.script.host.close(); } );
+      document.getElementById( "apply" ).addEventListener( "click" , Adopt.apply );
+      if ( !BOOT.connected ) {
+        Prma.status( "status" , Prma.t( "errors.no_key" ) , false );
+        document.getElementById( "nothing" ).hidden = true;
+        document.getElementById( "apply" ).hidden = true;
+        return;
+      }
+      try {
+        await Adopt.load();
+      } catch ( error ) {
+        Prma.status( "status" , error.message , false );
+        document.getElementById( "nothing" ).hidden = true;
+        document.getElementById( "apply" ).hidden = true;
+      }
+    },
+  };
+
+  Adopt.start();
+  </script>
+</body>
+</html>

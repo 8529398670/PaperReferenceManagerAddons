@@ -84,3 +84,12 @@ function menuSidebar() {
   template.boot = boot_( { strings: STRINGS } );
   DocumentApp.getUi().showSidebar( template.evaluate().setTitle( t_( "pane.title" ) ) );
 }
+
+// Pasted citations to check, as a dialog of its own: it looks at the document
+// afresh. Opened by the menu's Refresh dialog and the sidebar (Api.js); a
+// modal dialog replaces any dialog already open.
+function showAdopt_() {
+  const template = HtmlService.createTemplateFromFile( "Adopt" );
+  template.boot = boot_( { strings: STRINGS , connected: connected_() } );
+  DocumentApp.getUi().showModalDialog( template.evaluate().setWidth( 640 ).setHeight( 560 ) , t_( "adopt.title" ) );
+}

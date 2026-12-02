@@ -11,7 +11,10 @@
 //   papers it cites, in order, each by its Zotero item key (zkey; the
 //   paper's PRMA key when it has none). Its text is only what PRMA rendered.
 // - The bibliography is a content control tagged "PRMA:BIB".
-// - Refresh reads every citation in document order, asks PRMA to render them
+// - Refresh first looks for citations written as plain text -- pasted from
+//   elsewhere, or managed ones copied without their content control -- and
+//   wraps those PRMA is sure of (POST /api/cite/adopt; see refresh() below).
+//   Then it reads every citation in document order, asks PRMA to render them
 //   together (POST /api/cite/document: numbering, 2020a/b, sorting), and
 //   rewrites each control and the bibliography. Moving or deleting a
 //   citation is followed by the next refresh.
@@ -39,6 +42,8 @@ const Prma = {
   SETUP_PARAM: "prma_setup",
   SERVER_PATTERN: /^https:\/\/[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$/,
   STYLE_SETTING: "prma.style",
+  ADOPT_IGNORE_SETTING: "prma.adopt.ignore",
+  ADOPT_STORE: "prma.word.adoptAsks",
   CITE_TAG: "PRMA:CITE:",
   BIB_TAG: "PRMA:BIB",
   TITLE_CITE: "PRMA reference",
@@ -186,7 +191,7 @@ const Prma = {
     }
     if ( !response.ok ) {
       const message = data && ( data.error || data.message || data.detail );
-      throw new PrmaError( typeof message === "string" ? message : "HTTP " + response.status , "http" );
+      throw new PrmaError( typeof message === "string" ? message : "HTTP " + response.status , "http" , response.status );
     }
     return data;
   },
@@ -198,13 +203,155 @@ const Prma = {
   },
 
   saveDocStyle( style ) {
-    Office.context.document.settings.set( this.STYLE_SETTING , String( style || "" ) );
+    return this.saveSetting( this.STYLE_SETTING , String( style || "" ) );
+  },
+
+  // Document settings work the same in Word, PowerPoint and Excel.
+  saveSetting( name , value ) {
+    Office.context.document.settings.set( name , value );
     return new Promise( function ( resolve , reject ) {
       Office.context.document.settings.saveAsync( function ( result ) {
         if ( result.status === Office.AsyncResultStatus.Succeeded ) resolve();
-        else reject( new PrmaError( String( result.error && result.error.message || "could not save the style" ) , "settings" ) );
+        else reject( new PrmaError( String( result.error && result.error.message || "could not save the document setting" ) , "settings" ) );
       } );
     } );
+  },
+
+  // -- citations written as text (shared by every host) -------------------------
+  //
+  // Each host gives scanText() -> {paragraphs: [{id, text, sup}], clusters}
+  // (managed citations' text blanked with spaces), wrapSpans(spans) ->
+  // {wrapped, skipped: [{text, reason}]}, which makes each span a managed
+  // citation of span.keys after checking the text there is still span.text,
+  // and render(), the refresh of managed citations alone.
+
+  // Citation texts the person chose to leave as text, kept in the document.
+  adoptIgnored() {
+    const value = Office.context.document.settings.get( this.ADOPT_IGNORE_SETTING );
+    return Array.isArray( value ) ? value.filter( function ( text ) { return typeof text === "string"; } ).slice( -2000 ) : [];
+  },
+
+  async ignoreAdopt( text ) {
+    const list = this.adoptIgnored().filter( function ( other ) { return other !== text; } );
+    list.push( String( text ) );
+    await this.saveSetting( this.ADOPT_IGNORE_SETTING , list.slice( -2000 ) );
+  },
+
+  async findPasted( style ) {
+    const scan = await this.scanText();
+    // Offsets in UTF-16 units, as JavaScript counts them (an emoji is 2).
+    return this.api( "/api/cite/adopt" , { json: { style: style , paragraphs: scan.paragraphs , clusters: scan.clusters , ignore: this.adoptIgnored() , offsets: "utf16" } } );
+  },
+
+  // Refresh: wrap the citations written as text that PRMA is sure of, render
+  // everything, then look again for what is left to ask about (the render
+  // moved text, so the first look's offsets are stale). PRMA's reply gains
+  // adopted (how many were wrapped), asks (the rest: status "unsure",
+  // "none", or "sure" with stuck and a reason when the host could not wrap
+  // it), reflist and adoptError. A PRMA too old to have /api/cite/adopt
+  // (404) just renders.
+  async refresh() {
+    const style = this.docStyle();
+    let first = null;
+    let wrapped = { wrapped: 0 , skipped: [] };
+    let adoptError = "";
+    try {
+      first = await this.findPasted( style );
+      const sure = first.found.filter( function ( span ) { return span.status === "sure"; } );
+      if ( sure.length ) wrapped = await this.wrapSpans( sure );
+    } catch ( error ) {
+      if ( error.kind === "no_key" || error.kind === "unauthorized" || error.kind === "network" ) throw error;
+      first = null;
+      if ( error.status !== 404 ) adoptError = error.message;
+    }
+    const reply = await this.render();
+    reply.adopted = wrapped.wrapped;
+    reply.asks = [];
+    reply.reflist = null;
+    reply.adoptError = adoptError;
+    const pending = first && ( first.reflist || first.found.length > wrapped.wrapped );
+    if ( pending ) {
+      try {
+        const again = await this.findPasted( style );
+        reply.asks = again.found.map( function ( span ) {
+          if ( span.status !== "sure" ) return span;
+          const skipped = wrapped.skipped.find( function ( other ) { return other.text === span.text; } );
+          return Object.assign( {} , span , { stuck: true , reason: skipped ? skipped.reason : "" } );
+        } );
+        reply.reflist = again.reflist;
+        reply.moreFound = again.more;
+      } catch ( error ) {
+        reply.adoptError = error.message;
+      }
+    }
+    return reply;
+  },
+
+  // The Pasted citations dialog (adopt.html) for what refresh left to ask
+  // about. Resolves with its choices, {picks: [{span, keys}], leave: [text],
+  // replaceReflist}, or null when it was closed without them.
+  askAdopt( reply ) {
+    window.localStorage.setItem( this.ADOPT_STORE , JSON.stringify( {
+      asks: reply.asks || [] ,
+      reflist: reply.reflist || null ,
+      canReplace: typeof this.replaceReflist === "function" ,
+    } ) );
+    const url = window.location.origin + "/word/adopt.html";
+    return new Promise( function ( resolve , reject ) {
+      Office.context.ui.displayDialogAsync( url , { height: 75 , width: 50 , displayInIframe: false } , function ( result ) {
+        if ( result.status !== Office.AsyncResultStatus.Succeeded ) {
+          reject( new PrmaError( String( result.error && result.error.message || "could not open the dialog" ) , "dialog" ) );
+          return;
+        }
+        const dialog = result.value;
+        let done = false;
+        const finish = function ( value ) {
+          if ( done ) return;
+          done = true;
+          window.localStorage.removeItem( Prma.ADOPT_STORE );
+          try {
+            dialog.close();
+          } catch ( error ) {
+            // Already closed.
+          }
+          resolve( value );
+        };
+        dialog.addEventHandler( Office.EventType.DialogMessageReceived , function ( arg ) {
+          let message = null;
+          try {
+            message = JSON.parse( arg.message );
+          } catch ( error ) {
+            message = null;
+          }
+          finish( message && message.action === "apply" ? message : null );
+        } );
+        dialog.addEventHandler( Office.EventType.DialogEventReceived , function () { finish( null ); } );
+      } );
+    } );
+  },
+
+  // Carries out the dialog's choices, then refreshes. All the picks are
+  // wrapped in one go: they come from one look at the document, which the
+  // dialog left alone. Returns the refresh's reply, with picked.
+  async applyAdopt( message ) {
+    for ( const text of message.leave || [] ) await this.ignoreAdopt( text );
+    const picks = ( message.picks || [] ).map( function ( pick ) { return Object.assign( {} , pick.span , { keys: pick.keys } ); } );
+    const done = picks.length ? await this.wrapSpans( picks ) : { wrapped: 0 };
+    if ( message.replaceReflist && typeof this.replaceReflist === "function" ) await this.replaceReflist();
+    const reply = await this.refresh();
+    reply.picked = done.wrapped;
+    return reply;
+  },
+
+  // Refresh, then the dialog when something is left to ask about, then its
+  // choices. What the ribbon's Refresh and the pane's do.
+  async refreshAndAsk() {
+    let reply = await this.refresh();
+    if ( ( reply.asks || [] ).length ) {
+      const message = await this.askAdopt( reply );
+      if ( message ) reply = await this.applyAdopt( message );
+    }
+    return reply;
   },
 
   // -- tags ------------------------------------------------------------------
@@ -341,9 +488,9 @@ const Prma = {
     return false;
   },
 
-  // Renders every citation and the bibliography. Returns PRMA's reply, with
-  // how many citations there were.
-  async refresh() {
+  // Renders every managed citation and the bibliography. Returns PRMA's
+  // reply, with how many citations there were.
+  async render() {
     const style = this.docStyle();
     return Word.run( async function ( context ) {
       let found = await Prma.collect( context );
@@ -449,6 +596,165 @@ const Prma = {
     } );
   },
 
+  // -- citations written as text: Word ---------------------------------------------
+
+  // Every paragraph (tables' too): {paragraph, real, text}, text being real
+  // with PRMA citations and the bibliography blanked to spaces.
+  async readParagraphs( context ) {
+    const paragraphs = context.document.body.paragraphs;
+    paragraphs.load( "items/text" );
+    await context.sync();
+    const parents = paragraphs.items.map( function ( paragraph ) {
+      const parent = paragraph.parentContentControlOrNullObject;
+      parent.load( "tag" );
+      return parent;
+    } );
+    const inner = paragraphs.items.map( function ( paragraph ) {
+      const controls = paragraph.contentControls;
+      controls.load( "items/tag,items/text" );
+      return controls;
+    } );
+    await context.sync();
+    const managed = function ( tag ) { return tag === Prma.BIB_TAG || Prma.keysOf( tag ) !== null; };
+    return paragraphs.items.map( function ( paragraph , index ) {
+      const real = paragraph.text || "";
+      let text = real;
+      if ( !parents[ index ].isNullObject && managed( parents[ index ].tag ) ) {
+        text = " ".repeat( real.length );
+      } else {
+        let from = 0;
+        inner[ index ].items.forEach( function ( control ) {
+          if ( !managed( control.tag ) || !control.text ) return;
+          const at = text.indexOf( control.text , from );
+          if ( at < 0 ) return;
+          text = text.slice( 0 , at ) + " ".repeat( control.text.length ) + text.slice( at + control.text.length );
+          from = at + control.text.length;
+        } );
+      }
+      return { paragraph: paragraph , real: real , text: text , sup: [] };
+    } );
+  },
+
+  // Superscript digit runs ("brain1,2"), as [start, end) offsets. Only
+  // paragraphs with a digit right after other text are searched.
+  async superscripts( context , rows ) {
+    const searched = rows.filter( function ( row ) { return /[^\s\d][\d]/.test( row.text ); } ).slice( 0 , 400 ).map( function ( row ) {
+      const hits = row.paragraph.search( "[0-9]{1,4}" , { matchWildcards: true } );
+      hits.load( "items/text,items/font/superscript" );
+      return { row: row , hits: hits };
+    } );
+    if ( !searched.length ) return;
+    await context.sync();
+    searched.forEach( function ( entry ) {
+      const runs = [];
+      let from = 0;
+      entry.hits.items.forEach( function ( range ) {
+        const at = entry.row.real.indexOf( range.text , from );
+        if ( at < 0 ) return;
+        from = at + range.text.length;
+        if ( range.font.superscript === true ) runs.push( [ at , from ] );
+      } );
+      const merged = [];
+      runs.forEach( function ( run ) {
+        const last = merged[ merged.length - 1 ];
+        if ( last && /^[\s,\u2013\u2014-]*$/.test( entry.row.real.slice( last[ 1 ] , run[ 0 ] ) ) ) last[ 1 ] = run[ 1 ];
+        else merged.push( run.slice() );
+      } );
+      entry.row.sup = merged;
+    } );
+  },
+
+  async scanText() {
+    return Word.run( async function ( context ) {
+      const found = await Prma.collect( context );
+      const rows = await Prma.readParagraphs( context );
+      try {
+        await Prma.superscripts( context , rows );
+      } catch ( error ) {
+        // A Word without wildcard search: superscript citations are not found.
+      }
+      return {
+        paragraphs: rows.map( function ( row , index ) { return { id: index , text: row.text , sup: row.sup }; } ),
+        clusters: found.inText.concat( found.inNotes ).map( function ( cite ) { return cite.keys; } ),
+      };
+    } );
+  },
+
+  // Wraps each span (paragraph index, start, end, text, keys) in a citation
+  // control. Word finds text by searching, so the span is the k-th match of
+  // its text in its paragraph, k counted in the paragraph's text now.
+  async wrapSpans( spans ) {
+    return Word.run( async function ( context ) {
+      const rows = await Prma.readParagraphs( context );
+      const jobs = [];
+      const skipped = [];
+      spans.forEach( function ( span ) {
+        const row = rows[ span.paragraph ];
+        const keys = ( span.keys || [] ).filter( function ( key ) { return Prma.KEY_PATTERN.test( key ); } );
+        if ( !row || !keys.length || row.text.slice( span.start , span.end ) !== span.text ) {
+          skipped.push( { text: span.text , reason: "changed" } );
+          return;
+        }
+        if ( span.text.length > 255 || span.text.indexOf( "^" ) >= 0 ) {
+          skipped.push( { text: span.text , reason: "long" } );
+          return;
+        }
+        let k = 0;
+        let at = row.real.indexOf( span.text );
+        while ( at >= 0 && at < span.start ) {
+          k += 1;
+          at = row.real.indexOf( span.text , at + span.text.length );
+        }
+        if ( at !== span.start ) {
+          skipped.push( { text: span.text , reason: "changed" } );
+          return;
+        }
+        const hits = row.paragraph.search( span.text , { matchCase: true } );
+        hits.load( "items/text" );
+        jobs.push( { span: span , keys: keys , hits: hits , k: k } );
+      } );
+      if ( jobs.length ) await context.sync();
+      let wrapped = 0;
+      jobs.forEach( function ( job ) {
+        const range = job.hits.items[ job.k ];
+        if ( !range || range.text !== job.span.text ) {
+          skipped.push( { text: job.span.text , reason: "changed" } );
+          return;
+        }
+        Prma.newCiteControl( range , job.keys );
+        wrapped += 1;
+      } );
+      if ( wrapped ) await context.sync();
+      return { wrapped: wrapped , skipped: skipped };
+    } );
+  },
+
+  // Replaces a reference list written as text with the managed bibliography
+  // (or just removes it, when the document has one). Looks for it afresh, so
+  // only what PRMA reads as that list now is removed.
+  async replaceReflist() {
+    const found = await this.findPasted( this.docStyle() );
+    if ( !found.reflist || !found.reflist.paragraphs.length ) return false;
+    await Word.run( async function ( context ) {
+      const existing = context.document.contentControls.getByTag( Prma.BIB_TAG );
+      existing.load( "items/id" );
+      const paragraphs = context.document.body.paragraphs;
+      paragraphs.load( "items" );
+      await context.sync();
+      const doomed = found.reflist.paragraphs.map( function ( index ) { return paragraphs.items[ index ]; } ).filter( Boolean );
+      if ( !doomed.length ) return;
+      if ( !existing.items.length ) {
+        const control = doomed[ 0 ].insertParagraph( "" , "Before" ).insertContentControl();
+        control.tag = Prma.BIB_TAG;
+        control.title = Prma.TITLE_BIB;
+        control.appearance = "BoundingBox";
+      }
+      doomed.forEach( function ( paragraph ) { paragraph.delete(); } );
+      await context.sync();
+    } );
+    return true;
+  },
+
   // -- small UI helpers for the pane and picker -------------------------------
 
   el( tag , className , text ) {
@@ -475,9 +781,10 @@ const Prma = {
 };
 
 class PrmaError extends Error {
-  constructor( message , kind ) {
+  constructor( message , kind , status ) {
     super( message );
     this.kind = kind;
+    this.status = status || 0;
   }
 }
 

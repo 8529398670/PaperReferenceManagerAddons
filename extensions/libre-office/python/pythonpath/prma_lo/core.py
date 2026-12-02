@@ -50,6 +50,15 @@ TEXT = {
     "formula_cell": "A reference cannot go in a cell that holds a formula. Select another cell.",
     "no_text_box": "Click inside a text box on a slide first, then add the reference.",
     "inside_reference": "The selection cuts into a reference. Select other text, or put the cursor beside the reference.",
+    "adopt_failed": "Could not look for citations written as text: {error}",
+    "adopt_unsure": "More than one paper in your library could be this one.",
+    "adopt_none": "No paper in your library matched. Search for it, or leave it as text.",
+    "adopt_hint": "In the pasted reference list: {entry}",
+    "adopt_changed": "The text changed since it was read. Press Refresh again.",
+    "adopt_stuck_changed": "The text changed since it was read. Press Refresh again.",
+    "adopt_stuck_long": "Too long to find in the document. Add this reference again with Add/Edit Reference.",
+    "adopt_stuck_cell": "A cell holds one reference, at the end of its text. Move this citation to the end of its cell, or to a cell of its own, and refresh.",
+    "adopt_stuck_unsupported": "This kind of text cannot be made a reference here. Add it again with Add/Edit Reference.",
 }
 
 
@@ -61,9 +70,10 @@ def t(key, **values):
 
 
 class PrmaError(Exception):
-    def __init__(self, message, kind="error"):
+    def __init__(self, message, kind="error", status=0):
         super().__init__(message)
         self.kind = kind
+        self.status = status  # the HTTP status, for kind "http"
 
 
 # -- settings ------------------------------------------------------------------
@@ -166,13 +176,19 @@ def api(ctx, path, body=None, settings=None):
             message = reply.get("error") or reply.get("message") or reply.get("detail") or ""
         except (ValueError, AttributeError, OSError):
             pass
-        raise PrmaError(message if isinstance(message, str) and message else "HTTP %d" % error.code, "http") from None
+        raise PrmaError(message if isinstance(message, str) and message else "HTTP %d" % error.code, "http", error.code) from None
     except (urllib.error.URLError, OSError, ValueError):
         raise PrmaError(t("network", server=settings["server"]), "network") from None
 
 
 def cite_document(ctx, style, clusters):
     return api(ctx, "/api/cite/document", {"style": style, "clusters": clusters, "format": "runs"})
+
+
+def find_adoptable(ctx, style, paragraphs, clusters, ignore):
+    """POST /api/cite/adopt: the citations written as text in paragraphs
+    ([{id, text, sup}]). An older PRMA answers 404 (PrmaError, status 404)."""
+    return api(ctx, "/api/cite/adopt", {"style": style, "paragraphs": paragraphs, "clusters": clusters, "ignore": ignore})
 
 
 def styles(ctx):
@@ -246,21 +262,30 @@ def good_keys(keys):
 # -- the document's style ------------------------------------------------------
 
 
-def doc_style(model):
+def doc_property(model, name):
+    """A user-defined document property's value, or ""."""
     props = model.getDocumentProperties().getUserDefinedProperties()
-    if props.getPropertySetInfo().hasPropertyByName(STYLE_PROPERTY):
-        return str(props.getPropertyValue(STYLE_PROPERTY) or "")
+    if props.getPropertySetInfo().hasPropertyByName(name):
+        return str(props.getPropertyValue(name) or "")
     return ""
 
 
-def save_doc_style(model, style):
+def save_doc_property(model, name, value):
     props = model.getDocumentProperties().getUserDefinedProperties()
-    if props.getPropertySetInfo().hasPropertyByName(STYLE_PROPERTY):
-        props.setPropertyValue(STYLE_PROPERTY, str(style or ""))
+    if props.getPropertySetInfo().hasPropertyByName(name):
+        props.setPropertyValue(name, str(value or ""))
     else:
         removeable = uno.getConstantByName("com.sun.star.beans.PropertyAttribute.REMOVEABLE")
-        props.addProperty(STYLE_PROPERTY, removeable, str(style or ""))
+        props.addProperty(name, removeable, str(value or ""))
     model.setModified(True)
+
+
+def doc_style(model):
+    return doc_property(model, STYLE_PROPERTY)
+
+
+def save_doc_style(model, style):
+    save_doc_property(model, STYLE_PROPERTY, style)
 
 
 # -- formatted runs ------------------------------------------------------------
@@ -335,3 +360,36 @@ def utf16_len(value):
 
 def plain(runs):
     return "".join(str(r.get("text") or "") for r in runs)
+
+
+def text_and_sup(text):
+    """The string of an XText (a Calc cell, an Impress shape) and the
+    [start, end) character ranges of it set superscript, for adopt's `sup`.
+    Paragraphs are joined by a line feed, as getString() does; if what is read
+    does not equal getString() the ranges are dropped rather than trusted."""
+    whole = text.getString()
+    try:
+        parts = []
+        sup = []
+        size = 0
+        paragraphs = text.createEnumeration()
+        while paragraphs.hasMoreElements():
+            portions = paragraphs.nextElement().createEnumeration()
+            if parts:
+                size += 1
+            parts.append("")
+            while portions.hasMoreElements():
+                portion = portions.nextElement()
+                value = portion.getString()
+                if value and portion.CharEscapement > 0:
+                    if sup and sup[-1][1] == size + len(parts[-1]):
+                        sup[-1][1] += len(value)
+                    else:
+                        sup.append([size + len(parts[-1]), size + len(parts[-1]) + len(value)])
+                parts[-1] += value
+            size += len(parts[-1])
+        if "\n".join(parts) == whole:
+            return whole, sup
+    except Exception:
+        pass
+    return whole, []

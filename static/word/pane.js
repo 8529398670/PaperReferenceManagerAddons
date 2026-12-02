@@ -1,6 +1,7 @@
 // The Style & Settings pane: the document's citation style, a refresh that
-// lists papers that could not be cited, and the PRMA address and API key for
-// this computer.
+// lists papers that could not be cited (and opens the Pasted citations
+// dialog, adopt.html, for citations written as text it was not sure of), and
+// the PRMA address and API key for this computer.
 "use strict";
 
 const Pane = {
@@ -14,6 +15,8 @@ const Pane = {
   async loadStyles() {
     const select = document.getElementById( "style" );
     select.replaceChildren( new Option( Prma.t( "word.pane.style_none" ) , "" ) );
+    // A failure from an earlier try (a key since replaced) must not linger.
+    Pane.status( "style-status" , "" );
     try {
       const reply = await Prma.api( "/api/cite/styles" );
       reply.styles.filter( function ( style ) { return style.ok; } ).forEach( function ( style ) {
@@ -44,13 +47,22 @@ const Pane = {
     else Pane.status( "key-status" , Prma.t( "word.pane.nothing_saved" ) );
   },
 
+  // Refresh, then the Pasted citations dialog when something is left to
+  // ask about, then its choices (Prma.refreshAndAsk).
   async refresh( statusId ) {
-    const reply = await Prma.refresh();
-    Pane.status( statusId , Prma.t( "word.pane.refreshed" , { citations: reply.count } ) , true );
+    const reply = await Prma.refreshAndAsk();
+    let text = Prma.t( "word.pane.refreshed" , { citations: reply.count } );
+    const adopted = ( reply.adopted || 0 ) + ( reply.picked || 0 );
+    if ( adopted ) text += " " + Prma.t( "word.pane.adopted" , { adopted: adopted } );
+    if ( reply.adoptError ) text += " " + Prma.t( "word.pane.adopt_failed" , { error: reply.adoptError } );
+    Pane.status( statusId , text , !reply.adoptError );
     const list = document.getElementById( "missing" );
     list.replaceChildren();
     ( reply.missing || [] ).forEach( function ( key ) { list.appendChild( Prma.el( "li" , "" , key ) ); } );
     document.getElementById( "missing-box" ).hidden = !( reply.missing || [] ).length;
+    const waiting = ( reply.asks || [] ).length;
+    document.getElementById( "adopt-waiting" ).hidden = !waiting;
+    document.getElementById( "adopt-waiting-text" ).textContent = waiting ? Prma.t( "word.pane.adopt_waiting" , { count: waiting } ) : "";
     return reply;
   },
 
@@ -69,6 +81,13 @@ const Pane = {
         Pane.status( "style-status" , Prma.t( "word.pane.style_saved" ) , true );
       } catch ( error ) {
         Pane.status( "style-status" , error.message , false );
+      }
+    } );
+    document.getElementById( "adopt-open" ).addEventListener( "click" , async function () {
+      try {
+        await Pane.refresh( "refresh-status" );
+      } catch ( error ) {
+        Pane.status( "refresh-status" , error.message , false );
       }
     } );
     document.getElementById( "refresh" ).addEventListener( "click" , async function () {

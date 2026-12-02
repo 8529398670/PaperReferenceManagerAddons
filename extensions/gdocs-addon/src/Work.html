@@ -11,6 +11,7 @@
     <ul id="missing" class="small" hidden></ul>
     <div class="bar">
       <span class="grow"></span>
+      <button id="adopt" type="button" class="action" data-t="pane.adopt_open" hidden></button>
       <button id="close" type="button" data-t="work.close" hidden></button>
     </div>
   </main>
@@ -19,12 +20,18 @@
   <script>
   // The menu's Refresh and Insert bibliography: renders the document, then
   // closes itself, or stays open to say what went wrong or what is missing.
+  // Pasted citations that need a paper picked open their own dialog, which
+  // replaces this one.
   "use strict";
 
   async function run() {
     Prma.apply( document );
     const close = document.getElementById( "close" );
     close.addEventListener( "click" , function () { google.script.host.close(); } );
+    const adopt = document.getElementById( "adopt" );
+    adopt.addEventListener( "click" , function () {
+      Prma.call( "showAdopt" ).catch( function ( error ) { Prma.status( "status" , error.message , false ); } );
+    } );
     if ( !BOOT.connected ) {
       Prma.status( "status" , Prma.t( "errors.no_key" ) , false );
       close.hidden = false;
@@ -33,14 +40,28 @@
     Prma.status( "status" , Prma.t( "pane.working" ) );
     try {
       const out = await Prma.refresh();
-      if ( !( out.missing || [] ).length ) {
-        google.script.host.close();
+      const missing = out.missing || [];
+      const asks = out.asks || [];
+      if ( !missing.length && !out.adoptError ) {
+        // Nothing to report here: either done, or the citations to pick
+        // papers for take over this dialog.
+        if ( asks.length ) await Prma.call( "showAdopt" );
+        else google.script.host.close();
         return;
       }
-      Prma.status( "status" , Prma.t( "work.missing" , { citations: out.count } ) , false );
+      // Missing papers or an error are reported here first; the pasted
+      // citations wait behind a button. The sentence about missing papers ends in a colon and the list
+      // follows, so it comes last.
+      const notes = [];
+      if ( out.adopted ) notes.push( Prma.t( "pane.adopted" , { adopted: out.adopted } ) );
+      if ( asks.length ) notes.push( Prma.t( "pane.adopt_waiting" , { count: asks.length } ) );
+      if ( out.adoptError ) notes.push( Prma.t( "pane.adopt_failed" , { error: out.adoptError } ) );
+      const main = Prma.t( missing.length ? "work.missing" : "pane.refreshed" , { citations: out.count } );
+      Prma.status( "status" , ( missing.length ? notes.concat( [ main ] ) : [ main ].concat( notes ) ).join( " " ) , false );
       const list = document.getElementById( "missing" );
-      out.missing.forEach( function ( key ) { list.appendChild( Prma.el( "li" , "" , key ) ); } );
-      list.hidden = false;
+      missing.forEach( function ( key ) { list.appendChild( Prma.el( "li" , "" , key ) ); } );
+      list.hidden = !missing.length;
+      adopt.hidden = !asks.length;
     } catch ( error ) {
       Prma.status( "status" , error.message , false );
     }

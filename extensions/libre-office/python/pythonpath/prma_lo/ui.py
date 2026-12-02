@@ -13,7 +13,7 @@ import uno
 import unohelper
 from com.sun.star.awt import XActionListener, XCallback, XItemListener, XTextListener
 
-from . import core
+from . import adopt, core
 from .core import PrmaError, t
 
 UI = {
@@ -53,6 +53,16 @@ UI = {
     "refreshed": "References refreshed: {count}.",
     "missing": "Could not cite: {keys}. They are not in your library, or have no author.",
     "no_doc_style": "(no style chosen yet)",
+    "adopted": "Made {adopted} citations written as text into references.",
+    "adopt_heading": "Pasted citations to check",
+    "adopt_help": "Citations written as plain text, pasted or copied without their reference. Pick the paper each one cites, or leave it as text.",
+    "adopt_part": "Which paper each part of the citation names (click a part, then a paper)",
+    "adopt_unchosen": "(choose a paper)",
+    "adopt_papers": "Papers it may be",
+    "adopt_search": "Search your library for another paper (title, author or DOI)",
+    "adopt_cite": "Make it a reference",
+    "adopt_leave": "Leave as text",
+    "asks_left": "{count} citations written as text still need a paper picked.",
 }
 
 
@@ -345,6 +355,283 @@ def pick(ctx, parent, keys, need_style):
     return Picker(ctx, keys, need_style).run(parent)
 
 
+# -- citations written as text -----------------------------------------------------
+
+
+class _Search:
+    """Library searches off the main thread, one after the last typed: the
+    Picker's way (a pause after typing, a worker thread, the answer handed back
+    on LibreOffice's main thread), kept for the pasted-citations dialog.
+    show(papers, message) is called with papers None when the search failed."""
+
+    def __init__(self, ctx, show):
+        self.ctx = ctx
+        self.show = show
+        self.ticket = 0
+        self.timer = None
+        self.closed = False
+
+    def typed(self, query):
+        if self.timer:
+            self.timer.cancel()
+        self.ticket += 1
+        ticket = self.ticket
+        if not query:
+            self.show([], "")
+            return
+        self.timer = threading.Timer(0.3, self.run, [query, ticket])
+        self.timer.daemon = True
+        self.timer.start()
+
+    def run(self, query, ticket):
+        def work():
+            try:
+                outcome = (core.search_papers(self.ctx, query), "")
+            except PrmaError as error:
+                outcome = (None, str(error))
+            _on_main_thread(self.ctx, lambda: self._done(ticket, outcome))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _done(self, ticket, outcome):
+        if not self.closed and ticket == self.ticket:
+            self.show(*outcome)
+
+    def close(self):
+        self.closed = True
+        if self.timer:
+            self.timer.cancel()
+
+
+class AdoptAsks:
+    """Citations written as text that PRMA could not turn into references on
+    its own. One list of them; for the one selected, a list of its parts (a
+    citation can name several papers), the papers each part may be and a search
+    box, then Make it a reference or Leave as text.
+
+    cite(span, keys) makes the span a reference, refreshes, and returns the
+    asks that are left (it raises PrmaError); leave(span) remembers to leave it.
+    run() returns how many are still unanswered."""
+
+    W = 330
+
+    def __init__(self, ctx, asks, cite, leave):
+        self.ctx = ctx
+        self.asks = list(asks)
+        self.cite = cite
+        self.leave = leave
+        self.chosen = []  # per ask, per part: the paper's id, or ""
+        self.known = {}   # paper id -> paper
+        self.current = -1
+        self.part = 0
+        self.shown = []   # the papers listed now
+        self.found = None  # the last search's papers, or None when not searching
+        self.busy = False  # a list is being filled by the code, not picked from
+        self.search = _Search(ctx, self.searched)
+
+    def build(self):
+        w = self.W
+        d = self.d = _Dialog(self.ctx, UI["adopt_heading"], w, 288)
+        d.add("FixedText", "help", 6, 6, w - 12, 22, Label=UI["adopt_help"], MultiLine=True)
+        d.add("ListBox", "spans", 6, 30, w - 12, 50)
+        d.add("FixedText", "reason", 6, 83, w - 12, 20, MultiLine=True)
+        d.add("FixedText", "parts_label", 6, 105, w - 12, 10, Label=UI["adopt_part"])
+        d.add("ListBox", "parts", 6, 117, w - 12, 34)
+        d.add("FixedText", "papers_label", 6, 155, w - 12, 10, Label=UI["adopt_papers"])
+        d.add("ListBox", "papers", 6, 167, w - 12, 62)
+        d.add("FixedText", "search_label", 6, 232, w - 12, 10, Label=UI["adopt_search"])
+        d.add("Edit", "search", 6, 244, w - 12, 12)
+        d.add("Button", "cite", 6, 262, 84, 14, Label=UI["adopt_cite"], DefaultButton=True)
+        d.add("Button", "leave", 94, 262, 70, 14, Label=UI["adopt_leave"])
+        d.add("Button", "close", w - 68, 262, 62, 14, Label=UI["close"])
+        d.add("FixedText", "status", 6, 278, w - 12, 10)
+        d.get("spans").addItemListener(_Listener(on_item=lambda e: self.span_picked()))
+        d.get("parts").addItemListener(_Listener(on_item=lambda e: self.part_picked()))
+        d.get("papers").addItemListener(_Listener(on_item=lambda e: self.paper_picked()))
+        d.get("search").addTextListener(_Listener(on_text=lambda e: self.typed()))
+        d.get("cite").addActionListener(_Listener(on_action=lambda e: self.do_cite()))
+        d.get("leave").addActionListener(_Listener(on_action=lambda e: self.do_leave()))
+        d.get("close").addActionListener(_Listener(on_action=lambda e: d.end(0)))
+
+    def run(self, parent):
+        self.build()
+        self.load(self.asks)
+        try:
+            self.d.run(parent)
+        finally:
+            self.search.close()
+        return len(self.asks)
+
+    # -- the lists --
+
+    def load(self, asks):
+        self.asks = list(asks)
+        self.chosen = []
+        for span in self.asks:
+            row = []
+            for item in span.get("items") or []:
+                candidates = [c for c in item.get("candidates") or [] if c.get("title")]
+                for paper in candidates:
+                    self.known[core.paper_id(paper)] = paper
+                # One paper that fits is already the answer.
+                row.append(core.paper_id(candidates[0]) if len(item.get("candidates") or []) == 1 and candidates else "")
+            self.chosen.append(row)
+        self.current = 0 if self.asks else -1
+        self.draw_spans()
+        if not self.asks:
+            self.d.end(1)
+
+    def label(self, span):
+        text = str(span.get("text") or "")
+        if len(text) > 60:
+            text = text[:59] + "…"
+        return "\u201c%s\u201d  %s" % (text, adopt.reason_text(span))
+
+    def fill(self, name, items, selected):
+        self.busy = True
+        try:
+            self.d.set_items(name, items, selected)
+        finally:
+            self.busy = False
+
+    def draw_spans(self):
+        self.fill("spans", [self.label(s) for s in self.asks], self.current if self.current >= 0 else None)
+        self.part = 0
+        self.draw_current()
+
+    def draw_current(self):
+        span = self.asks[self.current] if 0 <= self.current < len(self.asks) else None
+        stuck = bool(span and span.get("stuck"))
+        self.d.get("reason").getModel().Label = adopt.reason_text(span) if span else ""
+        for name in ("parts", "papers", "search"):
+            self.d.get(name).setEnable(bool(span) and not stuck)
+        self.d.get("leave").setEnable(bool(span))
+        self.d.get("search").setText("")
+        self.found = None
+        self.draw_parts()
+        self.draw_papers()
+
+    def part_label(self, span, index):
+        item = span["items"][index]
+        paper = self.known.get(self.chosen[self.current][index])
+        answer = core.paper_line(paper) if paper else UI["adopt_unchosen"]
+        if len(answer) > 80:
+            answer = answer[:79] + "…"
+        return "%s  \u2192  %s" % (item.get("text", ""), answer)
+
+    def draw_parts(self):
+        span = self.asks[self.current] if 0 <= self.current < len(self.asks) else None
+        items = [self.part_label(span, i) for i in range(len(span.get("items") or []))] if span else []
+        self.part = min(self.part, max(len(items) - 1, 0))
+        self.fill("parts", items, self.part if items else None)
+        self.d.get("cite").setEnable(bool(span) and not span.get("stuck") and bool(self.chosen[self.current]) and all(self.chosen[self.current]))
+
+    def draw_papers(self):
+        """The papers this part may be, or the search's results when searching."""
+        span = self.asks[self.current] if 0 <= self.current < len(self.asks) else None
+        papers = []
+        if self.found is not None:
+            papers = self.found
+        elif span and span.get("items") and not span.get("stuck"):
+            papers = [c for c in span["items"][self.part].get("candidates") or [] if c.get("title")]
+        self.shown = papers
+        mine = self.chosen[self.current][self.part] if span and self.chosen[self.current] else ""
+        marks = ["\u2713 " if mine and core.paper_id(p) == mine else "" for p in papers]
+        self.fill("papers", [m + core.paper_line(p) for m, p in zip(marks, papers)], None)
+        hint = ""
+        if span and span.get("items") and not papers and self.found is None:
+            hint = span["items"][self.part].get("hint") or ""
+        self.status(t("adopt_hint", entry=hint) if hint else "")
+
+    def status(self, text):
+        self.d.get("status").getModel().Label = str(text)
+
+    # -- picking --
+
+    def span_picked(self):
+        if self.busy:
+            return
+        pos = self.d.get("spans").getSelectedItemPos()
+        if 0 <= pos < len(self.asks) and pos != self.current:
+            self.current = pos
+            self.part = 0
+            self.draw_current()
+
+    def part_picked(self):
+        if self.busy:
+            return
+        pos = self.d.get("parts").getSelectedItemPos()
+        if pos >= 0 and pos != self.part:
+            self.part = pos
+            self.draw_papers()
+
+    def paper_picked(self):
+        if self.busy or self.current < 0:
+            return
+        pos = self.d.get("papers").getSelectedItemPos()
+        if not 0 <= pos < len(self.shown) or not self.chosen[self.current]:
+            return
+        paper = self.shown[pos]
+        key = core.paper_id(paper)
+        if not key:
+            return
+        self.known[key] = paper
+        self.chosen[self.current][self.part] = key
+        self.draw_parts()
+        self.draw_papers()
+
+    def typed(self):
+        self.search.typed(self.d.get("search").getText().strip()[:300])
+
+    def searched(self, papers, message):
+        if papers is None:
+            self.found = []
+            self.draw_papers()
+            self.status(message)
+            return
+        self.found = papers if self.d.get("search").getText().strip() else None
+        self.draw_papers()
+        if self.found is not None and not papers:
+            self.status(UI["no_results"])
+
+    # -- answering --
+
+    def do_cite(self):
+        if not 0 <= self.current < len(self.asks):
+            return
+        ids = self.chosen[self.current]
+        keys = [k for i, k in enumerate(ids) if k and ids.index(k) == i]
+        if not keys or not all(ids):
+            return
+        self.status("")
+        try:
+            asks = self.cite(self.asks[self.current], keys)
+        except PrmaError as error:
+            self.status(error)
+            return
+        self.load(asks)
+
+    def do_leave(self):
+        if not 0 <= self.current < len(self.asks):
+            return
+        try:
+            self.leave(self.asks[self.current])
+        except Exception as error:
+            self.status(error)
+            return
+        del self.asks[self.current]
+        del self.chosen[self.current]
+        self.current = min(self.current, len(self.asks) - 1)
+        self.draw_spans()
+        if not self.asks:
+            self.d.end(1)
+
+
+def adopt_asks(ctx, parent, asks, cite, leave):
+    """Shows the dialog; returns how many citations were left unanswered."""
+    return AdoptAsks(ctx, asks, cite, leave).run(parent)
+
+
 # -- Style & Settings ------------------------------------------------------------
 
 
@@ -355,10 +642,11 @@ class Settings:
 
     W = 290
 
-    def __init__(self, ctx, model, refresh):
+    def __init__(self, ctx, model, refresh, ask):
         self.ctx = ctx
         self.model = model
         self.refresh = refresh
+        self.ask = ask  # ask(reply, parent): the pasted-citations dialog, over this one
         self.style_ids = []
 
     def build(self):
@@ -462,9 +750,18 @@ class Settings:
             self.result(error)
             return
         lines = [UI["refreshed"].format(count=reply.get("count", 0))]
+        if reply.get("adopted"):
+            lines.append(UI["adopted"].format(adopted=reply["adopted"]))
         if reply.get("missing"):
             lines.append(UI["missing"].format(keys=", ".join(reply["missing"])))
+        if reply.get("adoptError"):
+            lines.append(reply["adoptError"])
         self.result("\n".join(lines))
+        if reply.get("asks"):
+            left = self.ask(reply, self.d.dialog.getPeer())
+            if left:
+                lines.append(UI["asks_left"].format(count=left))
+                self.result("\n".join(lines))
 
     def run(self, parent):
         self.build()
@@ -472,5 +769,5 @@ class Settings:
         self.d.run(parent)
 
 
-def settings(ctx, parent, model, refresh):
-    Settings(ctx, model, refresh).run(parent)
+def settings(ctx, parent, model, refresh, ask):
+    Settings(ctx, model, refresh, ask).run(parent)

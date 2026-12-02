@@ -14,13 +14,17 @@ knows its document model:
     refresh() -> dict
         Renders every reference and the bibliography with one call to
         POST /api/cite/document. Returns PRMA's reply plus "count".
+    scan_text() -> (paragraphs, clusters)
+    wrap_spans(spans) -> (wrapped, skipped)
+        Citations written as text, found and made references on Refresh
+        (see adopt.py, which describes both).
 
 Host methods raise core.PrmaError with a message for the user.
 """
 
 import traceback
 
-from . import core, ui
+from . import adopt, core, ui
 from .core import PrmaError, t
 
 
@@ -82,8 +86,27 @@ def bibliography(ctx, host, model):
 
 
 def refresh(ctx, host, model):
+    """Wraps the citations written as text that PRMA is sure of, then renders.
+    The reply says what is left to ask about (reply["asks"], see adopt.py)."""
     with _Undo(model):
-        return host.refresh()
+        return adopt.refresh(ctx, host, model)
+
+
+def ask(ctx, host, model, parent, reply):
+    """Shows the citations written as text that need a paper picked, until
+    each is made a reference or left as text. Returns how many were left
+    unanswered."""
+    if not reply.get("asks"):
+        return 0
+
+    def cite(span, keys):
+        adopt.adopt_one(host, span, keys)
+        return refresh(ctx, host, model).get("asks") or []
+
+    def leave(span):
+        adopt.ignore(model, span.get("text"))
+
+    return ui.adopt_asks(ctx, parent, reply["asks"], cite, leave)
 
 
 def run(ctx, frame, command):
@@ -98,7 +121,11 @@ def run(ctx, frame, command):
                 host = host_for(ctx, model, controller)
             except PrmaError:
                 host = None
-            ui.settings(ctx, parent, model, lambda: refresh(ctx, host, model) if host else {"count": 0})
+            ui.settings(
+                ctx, parent, model,
+                lambda: refresh(ctx, host, model) if host else {"count": 0},
+                lambda reply, over: ask(ctx, host, model, over, reply),
+            )
             return
         host = host_for(ctx, model, controller)
         if command == "add":
@@ -106,7 +133,10 @@ def run(ctx, frame, command):
         elif command == "bibliography":
             bibliography(ctx, host, model)
         elif command == "refresh":
-            refresh(ctx, host, model)
+            reply = refresh(ctx, host, model)
+            if reply.get("adoptError"):
+                ui.message(ctx, parent, reply["adoptError"])
+            ask(ctx, host, model, parent, reply)
     except PrmaError as error:
         ui.message(ctx, parent, str(error))
     except Exception as error:  # a bug: show it rather than fail silently

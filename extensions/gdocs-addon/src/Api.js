@@ -97,6 +97,27 @@ function applyRender( reply , asked ) {
   return applyRender_( reply , asked );
 }
 
+// Citations written as text (see Doc.js): the document's text for PRMA to
+// read, the spans PRMA recognised to make citations, and the texts the person
+// chose to leave alone.
+function adoptScan() {
+  return adoptScan_();
+}
+
+function adoptWrap( spans ) {
+  return adoptWrap_( ( Array.isArray( spans ) ? spans : [] ).slice( 0 , 1000 ) );
+}
+
+function adoptIgnore( text ) {
+  addAdoptIgnore_( text );
+  return true;
+}
+
+function showAdopt() {
+  showAdopt_();
+  return true;
+}
+
 // The picker's Insert: the style first when the document had none, then
 // the citation as a placeholder; the picker then refreshes the document.
 function insertCitation( keys , style , editId , editName ) {

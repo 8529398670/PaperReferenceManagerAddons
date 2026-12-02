@@ -253,6 +253,91 @@ class Host:
         reply["count"] = len(found)
         return reply
 
+    # -- citations written as text -------------------------------------------------
+
+    def _scan(self):
+        """One record per cell that holds text (not a number or a formula), in
+        reading order, with the cell's reference blanked and the bibliography
+        sheet left out: [{id, text, sup, cell}]. The id is "sheet:column:row"."""
+        found, _ = self.collect()
+        managed = {(c.address.Sheet, c.address.Column, c.address.Row): c for c in found}
+        bib = self.bib_sheet()
+        skip = bib.getRangeAddress().Sheet if bib is not None else -1
+        out = []
+        sheets = self.model.Sheets
+        for index in range(sheets.getCount()):
+            if index == skip:
+                continue
+            sheet = sheets.getByIndex(index)
+            cursor = sheet.createCursor()
+            cursor.gotoEndOfUsedArea(False)
+            end = cursor.getRangeAddress()
+            data = sheet.getCellRangeByPosition(0, 0, end.EndColumn, end.EndRow).getDataArray()
+            for row, values in enumerate(data):
+                for column, value in enumerate(values):
+                    # A formula's text result reads as text too; getType() tells.
+                    if not isinstance(value, str) or not value.strip():
+                        continue
+                    cell = sheet.getCellByPosition(column, row)
+                    if cell.getType().value != "TEXT":
+                        continue
+                    string, sup = core.text_and_sup(cell)
+                    cite = managed.get((index, column, row))
+                    if cite and string.endswith(cite.text):
+                        size = len(cite.text)
+                        string = string[:-size] + " " * size
+                        sup = [[a, min(b, len(string) - size)] for a, b in sup if a < len(string) - size]
+                    out.append({"id": "%d:%d:%d" % (index, column, row), "text": string, "sup": sup, "cell": cell})
+        return out
+
+    def scan_text(self):
+        paragraphs = [{"id": p["id"], "text": p["text"], "sup": p["sup"]} for p in self._scan()]
+        return paragraphs, [cite.keys for cite in self.collect()[0]]
+
+    def wrap_spans(self, spans):
+        """A cell holds one reference, at the end of its text: a span is
+        wrapped only when it ends the cell's text (trailing blanks aside) and
+        the cell has no reference yet; otherwise the reason is "cell"."""
+        records = {p["id"]: p for p in self._scan()}
+        cites = self.read_cites()
+        found, _ = self.collect()
+        taken = {(c.address.Sheet, c.address.Column, c.address.Row) for c in found}
+        wrapped = 0
+        skipped = []
+        self.model.lockControllers()
+        try:
+            for span in spans:
+                record = records.get(span.get("paragraph"))
+                try:
+                    start, end, keys = int(span["start"]), int(span["end"]), core.good_keys(span.get("keys"))
+                except (KeyError, TypeError, ValueError):
+                    start, end, keys = 0, 0, []
+                string = record["text"] if record else ""
+                if not record or not keys or not 0 <= start < end <= len(string) or string[start:end] != span.get("text"):
+                    skipped.append((span.get("text"), "changed"))
+                    continue
+                cell = record["cell"]
+                where = tuple(int(part) for part in span["paragraph"].split(":"))
+                if where in taken or end != len(string.rstrip()):
+                    skipped.append((span.get("text"), "cell"))
+                    continue
+                if end < len(string):
+                    # Blanks after it would stop Refresh finding the reference at the end.
+                    cursor = cell.createTextCursor()
+                    cursor.gotoEnd(False)
+                    cursor.goLeft(core.utf16_len(string[end:]), True)
+                    cursor.setString("")
+                name = self._new_name()
+                self._add_name(name, cell)
+                cites[name] = {"keys": keys, "text": span["text"]}
+                taken.add(where)
+                wrapped += 1
+        finally:
+            self.model.unlockControllers()
+        if wrapped:
+            self.save_cites(cites)
+        return wrapped, skipped
+
     # -- the bibliography --------------------------------------------------------
 
     def bib_sheet(self):

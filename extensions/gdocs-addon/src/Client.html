@@ -71,7 +71,7 @@ const Prma = {
     }
     if ( !response.ok ) {
       const message = data && ( data.error || data.message || data.detail );
-      throw new Error( typeof message === "string" ? message : "HTTP " + response.status );
+      throw Object.assign( new Error( typeof message === "string" ? message : "HTTP " + response.status ) , { status: response.status } );
     }
     if ( data === null ) throw Object.assign( new Error( Prma.t( "errors.network" , { server: link.server } ) ) , { kind: "network" } );
     return data;
@@ -81,7 +81,7 @@ const Prma = {
   // from Apps Script, PRMA's rendering from here, written back by Apps
   // Script. A round repeats when the document changed in between or the
   // citations moved into or out of footnotes. Returns {count, missing}.
-  async refresh() {
+  async render() {
     for ( let round = 0 ; round < 4 ; round++ ) {
       const state = await Prma.call( "docClusters" );
       const reply = await Prma.api( "/api/cite/document" , { style: state.style , clusters: state.clusters , format: "runs" } );
@@ -89,6 +89,74 @@ const Prma = {
       if ( !out.again ) return out;
     }
     throw new Error( Prma.t( "errors.busy" ) );
+  },
+
+  // -- citations written as text ----------------------------------------------------
+
+  // The document's text, read by Apps Script, and what PRMA finds in it.
+  async findPasted() {
+    const scan = await Prma.call( "adoptScan" );
+    return Prma.api( "/api/cite/adopt" , { style: scan.style , paragraphs: scan.paragraphs , clusters: scan.clusters , ignore: scan.ignore } );
+  },
+
+  // Refresh: make the citations written as text that PRMA is sure of
+  // managed ones, render everything, then look again for what is left to ask
+  // about (the render moved text, so the first look's offsets are stale). The
+  // result gains adopted (how many were wrapped), asks (the rest: status
+  // "unsure", "none", or "sure" with stuck and a reason when the document
+  // would not take it), reflist and adoptError. A PRMA too old to have
+  // /api/cite/adopt (404) just renders.
+  async refresh() {
+    let first = null;
+    let wrapped = { wrapped: 0 , skipped: [] };
+    let adoptError = "";
+    try {
+      first = await Prma.findPasted();
+      const sure = first.found.filter( function ( span ) { return span.status === "sure"; } );
+      if ( sure.length ) wrapped = await Prma.call( "adoptWrap" , sure );
+    } catch ( error ) {
+      if ( error.kind === "no_key" || error.kind === "unauthorized" || error.kind === "network" ) throw error;
+      first = null;
+      if ( error.status !== 404 ) adoptError = error.message;
+    }
+    const reply = await Prma.render();
+    reply.adopted = wrapped.wrapped;
+    reply.asks = [];
+    reply.reflist = null;
+    reply.adoptError = adoptError;
+    if ( first && ( first.reflist || first.found.length > wrapped.wrapped ) ) {
+      try {
+        const again = await Prma.findPasted();
+        reply.asks = again.found.map( function ( span ) {
+          if ( span.status !== "sure" ) return span;
+          const skipped = wrapped.skipped.find( function ( other ) { return other.text === span.text; } );
+          return Object.assign( {} , span , { stuck: true , reason: skipped ? skipped.reason : "" } );
+        } );
+        reply.reflist = again.reflist;
+      } catch ( error ) {
+        reply.adoptError = error.message;
+      }
+    }
+    return reply;
+  },
+
+  // A citation to pick a paper for is made managed on its own, from a page.
+  async adoptOne( span , keys ) {
+    const result = await Prma.call( "adoptWrap" , [ Object.assign( {} , span , { keys: keys } ) ] );
+    if ( !result.wrapped ) throw new Error( Prma.t( "errors.adopt_changed" ) );
+  },
+
+  ignoreAdopt( text ) {
+    return Prma.call( "adoptIgnore" , text );
+  },
+
+  // Library search for a half-remembered paper: words first, then the title
+  // as typed (typos and all).
+  async searchPapers( query , limit ) {
+    const q = encodeURIComponent( query.slice( 0 , 300 ) );
+    let papers = ( await Prma.api( "/api/papers?limit=" + limit + "&q=" + q ) ).papers;
+    if ( !papers.length ) papers = ( await Prma.api( "/api/papers?limit=" + limit + "&mode=title&q=" + q ) ).papers;
+    return papers;
   },
 
   // -- DOM ------------------------------------------------------------------------

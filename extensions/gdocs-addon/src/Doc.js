@@ -582,3 +582,179 @@ function placeBibliography_() {
   update_( id , requests );
   return true;
 }
+
+// -- citations written as text ---------------------------------------------------------
+//
+// Named ranges never survive a paste, so a PRMA citation copied from another
+// document arrives as plain text, and a citation typed or pasted from a PDF
+// never was one. Refresh sends PRMA the document's text (POST /api/cite/adopt,
+// from the page) and makes the citations it recognises managed ones: a named
+// range over the text, which the render that follows rewrites. This file reads
+// the text for it and makes the ranges; creating a named range changes no
+// text, so every offset in one scan stays good while spans are wrapped.
+
+const ADOPT_IGNORE_PROP = "prma.adopt.ignore";
+const ADOPT_IGNORE_MAX = 2000;
+// Apps Script keeps a property value to 9 KB.
+const PROPERTY_MAX = 8500;
+const SURROGATES = /[\uD800-\uDBFF][\uDC00-\uDFFF]/;
+
+// Citation texts the person chose to leave as text, kept in the document.
+function adoptIgnored_() {
+  try {
+    const list = JSON.parse( PropertiesService.getDocumentProperties().getProperty( ADOPT_IGNORE_PROP ) || "[]" );
+    return Array.isArray( list ) ? list.filter( function ( text ) { return typeof text === "string"; } ).slice( -ADOPT_IGNORE_MAX ) : [];
+  } catch ( error ) {
+    return [];
+  }
+}
+
+function addAdoptIgnore_( text ) {
+  const value = String( text || "" ).slice( 0 , 600 );
+  if ( !value ) return adoptIgnored_();
+  const list = adoptIgnored_().filter( function ( other ) { return other !== value; } );
+  list.push( value );
+  // The oldest go first when the list would not fit in one property.
+  while ( list.length > ADOPT_IGNORE_MAX || ( list.length > 1 && JSON.stringify( list ).length > PROPERTY_MAX ) ) list.shift();
+  PropertiesService.getDocumentProperties().setProperty( ADOPT_IGNORE_PROP , JSON.stringify( list ) );
+  return list;
+}
+
+// Where the document's managed citations and bibliography are, per segment:
+// {"<tabId>/<segmentId>": [[start, end], ...]}. Every range counts, including
+// citations in a footnote nothing refers to, so none is read as pasted text.
+function managedRanges_( doc ) {
+  const out = {};
+  tabs_( doc ).forEach( function ( tab ) {
+    const named = tab.doc.namedRanges || {};
+    Object.keys( named ).forEach( function ( name ) {
+      if ( name !== BIB_NAME && !name.startsWith( CITE_PREFIX ) ) return;
+      ( named[ name ].namedRanges || [] ).forEach( function ( namedRange ) {
+        ( namedRange.ranges || [] ).forEach( function ( one ) {
+          const key = tab.id + "/" + ( one.segmentId || "" );
+          ( out[ key ] = out[ key ] || [] ).push( [ one.startIndex || 0 , one.endIndex || 0 ] );
+        } );
+      } );
+    } );
+  } );
+  return out;
+}
+
+// A paragraph as PRMA reads it: {text, sup, units}. Its offsets are the REST
+// API's indices from the paragraph's start, with the paragraph's own newline
+// left off and everything that is not text (a footnote reference, a picture)
+// one space. PRMA counts code points and the API counts UTF-16 units, so each
+// surrogate pair is made one character (U+FFFD) and `units` maps the text's
+// offsets back to units (null when there is no such pair). `blanks` are the
+// managed ranges of the paragraph's segment: spaces of the same length.
+function flatten_( block , blanks ) {
+  const origin = block.startIndex || 0;
+  let raw = "";
+  const sup = [];
+  ( block.paragraph.elements || [] ).forEach( function ( element ) {
+    const length = ( element.endIndex || 0 ) - ( element.startIndex || 0 );
+    const content = element.textRun ? String( element.textRun.content || "" ) : "";
+    // A run's length is its text's; anything else is padded or cut to what
+    // the index says, so the offsets cannot drift.
+    const piece = content.length === length ? content : ( content + " ".repeat( length ) ).slice( 0 , length );
+    if ( element.textRun && element.textRun.textStyle && element.textRun.textStyle.baselineOffset === "SUPERSCRIPT" ) {
+      const at = raw.length;
+      if ( sup.length && sup[ sup.length - 1 ][ 1 ] === at ) sup[ sup.length - 1 ][ 1 ] = at + piece.length;
+      else sup.push( [ at , at + piece.length ] );
+    }
+    raw += element.textRun ? piece : " ".repeat( length );
+  } );
+  ( blanks || [] ).forEach( function ( range ) {
+    const from = Math.max( 0 , range[ 0 ] - origin );
+    const to = Math.min( raw.length , range[ 1 ] - origin );
+    if ( to > from ) raw = raw.slice( 0 , from ) + " ".repeat( to - from ) + raw.slice( to );
+  } );
+  if ( raw.endsWith( "\n" ) ) raw = raw.slice( 0 , -1 );
+  if ( !SURROGATES.test( raw ) ) return { text: raw , sup: sup , units: null };
+  // units[n] is where character n starts, in units, with one more for the
+  // end; forward[u] is the character that unit u belongs to.
+  const units = [];
+  const forward = [];
+  let text = "";
+  for ( let at = 0 ; at < raw.length ; at++ ) {
+    forward[ at ] = units.length;
+    units.push( at );
+    if ( SURROGATES.test( raw.slice( at , at + 2 ) ) ) {
+      text += "\uFFFD";
+      at += 1;
+      forward[ at ] = units.length;
+    } else {
+      text += raw[ at ];
+    }
+  }
+  forward[ raw.length ] = units.length;
+  units.push( raw.length );
+  return {
+    text: text ,
+    sup: sup.map( function ( range ) { return [ forward[ range[ 0 ] ] , forward[ Math.min( range[ 1 ] , raw.length ) ] ]; } ) ,
+    units: units ,
+  };
+}
+
+// Calls fn(segment, block, id) for every paragraph of the document's
+// segments. The id finds the paragraph again: tab, segment, first index.
+function eachAdoptParagraph_( doc , fn ) {
+  segments_( doc ).forEach( function ( segment ) {
+    eachParagraph_( segment.content , function ( block ) {
+      fn( segment , block , segment.tabId + "/" + segment.segmentId + "/" + ( block.startIndex || 0 ) );
+    } );
+  } );
+}
+
+// What the page sends PRMA: {style, paragraphs: [{id, text, sup}], clusters,
+// ignore}. The clusters are the managed citations in the order a refresh
+// renders them.
+function adoptScan_() {
+  const doc = fetchDoc_( docId_() );
+  const found = collect_( doc , PropertiesService.getDocumentProperties().getProperties() );
+  const blanks = managedRanges_( doc );
+  const paragraphs = [];
+  eachAdoptParagraph_( doc , function ( segment , block , id ) {
+    const flat = flatten_( block , blanks[ segment.tabId + "/" + segment.segmentId ] );
+    paragraphs.push( { id: id , text: flat.text , sup: flat.sup } );
+  } );
+  return {
+    style: docStyle_() ,
+    clusters: found.inText.concat( found.inNotes ).map( function ( cite ) { return cite.keys; } ) ,
+    paragraphs: paragraphs ,
+    ignore: adoptIgnored_() ,
+  };
+}
+
+// Makes each span {paragraph, start, end, text, keys} a managed citation of
+// its keys, after checking that the text there is still what PRMA read. A span
+// that moved, changed or now overlaps a managed citation is skipped, not
+// guessed at. Returns {wrapped, skipped: [{text, reason}]}.
+function adoptWrap_( spans ) {
+  const id = docId_();
+  const doc = fetchDoc_( id );
+  const blanks = managedRanges_( doc );
+  const here = {};
+  eachAdoptParagraph_( doc , function ( segment , block , paragraphId ) {
+    here[ paragraphId ] = { segment: segment , block: block , flat: flatten_( block , blanks[ segment.tabId + "/" + segment.segmentId ] ) , taken: [] };
+  } );
+  const requests = [];
+  const skipped = [];
+  ( Array.isArray( spans ) ? spans : [] ).forEach( function ( span ) {
+    const text = String( span && span.text || "" );
+    const skip = function ( reason ) { skipped.push( { text: text , reason: reason } ); };
+    const keys = cleanKeys_( span && span.keys );
+    if ( !keys.length ) return skip( "unsupported" );
+    const one = here[ String( span.paragraph ) ];
+    const start = span.start;
+    const end = span.end;
+    if ( !one || !Number.isInteger( start ) || !Number.isInteger( end ) || start < 0 || end <= start || end > one.flat.text.length || one.flat.text.slice( start , end ) !== text ) return skip( "changed" );
+    if ( one.taken.some( function ( other ) { return start < other[ 1 ] && other[ 0 ] < end; } ) ) return skip( "changed" );
+    one.taken.push( [ start , end ] );
+    const units = one.flat.units;
+    const origin = one.block.startIndex || 0;
+    requests.push( { createNamedRange: { name: citeName_( keys ) , range: range_( one.segment , origin + ( units ? units[ start ] : start ) , origin + ( units ? units[ end ] : end ) ) } } );
+  } );
+  update_( id , requests );
+  return { wrapped: requests.length , skipped: skipped };
+}

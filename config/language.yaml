@@ -2477,6 +2477,24 @@ gdocs:
     actions_heading: This document
     refresh: Refresh references and bibliography
     refreshed: "Updated {citations} references."
+    adopted: "Made {adopted} citations written as text into references."
+    adopt_failed: "Could not look for citations written as text: {error}"
+    adopt_unsure: More than one paper in your library could be this one.
+    adopt_none: No paper in your library matched. Search for it, or leave it as text.
+    adopt_hint: "In the pasted reference list: {entry}"
+    adopt_stuck_changed: The text changed since it was read. Press Refresh again.
+    adopt_stuck_unsupported: This text cannot be made a reference here. Add it again with Add/Edit reference.
+    reflist_found: "A reference list is written here as plain text ({total} entries, {matched} in your library). Its numbers were used to match citations."
+    adopt_waiting: "{count} pasted citations need a paper picked."
+    adopt_open: Check pasted citations
+  adopt:
+    title: Pasted citations
+    apply: Apply
+    cancel: Not now
+    leave: Leave as text
+    hint: Pick a paper for each citation, or mark it to leave as text. Apply changes only those; the rest stay as they are.
+    nothing: Nothing chosen yet.
+    none: No pasted citations need checking.
   picker:
     title: Add reference
     title_edit: Edit reference
@@ -2505,6 +2523,7 @@ gdocs:
     no_cursor: Click in the document where it should go, then try again.
     bib_in_note: The bibliography goes in the text of the document, not in a footnote.
     missing_label: "[missing: {keys}]"
+    adopt_changed: The text changed since it was read. Press Refresh again.
   work:
     title: PRMA References
     close: Close
@@ -2552,6 +2571,27 @@ word:
     actions_heading: This document
     refresh: Refresh references and bibliography
     refreshed: "Updated {citations} references."
+    adopted: "Made {adopted} citations written as text into references."
+    adopt_failed: "Could not look for citations written as text: {error}"
+    adopt_help: Citations written as plain text, pasted or copied without their reference. Pick the paper each one cites, or leave it as text.
+    adopt_unsure: More than one paper in your library could be this one.
+    adopt_none: No paper in your library matched. Search for it, or leave it as text.
+    adopt_hint: "In the pasted reference list: {entry}"
+    adopt_stuck_changed: The text changed since it was read. Press Refresh again.
+    adopt_stuck_long: Too long to find in the document. Add this reference again with Add/Edit Reference.
+    adopt_stuck_cell: A cell holds one reference, at the end of its text. Move this citation to the end of its cell, or to a cell of its own, and refresh.
+    adopt_stuck_unsupported: This kind of document cannot make this text a reference. Add it again with Add/Edit Reference.
+    reflist_found: "A reference list is written here as plain text ({total} entries, {matched} in your library). Its numbers were used to match citations."
+    reflist_replace: Replace it with the bibliography
+    adopt_waiting: "{count} pasted citations need a paper picked."
+    adopt_open: Check pasted citations
+  adopt:
+    title: Pasted citations
+    apply: Apply
+    cancel: Not now
+    leave: Leave as text
+    hint: Pick a paper for each citation, or mark it to leave as text. Apply changes only those; the rest stay as they are.
+    nothing: Nothing chosen yet.
   picker:
     title: Add reference
     style_first: This document has no reference style yet. Pick one first; you can change it later in Style & Settings.

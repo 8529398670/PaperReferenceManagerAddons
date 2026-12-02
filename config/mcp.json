@@ -2100,6 +2100,60 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Find citations written as text"
+      },
+      "description": "Citations written into a document as plain text -- pasted from elsewhere, or managed citations copied without their marker -- found and matched to your library, so a citation add-in's Refresh can make them managed. Author-date citations match by first author and year; numbers match against a reference list written in the document, else the document's own managed numbering. A citation written into the sentence (\"Smith (2020) showed\") is left alone. Nothing is changed: the add-in wraps what it is sure of and asks about the rest.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "clusters": {
+            "description": "The document's managed citations in order, named as in POST /api/cite/document. Their numbers and 2020a / 2020b settle what a copied citation names.",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "ignore": {
+            "description": "Citation texts the person chose to leave as text: not reported unless sure.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "offsets": {
+            "description": "\"utf16\": sup and the reply's start / end count UTF-16 code units, as JavaScript strings do (a character outside the Basic Multilingual Plane, such as an emoji, counts 2). Default: Unicode code points.",
+            "type": "string"
+          },
+          "paragraphs": {
+            "description": "The document's text, one entry per paragraph (or cell, or text box): {id, text, sup?}. id is any value the add-in uses to find the paragraph again; the reply echoes it. The text of managed citations and of the managed bibliography is replaced by spaces of the same length. sup lists the [start, end) offsets of superscript runs. At most 20000 paragraphs and 2,000,000 characters.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "style": {
+            "description": "A CSL style from GET /api/cite/styles. Default: library.cite_style.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paragraphs"
+        ],
+        "type": "object"
+      },
+      "name": "cite_adopt",
+      "route": "POST /api/cite/adopt",
+      "title": "Find citations written as text"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Cite a whole document"
       },
       "description": "A document's citations rendered together, as a word processor needs them: numeric styles number papers by first appearance and reuse the number, several papers cited at one place make one citation, papers that would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. Papers come from your library (the same one GET /api/papers searches). The Word add-in (/word/) and the Google Docs add-on call this.",

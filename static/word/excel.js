@@ -169,9 +169,11 @@ const PrmaCells = {
     } );
   },
 
-  // -- refresh -----------------------------------------------------------------
+  // -- render ------------------------------------------------------------------
 
-  async refresh() {
+  // The refresh of managed citations alone; Prma.refresh (common.js) adopts
+  // citations written as text first, then calls this.
+  async render() {
     const style = Prma.docStyle();
     return Excel.run( async function ( context ) {
       const doc = await PrmaCells.collect( context );
@@ -191,6 +193,117 @@ const PrmaCells = {
       return reply;
     } );
   },
+
+  // -- citations written as text ---------------------------------------------------
+
+  // A1 column letters for a zero-based column.
+  columnName( index ) {
+    let name = "";
+    for ( let n = index + 1 ; n > 0 ; n = Math.floor( ( n - 1 ) / 26 ) ) name = String.fromCharCode( 65 + ( n - 1 ) % 26 ) + name;
+    return name;
+  },
+
+  // Every non-empty text cell, sheet by sheet in tab order, row by row, then
+  // column by column: [{id, sheet, row, column, real, text, cite}], text being
+  // real with the cell's managed citation blanked. Formula cells, numbers and
+  // the References sheet's bibliography column are left out.
+  async readCells( context ) {
+    const doc = await this.collect( context );
+    const anchor = await this.bibAnchor( context );
+    if ( anchor ) {
+      anchor.load( "rowIndex,columnIndex" );
+      anchor.worksheet.load( "position" );
+    }
+    const sheets = context.workbook.worksheets;
+    sheets.load( "items/name,items/position" );
+    await context.sync();
+    const used = sheets.items.map( function ( sheet ) {
+      const range = sheet.getUsedRangeOrNullObject( true );
+      range.load( "rowIndex,columnIndex,values,formulas" );
+      return { sheet: sheet , range: range };
+    } );
+    await context.sync();
+    const managed = new Map();
+    doc.cites.forEach( function ( cite ) {
+      managed.set( cite.cell.worksheet.position + ":" + cite.cell.rowIndex + ":" + cite.cell.columnIndex , cite );
+    } );
+    const rows = [];
+    let chars = 0;
+    used.forEach( function ( entry ) {
+      if ( entry.range.isNullObject ) return;
+      const base = entry.range;
+      base.values.forEach( function ( line , i ) {
+        line.forEach( function ( value , j ) {
+          if ( typeof value !== "string" || !value.trim() ) return;
+          const formula = base.formulas[ i ][ j ];
+          if ( typeof formula === "string" && formula.startsWith( "=" ) ) return;
+          const row = base.rowIndex + i;
+          const column = base.columnIndex + j;
+          if ( anchor && anchor.worksheet.position === entry.sheet.position && column === anchor.columnIndex && row >= anchor.rowIndex ) return;
+          if ( rows.length >= 20000 || chars + value.length > 1900000 ) return;
+          const cite = managed.get( entry.sheet.position + ":" + row + ":" + column ) || null;
+          let text = value;
+          if ( cite && cite.text === value ) text = value.slice( 0 , cite.start ) + " ".repeat( cite.entry.t.length ) + value.slice( cite.start + cite.entry.t.length );
+          chars += value.length;
+          rows.push( { id: entry.sheet.name + "!" + PrmaCells.columnName( column ) + ( row + 1 ) , sheet: entry.sheet , row: row , column: column , real: value , text: text , cite: cite } );
+        } );
+      } );
+    } );
+    return { rows: rows , doc: doc };
+  },
+
+  // {paragraphs: [{id, text, sup}], clusters}: one paragraph per text cell.
+  // Excel cannot format part of a cell, so there are no superscript runs. The
+  // clusters are the managed citations in the order render() sends them.
+  async scanText() {
+    return Excel.run( async function ( context ) {
+      const read = await PrmaCells.readCells( context );
+      return {
+        paragraphs: read.rows.map( function ( row ) { return { id: row.id , text: row.text , sup: [] }; } ),
+        clusters: read.doc.cites.map( function ( cite ) { return cite.entry.k; } ),
+      };
+    } );
+  },
+
+  // Makes each span (paragraph id, start, end, text, keys) the citation of its
+  // cell. A cell holds one citation, at the end of its text: a span anywhere
+  // else, or in a cell that has one already, is skipped with reason "cell".
+  async wrapSpans( spans ) {
+    return Excel.run( async function ( context ) {
+      const read = await PrmaCells.readCells( context );
+      const byId = new Map();
+      read.rows.forEach( function ( row ) { byId.set( row.id , row ); } );
+      const skipped = [];
+      let wrapped = 0;
+      spans.forEach( function ( span ) {
+        const row = byId.get( String( span.paragraph ) );
+        const keys = ( span.keys || [] ).filter( function ( key ) { return Prma.KEY_PATTERN.test( key ); } );
+        if ( !row || !keys.length || row.text.slice( span.start , span.end ) !== span.text ) {
+          skipped.push( { text: span.text , reason: "changed" } );
+          return;
+        }
+        // Refresh finds a citation by its first match in the cell, so an
+        // earlier copy of the same text would be taken for it.
+        if ( row.cite || row.taken || row.real.slice( span.end ).trim() || row.real.indexOf( span.text ) !== span.start ) {
+          skipped.push( { text: span.text , reason: "cell" } );
+          return;
+        }
+        const name = PrmaCells.newName();
+        context.workbook.names.add( name , row.sheet.getCell( row.row , row.column ) , "PRMA reference" );
+        read.doc.all[ name ] = { k: keys , t: span.text };
+        row.taken = true;
+        wrapped += 1;
+      } );
+      if ( wrapped ) {
+        await context.sync();
+        await PrmaCells.saveCites( read.doc.all );
+      }
+      return { wrapped: wrapped , skipped: skipped };
+    } );
+  },
+
+  // Reference lists are removed by hand in a workbook.
+  replaceReflist: null,
 
   // -- the bibliography sheet ------------------------------------------------------
 

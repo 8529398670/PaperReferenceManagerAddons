@@ -4158,6 +4158,7 @@ A token that changes whenever the library does, so a userscript can poll cheaply
 | Method | Path | Summary | Who may call |
 |---|---|---|---|
 | POST | [`/api/cite`](#post-apicite) | Cite papers | browser session or API key, anyone signed in |
+| POST | [`/api/cite/adopt`](#post-apiciteadopt) | Find citations written as text | browser session or API key, anyone signed in |
 | POST | [`/api/cite/document`](#post-apicitedocument) | Cite a whole document | browser session or API key, anyone signed in |
 | GET | [`/api/cite/styles`](#get-apicitestyles) | The citation styles | browser session or API key, anyone signed in |
 | GET | [`/api/lists`](#get-apilists) | List the lists | browser session or API key, anyone signed in |
@@ -4209,6 +4210,39 @@ Each paper's in-text and full citation in a CSL style.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `cites` | object | yes |  | {key: {intext, full}}. |
+| `style` | string | yes |  |  |
+
+### POST /api/cite/adopt
+
+Find citations written as text
+
+Citations written into a document as plain text -- pasted from elsewhere, or managed citations copied without their marker -- found and matched to your library, so a citation add-in's Refresh can make them managed. Author-date citations match by first author and year; numbers match against a reference list written in the document, else the document's own managed numbering. A citation written into the sentence ("Smith (2020) showed") is left alone. Nothing is changed: the add-in wraps what it is sure of and asks about the rest.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`cite_adopt`](mcp.md#cite_adopt) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `clusters` | array of array of string | no |  | The document's managed citations in order, named as in POST /api/cite/document. Their numbers and 2020a / 2020b settle what a copied citation names. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `ignore` | array of string | no |  | Citation texts the person chose to leave as text: not reported unless sure. |
+| `offsets` | string | no |  | "utf16": sup and the reply's start / end count UTF-16 code units, as JavaScript strings do (a character outside the Basic Multilingual Plane, such as an emoji, counts 2). Default: Unicode code points. |
+| `paragraphs` | array of object | yes |  | The document's text, one entry per paragraph (or cell, or text box): {id, text, sup?}. id is any value the add-in uses to find the paragraph again; the reply echoes it. The text of managed citations and of the managed bibliography is replaced by spaces of the same length. sup lists the [start, end) offsets of superscript runs. At most 20000 paragraphs and 2,000,000 characters. |
+| `style` | string | no |  | A CSL style from GET /api/cite/styles. Default: library.cite_style. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `format` | string | yes |  | How the style writes a citation: "author", "bracket", "paren", "sup" or "note". |
+| `found` | array of object | yes |  | Each citation written as text, in document order: {paragraph (its id), start, end, text, status, keys?, items}. status is "sure" (keys names the papers, in order: wrap it), "unsure" (some item matched several papers) or "none" (some item matched none). items has one entry per paper cited: {text, candidates: [{name, key, zkey, title, authors, year}], more, hint}; name is what a citation names the paper by, hint the reference-list entry when it is not in the library. |
+| `more` | boolean | yes |  | More citations than one reply reports (400); refresh again after adopting these. |
+| `reflist` | any | yes |  | A reference list written as text: {paragraphs (their ids), total, matched}, or null. |
 | `style` | string | yes |  |  |
 
 ### POST /api/cite/document
@@ -6171,6 +6205,7 @@ One of these:
 | `papers` | integer | yes |  |  |
 | `ready` | boolean | yes |  |  |
 | `server_allowed` | boolean | no | default `true` | Whether you may read the server's library (library.users_read_server; always for the owner and admins). false: until you connect your own, you see no papers. |
+| `server_source` | string | no |  | Where the server's library comes from (library.source): none, local, remote or native. |
 | `url` | string | yes |  | Your server's address. Empty when own is false. |
 
 ### NewAPIKey

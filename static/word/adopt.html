@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title data-i18n="word.adopt.title">&nbsp;</title>
+  <link rel="stylesheet" href="/vendor/bootstrap.min.css" />
+  <link rel="stylesheet" href="/word/word.css" />
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+</head>
+<body class="picker">
+  <main class="d-flex flex-column h-100 p-3 gap-2">
+    <div>
+      <h1 class="h6 mb-1" data-i18n="word.adopt.title"></h1>
+      <p class="small text-body-secondary mb-0" data-i18n="word.pane.adopt_help"></p>
+    </div>
+    <div id="reflist" class="small border rounded p-2" hidden>
+      <div id="reflist-text"></div>
+      <div id="reflist-choice" class="form-check mt-1" hidden>
+        <input id="reflist-replace" class="form-check-input" type="checkbox" />
+        <label for="reflist-replace" class="form-check-label" data-i18n="word.pane.reflist_replace"></label>
+      </div>
+    </div>
+    <div id="asks" class="d-flex flex-column gap-2 flex-grow-1 overflow-auto"></div>
+    <div class="d-flex align-items-center gap-2">
+      <span id="summary" class="small text-body-secondary flex-grow-1" role="status"></span>
+      <button id="cancel" type="button" class="btn btn-outline-secondary btn-sm" data-i18n="word.adopt.cancel"></button>
+      <button id="apply" type="button" class="btn btn-primary btn-sm" data-i18n="word.adopt.apply" disabled></button>
+    </div>
+  </main>
+  <script src="/js/dom.js"></script>
+  <script src="/js/i18n.js"></script>
+  <script src="/word/common.js"></script>
+  <script src="/word/adopt.js"></script>
+</body>
+</html>

@@ -131,7 +131,13 @@ const Commands = {
     await Prma.loadText();
     if ( !Commands.check( event ) ) return;
     try {
-      await Prma.refresh();
+      // Citations written as text it was not sure of are asked about in
+      // the Pasted citations dialog.
+      const reply = await Prma.refreshAndAsk();
+      if ( reply.adoptError ) {
+        Commands.notify( event , new PrmaError( Prma.t( "word.pane.adopt_failed" , { error: reply.adoptError } ) , "adopt" ) );
+        return;
+      }
       event.completed();
     } catch ( error ) {
       Commands.notify( event , error );

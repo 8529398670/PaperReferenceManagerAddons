@@ -23,6 +23,12 @@ BIB_BOOKMARK = "PRMA_BIB"
 ALIAS = "PRMA reference"
 PENDING = "[…]"
 HANGING = 1270  # 1/100 mm: half an inch, as in the Word add-in
+# Stands for a character that is not text (a footnote anchor, a control's
+# start or end mark, a field) in the text sent to adopt: it keeps offsets true
+# and matches no citation pattern, so a pasted citation cannot span it.
+OBJECT = "\ufffc"
+# Portions that take no place in the text when counting characters.
+NO_WIDTH = ("Bookmark", "SoftPageBreak", "ReferenceMark", "DocumentIndexMark", "Redline")
 
 
 class Cite:
@@ -208,6 +214,148 @@ class Host:
             self.model.unlockControllers()
         reply["count"] = len(found)
         return reply
+
+    # -- citations written as text -------------------------------------------------
+
+    def _scan_paragraph(self, element, notes):
+        """One paragraph as adopt wants it: its characters (managed
+        references blanked), the superscript ranges, and where each character
+        is in LibreOffice's own count (a cursor moves by code points, and counts
+        a control's two marks as characters). Footnotes found go to notes."""
+        chars = []
+        pos = []
+        sup = []
+        units = 0
+
+        def put(char, raised=False):
+            nonlocal units
+            if raised:
+                if sup and sup[-1][1] == len(chars):
+                    sup[-1][1] += 1
+                else:
+                    sup.append([len(chars), len(chars) + 1])
+            chars.append(char)
+            pos.append(units)
+            units += 1
+
+        portions = element.createEnumeration()
+        while portions.hasMoreElements():
+            portion = portions.nextElement()
+            kind = portion.TextPortionType
+            if kind == "Text":
+                raised = portion.CharEscapement > 0
+                for char in portion.getString():
+                    put(char, raised)
+            elif kind == "ContentControl":
+                control = portion.ContentControl
+                managed = core.keys_of(control.Tag) is not None
+                put(OBJECT)
+                for char in control.getString():
+                    put(" " if managed else char)
+                put(OBJECT)
+            elif kind not in NO_WIDTH:
+                put(OBJECT)
+                if kind == "Footnote":
+                    notes.append(portion.Footnote)
+        pos.append(units)
+        return "".join(chars), sup, pos
+
+    def _in_bibliography(self, element, bib):
+        """Whether any of the paragraph is in the bibliography's bookmark."""
+        if bib is None:
+            return False
+        try:
+            text = element.getText()
+            if bib.getText() != text:
+                return False
+            # compareRegionStarts(a, b) is 1 when a comes before b, 0 when equal.
+            return text.compareRegionStarts(bib.getStart(), element.getEnd()) >= 0 \
+                and text.compareRegionStarts(element.getStart(), bib.getEnd()) >= 0
+        except Exception:
+            return False
+
+    def _scan_into(self, text, out, bib, in_note):
+        paragraphs = text.createEnumeration()
+        while paragraphs.hasMoreElements():
+            element = paragraphs.nextElement()
+            if element.supportsService("com.sun.star.text.TextTable"):
+                for name in element.getCellNames():
+                    self._scan_into(element.getCellByName(name), out, bib, in_note)
+                continue
+            if not element.supportsService("com.sun.star.text.Paragraph"):
+                continue
+            notes = []
+            string, sup, pos = self._scan_paragraph(element, notes)
+            if self._in_bibliography(element, bib):
+                string, sup = " " * len(string), []
+            out.append({"id": len(out), "text": string, "sup": sup, "pos": pos, "element": element})
+            if not in_note:
+                for footnote in notes:
+                    self._scan_into(footnote, out, bib, True)
+
+    def _scan(self):
+        bookmarks = self.model.getBookmarks()
+        bib = bookmarks.getByName(BIB_BOOKMARK).getAnchor() if bookmarks.hasByName(BIB_BOOKMARK) else None
+        out = []
+        self._scan_into(self.model.getText(), out, bib, False)
+        return out
+
+    def scan_text(self):
+        paragraphs = [{"id": p["id"], "text": p["text"], "sup": p["sup"]} for p in self._scan()]
+        return paragraphs, [cite.keys for cite in self.collect()]
+
+    @staticmethod
+    def _go_right(cursor, count, select):
+        while count > 0:
+            step = min(count, 30000)
+            cursor.goRight(step, select)
+            count -= step
+
+    def _wrap_one(self, record, span):
+        """Makes span a managed reference. Returns "" or why it could not."""
+        try:
+            start, end, keys = int(span["start"]), int(span["end"]), core.good_keys(span.get("keys"))
+        except (KeyError, TypeError, ValueError):
+            return "changed"
+        string = record["text"] if record else ""
+        if not record or not keys or not 0 <= start < end <= len(string) or string[start:end] != span.get("text"):
+            return "changed"
+        if OBJECT in span["text"]:
+            return "unsupported"
+        pos = record["pos"]
+        element = record["element"]
+        text = element.getText()
+        cursor = text.createTextCursorByRange(element.getStart())
+        self._go_right(cursor, pos[start], False)
+        self._go_right(cursor, pos[end] - pos[start], True)
+        # The characters really under the cursor, not just the ones counted.
+        if cursor.getString() != span["text"]:
+            return "changed"
+        try:
+            control = self._new_control(keys)
+            # absorb: the control takes the selected text in, formatting and all.
+            text.insertTextContent(cursor, control, True)
+            self._tag(control, keys)
+        except Exception:
+            return "unsupported"
+        return ""
+
+    def wrap_spans(self, spans):
+        records = {p["id"]: p for p in self._scan()}
+        wrapped = 0
+        skipped = []
+        self.model.lockControllers()
+        try:
+            # Last first within a paragraph, so the offsets of earlier ones hold.
+            for span in sorted(spans, key=lambda s: (s.get("paragraph") if isinstance(s.get("paragraph"), int) else -1, s.get("start") if isinstance(s.get("start"), int) else -1), reverse=True):
+                reason = self._wrap_one(records.get(span.get("paragraph")), span)
+                if reason:
+                    skipped.append((span.get("text"), reason))
+                else:
+                    wrapped += 1
+        finally:
+            self.model.unlockControllers()
+        return wrapped, skipped
 
     # -- the bibliography --------------------------------------------------------
 

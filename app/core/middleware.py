@@ -137,6 +137,7 @@ WORD_SECURE_HEADERS = _for_word(SECURE_HEADERS)
 ADDIN_ORIGIN = re.compile(r"^https://[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$")
 ADDIN_PATHS = frozenset({
     "/api/cite/document",
+    "/api/cite/adopt",
     "/api/cite/styles",
     "/api/papers",
     "/api/papers/recent",

@@ -22,7 +22,7 @@ from starlette.responses import Response
 
 from app.apidocs import PATH, QUERY, Reply, route
 from app.apidocs import Request as RequestType
-from app.boards import board, cite, gsheet, ops, refparse
+from app.boards import adopt, board, cite, gsheet, ops, refparse
 from app.boards import store as boards
 from app.boards.service import LIBRARY, BoardService
 from app.routes.library import get_catalogue
@@ -405,6 +405,7 @@ def schema_body() -> dict[str, Any]:
         "GET /api/lists/<slug>/remaining": "library papers not on the list, newest first (what import_remaining counts)",
         "GET /api/cite/styles": "the CSL styles on this server, usable or not (with why)",
         "POST /api/cite/document": "{clusters: [[key, ...], ...], style?} -> a document's citations rendered together, and its bibliography (the Word add-in)",
+        "POST /api/cite/adopt": "{paragraphs: [{id, text, sup?}], clusters?, style?, ignore?} -> citations written as text and the papers they name (the add-ins' Refresh)",
         "POST /api/refs/parse": "{text} or {file: base64 of a .docx/.txt} -> the references read and matched to the library (what the stage op would put on the shelf)",
         "GET /api/lists/schema": "this document",
         "GET /api/lists/stream": "server-sent events: list {slug, rev, by, locked?, deleted?, renamed_from?} on every change",
@@ -779,6 +780,32 @@ class CiteDocumentReply(Reply):
     missing: Annotated[list[str], Meta(description="Keys that could not be cited: not in your library, or no author and no editor.")]
 
 
+def _name_papers(catalogue: Any, clusters: list[list[str]]) -> tuple[dict[str, str], dict[str, str], dict[str, Any]]:
+    """Each name a document used for a paper (key, Zotero key or DOI) -> the
+    paper's own key, so one paper named two ways is still one reference; back,
+    for the reply; and each key's record (None: not in the library)."""
+    by_zkey: dict[str, Any] | None = None
+    canonical: dict[str, str] = {}
+    named_as: dict[str, str] = {}
+    records: dict[str, Any] = {}
+    for cluster in clusters:
+        for name in cluster:
+            if name in canonical:
+                continue
+            paper = catalogue.get(name)
+            if paper is None:
+                # The add-in names papers by their Zotero item key (zkey):
+                # short, and the same key the paper has in Zotero.
+                if by_zkey is None:
+                    by_zkey = {p.record.get("zkey"): p for p in catalogue.all() if p.record.get("zkey")}
+                paper = by_zkey.get(name) or (catalogue.find(name) if "/" in name else None)
+            key = paper.key if paper is not None else name
+            canonical[name] = key
+            named_as.setdefault(key, name)
+            records[key] = paper.record if paper is not None else None
+    return canonical, named_as, records
+
+
 @route(
     "POST /api/cite/document", summary="Cite a whole document",
     tag=TAG,
@@ -799,28 +826,7 @@ def post_cite_document(request: Request, body: CiteDocumentBody) -> CiteDocument
     if body.format not in ("", "html", "runs"):
         raise Refused(400, 'format must be "html" or "runs"')
     clusters = [[str(k).strip() for k in cluster if str(k).strip()] for cluster in body.clusters]
-    catalogue = get_catalogue(request)
-    by_zkey: dict[str, Any] | None = None
-    # Each name the caller used -> the paper's own key, so one paper named
-    # two ways is still one reference; and back, for the reply.
-    canonical: dict[str, str] = {}
-    named_as: dict[str, str] = {}
-    records: dict[str, Any] = {}
-    for cluster in clusters:
-        for name in cluster:
-            if name in canonical:
-                continue
-            paper = catalogue.get(name)
-            if paper is None:
-                # The add-in names papers by their Zotero item key (zkey):
-                # short, and the same key the paper has in Zotero.
-                if by_zkey is None:
-                    by_zkey = {p.record.get("zkey"): p for p in catalogue.all() if p.record.get("zkey")}
-                paper = by_zkey.get(name) or (catalogue.find(name) if "/" in name else None)
-            key = paper.key if paper is not None else name
-            canonical[name] = key
-            named_as.setdefault(key, name)
-            records[key] = paper.record if paper is not None else None
+    canonical, named_as, records = _name_papers(get_catalogue(request), clusters)
     resolved = cite.resolve_style(body.style, get_config(request).library.cite_style)
     out = cite.render_document(resolved, [[canonical[name] for name in cluster] for cluster in clusters], records)
     back = lambda keys: [named_as.get(key, key) for key in keys]  # noqa: E731
@@ -833,6 +839,128 @@ def post_cite_document(request: Request, body: CiteDocumentBody) -> CiteDocument
         for item in out["clusters"] + out["bibliography"]:
             item["runs"] = cite.html_runs(item["html"])
     return CiteDocumentReply(style=resolved, **out)
+
+
+MAX_ADOPT_PARAGRAPHS = 20000
+MAX_ADOPT_TEXT = 2_000_000
+
+
+class CiteAdoptBody(RequestType):
+    paragraphs: Annotated[list[dict[str, Any]], Meta(description=(
+        "The document's text, one entry per paragraph (or cell, or text box): {id, text, sup?}. id is any value "
+        "the add-in uses to find the paragraph again; the reply echoes it. The text of managed citations and of "
+        "the managed bibliography is replaced by spaces of the same length. sup lists the [start, end) offsets "
+        "of superscript runs. At most 20000 paragraphs and 2,000,000 characters."
+    ), extra={"error": "paragraphs must be a list of {id, text, sup}"})]
+    clusters: Annotated[list[list[str]], Meta(description=(
+        "The document's managed citations in order, named as in POST /api/cite/document. Their numbers and "
+        "2020a / 2020b settle what a copied citation names."
+    ))] = []
+    style: Annotated[str, Meta(description="A CSL style from GET /api/cite/styles. Default: library.cite_style.")] = ""
+    ignore: Annotated[list[str], Meta(description="Citation texts the person chose to leave as text: not reported unless sure.")] = []
+    offsets: Annotated[str, Meta(description=(
+        '"utf16": sup and the reply\'s start / end count UTF-16 code units, as JavaScript strings do (a character '
+        "outside the Basic Multilingual Plane, such as an emoji, counts 2). Default: Unicode code points."
+    ))] = ""
+
+
+class CiteAdoptReply(Reply):
+    style: str
+    format: Annotated[str, Meta(description='How the style writes a citation: "author", "bracket", "paren", "sup" or "note".')]
+    found: Annotated[list[dict[str, Any]], Meta(description=(
+        "Each citation written as text, in document order: {paragraph (its id), start, end, text, status, keys?, "
+        "items}. status is \"sure\" (keys names the papers, in order: wrap it), \"unsure\" (some item matched "
+        "several papers) or \"none\" (some item matched none). items has one entry per paper cited: {text, "
+        "candidates: [{name, key, zkey, title, authors, year}], more, hint}; name is what a citation names the "
+        "paper by, hint the reference-list entry when it is not in the library."
+    ))]
+    more: Annotated[bool, Meta(description="More citations than one reply reports (400); refresh again after adopting these.")]
+    reflist: Annotated[Any, Meta(description="A reference list written as text: {paragraphs (their ids), total, matched}, or null.")]
+
+
+def _adopt_paragraph(raw: Any) -> dict[str, Any]:
+    if not isinstance(raw, dict) or not isinstance(raw.get("text", ""), str):
+        raise Refused(400, "each paragraph must be {id, text, sup}")
+    sup = []
+    for run in raw.get("sup") or []:
+        if not (isinstance(run, list) and len(run) == 2 and all(isinstance(n, int) and not isinstance(n, bool) for n in run)):
+            raise Refused(400, "sup must be a list of [start, end] offsets")
+        sup.append(run)
+    pid = raw.get("id")
+    if not (pid is None or isinstance(pid, (str, int))):
+        raise Refused(400, "a paragraph id must be a string or a number")
+    return {"id": pid, "text": raw.get("text") or "", "sup": sup[:2000]}
+
+
+@route(
+    "POST /api/cite/adopt", summary="Find citations written as text",
+    tag=TAG,
+    description=(
+        "Citations written into a document as plain text -- pasted from elsewhere, or managed citations copied "
+        "without their marker -- found and matched to your library, so a citation add-in's Refresh can make them "
+        "managed. Author-date citations match by first author and year; numbers match against a reference list "
+        "written in the document, else the document's own managed numbering. A citation written into the "
+        "sentence (\"Smith (2020) showed\") is left alone. Nothing is changed: the add-in wraps what it is sure of "
+        "and asks about the rest."
+    ),
+    mcp="cite_adopt", read_only=True,
+)
+def post_cite_adopt(request: Request, body: CiteAdoptBody) -> CiteAdoptReply:
+    if len(body.paragraphs) > MAX_ADOPT_PARAGRAPHS:
+        raise Refused(400, f"at most {MAX_ADOPT_PARAGRAPHS} paragraphs")
+    if body.offsets not in ("", "utf16"):
+        raise Refused(400, 'offsets must be "utf16" or left out')
+    paragraphs = [_adopt_paragraph(p) for p in body.paragraphs]
+    utf16 = body.offsets == "utf16"
+    if utf16:
+        for p in paragraphs:
+            p["sup"] = [[_cp_offset(p["text"], a), _cp_offset(p["text"], b)] for a, b in p["sup"]]
+    if sum(len(p["text"]) for p in paragraphs) > MAX_ADOPT_TEXT:
+        raise Refused(400, f"at most {MAX_ADOPT_TEXT} characters")
+    if len(body.clusters) > MAX_DOC_CLUSTERS or any(len(c) > MAX_CLUSTER_KEYS for c in body.clusters):
+        raise Refused(400, f"at most {MAX_DOC_CLUSTERS} clusters of {MAX_CLUSTER_KEYS} keys")
+    catalogue = get_catalogue(request)
+    clusters = [[str(k).strip() for k in cluster if str(k).strip()] for cluster in body.clusters]
+    canonical, _, records = _name_papers(catalogue, clusters)
+
+    def match(doi: str, title: str) -> dict[str, Any] | None:
+        paper, _ = catalogue.match(doi, title)
+        return paper.record if paper is not None else None
+
+    resolved = cite.resolve_style(body.style, get_config(request).library.cite_style)
+    out = adopt.adopt(
+        paragraphs,
+        style_id=resolved,
+        doc_clusters=[[canonical[name] for name in cluster] for cluster in clusters],
+        doc_records=records,
+        index=adopt.author_index((id(catalogue), catalogue.version()), lambda: [p.record for p in catalogue.all()]),
+        match=match,
+        ignore=body.ignore[:2000],
+    )
+    if utf16:
+        texts = {id(p): p["text"] for p in paragraphs}
+        by_id: dict[Any, str] = {}
+        for i, p in enumerate(paragraphs):
+            by_id.setdefault(p["id"] if p["id"] is not None else i, texts[id(p)])
+        for span in out["found"]:
+            text = by_id.get(span["paragraph"], "")
+            span["start"], span["end"] = _u16_offset(text, span["start"]), _u16_offset(text, span["end"])
+    return CiteAdoptReply(style=resolved, **out)
+
+
+def _u16_offset(text: str, at: int) -> int:
+    """A code-point offset in text, counted in UTF-16 code units."""
+    return at + sum(1 for ch in text[:at] if ord(ch) > 0xFFFF)
+
+
+def _cp_offset(text: str, at: int) -> int:
+    """A UTF-16 offset in text, counted in code points."""
+    units = 0
+    for i, ch in enumerate(text):
+        if units >= at:
+            return i
+        units += 2 if ord(ch) > 0xFFFF else 1
+    return len(text)
 
 
 MAX_UPLOAD = 10 * 1024 * 1024

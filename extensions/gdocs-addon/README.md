@@ -10,8 +10,8 @@ The add-on adds **Extensions → PRMA References** to Google Docs:
 
 - **Add/Edit reference.** The first time in a document, it asks for the reference style. The style is saved with the document, and everyone who uses the add-on on it shares that style. Then a picker opens on the papers you added most recently. Type to search by title, author or DOI. Click papers to add them to the reference, then press Enter. To edit a reference, put the cursor inside it (or just after it) first.
 - **Insert bibliography.** Puts the bibliography at the cursor, in its own paragraph. If the document already has one, it brings it up to date.
-- **Refresh references.** Renders every reference and the bibliography again. It also lists papers that could not be cited. Press it after moving or deleting references, so numbered styles renumber.
-- **Style & settings.** Opens a sidebar where you change the style (everything re-renders), refresh, and connect to PRMA.
+- **Refresh references.** Renders every reference and the bibliography again. It also lists papers that could not be cited, and picks up citations written as plain text (see below). Press it after moving or deleting references, so numbered styles renumber.
+- **Style & settings.** Opens a sidebar where you change the style (everything re-renders), refresh, open the pasted citations dialog, and connect to PRMA.
 
 Notes:
 
@@ -19,8 +19,16 @@ Notes:
 - A paper that is not in your library, or has no author, shows as `[missing: KEY]`.
 - Each reference is a **named range** called `PRMA:CITE:` followed by the papers' Zotero keys, joined by `|`. The bibliography is named `PRMA:BIB`. Don't type inside them: a refresh rewrites their text.
 - A list of keys longer than a range name can hold (256 characters) is kept in a document property instead.
-- Copying references into another document copies only their text. Named ranges don't survive copy and paste, so the copies aren't refreshed.
+- Copying references into another document copies only their text, because named ranges don't survive copy and paste. The next refresh picks the copies up again as pasted citations.
 - Every tab of a tabbed document is handled. References are numbered in tab order.
+
+### Pasted citations
+
+Citations pasted as plain text, such as "(Smith et al., 2020)", "(Lee, 2021a; Kim, 2018)", "[3]", "[1–3]" or a superscript number, become references on the next refresh. So do references copied from another document. PRMA matches each one by its first author and year, narrowed by a second author or "et al.". It checks this document's own references first, then a reference list pasted as text in the document, then your library.
+
+- When PRMA is sure of the paper, the text becomes a reference and is rendered in the document's style.
+- When it is not sure (several papers could match, or none), the text is left alone. Refresh then opens a **Pasted citations** dialog, and **Check pasted citations** in **Style & settings** opens it again. It reads the document afresh and shows a card for each such citation, with the papers it may be (a single candidate is already picked) and a search box for finding another. Pick a paper for each citation, or tick **Leave as text** to stop asking about it in this document. **Apply** makes every fully picked citation a reference in one go and re-renders the document; the others stay as they are. **Not now** closes the dialog and changes nothing. If a reference list is pasted as text in the document, the dialog says so.
+- A citation written into the sentence, such as "Smith (2020) showed", is left alone: a reference would render as "(Smith, 2020)" and change the sentence.
 
 ## Connecting
 

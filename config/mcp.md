@@ -51,6 +51,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`cancel_summaries`](#cancel_summaries) | [`POST /api/summaries/cancel`](api.md#post-apisummariescancel) | any key | Empty the summaries queue |
 | [`check_research_log`](#check_research_log) | [`POST /api/research-log/check`](api.md#post-apiresearch-logcheck) | any key | Which papers in a research log you lack |
 | [`check_screener_rules`](#check_screener_rules) | [`POST /api/review/check`](api.md#post-apireviewcheck) | admin keys | Check screener rules without saving (admin) |
+| [`cite_adopt`](#cite_adopt) | [`POST /api/cite/adopt`](api.md#post-apiciteadopt) | any key | Find citations written as text |
 | [`cite_document`](#cite_document) | [`POST /api/cite/document`](api.md#post-apicitedocument) | any key | Cite a whole document |
 | [`cite_papers`](#cite_papers) | [`POST /api/cite`](api.md#post-apicite) | any key | Cite papers |
 | [`cite_styles`](#cite_styles) | [`GET /api/cite/styles`](api.md#get-apicitestyles) | any key | The citation styles |
@@ -864,6 +865,26 @@ Whether rules load (every pattern compiles, every value has the right type): a w
 | `changes` | array of object or null | no |  | Changes to make to the setup's rules instead of sending them whole: [{path, value}] or [{path, remove: true}]. A change's path is how differences() names a place: keys joined by dots (thresholds.full.fmri_full_min.value), [name] for the item of a list whose name is that (extraction.fields[TR].patterns, datasets[NSD (Natural Scenes Dataset)]), [3] for an item by its place from 0, and [+] at the end to append. {path, value} sets it; {path, remove: true} takes it out. |
 | `rules` | object or null | no |  | A whole rules document to check. |
 | `setup` | string | no |  | A setup to check, or to make changes to first. |
+
+## cite_adopt
+
+Citations written into a document as plain text -- pasted from elsewhere, or managed citations copied without their marker -- found and matched to your library, so a citation add-in's Refresh can make them managed. Author-date citations match by first author and year; numbers match against a reference list written in the document, else the document's own managed numbering. A citation written into the sentence ("Smith (2020) showed") is left alone. Nothing is changed: the add-in wraps what it is sure of and asks about the rest.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/cite/adopt`](api.md#post-apiciteadopt) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `clusters` | array of array of string | no |  | The document's managed citations in order, named as in POST /api/cite/document. Their numbers and 2020a / 2020b settle what a copied citation names. |
+| `ignore` | array of string | no |  | Citation texts the person chose to leave as text: not reported unless sure. |
+| `offsets` | string | no |  | "utf16": sup and the reply's start / end count UTF-16 code units, as JavaScript strings do (a character outside the Basic Multilingual Plane, such as an emoji, counts 2). Default: Unicode code points. |
+| `paragraphs` | array of object | yes |  | The document's text, one entry per paragraph (or cell, or text box): {id, text, sup?}. id is any value the add-in uses to find the paragraph again; the reply echoes it. The text of managed citations and of the managed bibliography is replaced by spaces of the same length. sup lists the [start, end) offsets of superscript runs. At most 20000 paragraphs and 2,000,000 characters. |
+| `style` | string | no |  | A CSL style from GET /api/cite/styles. Default: library.cite_style. |
 
 ## cite_document
 

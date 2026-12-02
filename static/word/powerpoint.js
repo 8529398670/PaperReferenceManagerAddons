@@ -227,9 +227,11 @@ const PrmaSlides = {
     return runs;
   },
 
-  // -- refresh ---------------------------------------------------------------
+  // -- render ----------------------------------------------------------------
 
-  async refresh() {
+  // The refresh of managed citations alone; Prma.refresh (common.js) adopts
+  // citations written as text first, then calls this.
+  async render() {
     const style = Prma.docStyle();
     return PowerPoint.run( async function ( context ) {
       const doc = await PrmaSlides.collect( context );
@@ -273,6 +275,159 @@ const PrmaSlides = {
       return reply;
     } );
   },
+
+  // -- citations written as text ----------------------------------------------
+
+  // Shapes whose text frame can be read. Groups, pictures, tables and charts
+  // have none (asking for it would fail the whole read).
+  TEXT_TYPES: new Set( [ "GeometricShape" , "TextBox" , "Placeholder" , "Callout" , "Freeform" ] ),
+
+  // A shape's text as paragraphs: [{start, text}], start being the offset in
+  // the shape's text. Line breaks inside a paragraph (vertical tab) stay in it.
+  paragraphsOf( text ) {
+    const out = [];
+    const pattern = /\r\n|\r|\n/g;
+    let from = 0;
+    let match;
+    while ( ( match = pattern.exec( text ) ) !== null ) {
+      out.push( { start: from , text: text.slice( from , match.index ) } );
+      from = match.index + match[ 0 ].length;
+    }
+    out.push( { start: from , text: text.slice( from ) } );
+    return out;
+  },
+
+  // text with each located citation blanked to spaces of the same length.
+  mask( text , entries ) {
+    let out = text;
+    entries.forEach( function ( entry ) {
+      out = out.slice( 0 , entry.start ) + " ".repeat( entry.t.length ) + out.slice( entry.start + entry.t.length );
+    } );
+    return out;
+  },
+
+  // Every text shape, slide by slide and in reading order (top, then left):
+  // [{slideId, shape, id, text, entries, tagged, skip}] with text the shape's
+  // text, entries its located citations, skip true for the add-in's own
+  // bibliography, bibliography title and notes boxes (a rendered reference
+  // list is not a pasted one).
+  async readShapes( context ) {
+    const slides = context.presentation.slides;
+    slides.load( "items/id" );
+    await context.sync();
+    const perSlide = slides.items.map( function ( slide ) {
+      slide.shapes.load( "items/id,items/type,items/left,items/top" );
+      slide.tags.load( "items/key,items/value" );
+      return slide;
+    } );
+    await context.sync();
+    const rows = [];
+    perSlide.forEach( function ( slide ) {
+      slide.shapes.items.slice().sort( function ( a , b ) {
+        return ( a.top - b.top ) || ( a.left - b.left );
+      } ).forEach( function ( shape ) {
+        if ( !PrmaSlides.TEXT_TYPES.has( shape.type ) ) return;
+        shape.tags.load( "items/key,items/value" );
+        const range = shape.textFrame.textRange;
+        range.load( "text" );
+        rows.push( { slide: slide , slideId: slide.id , shape: shape , range: range } );
+      } );
+    } );
+    await context.sync();
+    return rows.map( function ( row ) {
+      const text = String( row.range.text || "" );
+      const value = PrmaSlides.tagValue( row.shape.tags , PrmaSlides.CITES_TAG );
+      const entries = PrmaSlides.locate( text , value == null ? [] : PrmaSlides.parseCites( value ) );
+      const own = PrmaSlides.tagValue( row.slide.tags , PrmaSlides.BIB_SLIDE_TAG ) != null
+        || PrmaSlides.tagValue( row.shape.tags , PrmaSlides.NOTES_TAG ) != null
+        || PrmaSlides.tagValue( row.shape.tags , PrmaSlides.BIB_BODY_TAG ) != null
+        || PrmaSlides.tagValue( row.shape.tags , PrmaSlides.BIB_TITLE_TAG ) != null;
+      return { slideId: row.slideId , shape: row.shape , id: row.slideId + ":" + row.shape.id , text: text , entries: entries , tagged: value != null , skip: own };
+    } );
+  },
+
+  // {paragraphs: [{id, text, sup}], clusters}: one paragraph per paragraph of
+  // each text shape, citations blanked. The clusters are the managed citations
+  // in the order render() sends them. Superscript runs are not sent: PowerPoint
+  // gives no cheap way to read them, so a superscript number is not found.
+  async scanText() {
+    return PowerPoint.run( async function ( context ) {
+      const rows = await PrmaSlides.readShapes( context );
+      const paragraphs = [];
+      let chars = 0;
+      rows.forEach( function ( row ) {
+        if ( row.skip || !row.text.trim() ) return;
+        const masked = PrmaSlides.mask( row.text , row.entries );
+        PrmaSlides.paragraphsOf( masked ).forEach( function ( part , index ) {
+          if ( !part.text.trim() || paragraphs.length >= 20000 || chars + part.text.length > 1900000 ) return;
+          chars += part.text.length;
+          paragraphs.push( { id: row.id + ":" + index , text: part.text , sup: [] } );
+        } );
+      } );
+      const clusters = [];
+      const bySlide = new Map();
+      rows.forEach( function ( row ) {
+        if ( !row.tagged ) return;
+        const list = bySlide.get( row.slideId ) || [];
+        list.push( row );
+        bySlide.set( row.slideId , list );
+      } );
+      bySlide.forEach( function ( list ) {
+        list.forEach( function ( row ) {
+          row.entries.forEach( function ( entry ) { clusters.push( entry.k ); } );
+        } );
+      } );
+      return { paragraphs: paragraphs , clusters: clusters };
+    } );
+  },
+
+  // Makes each span (paragraph id, start, end, text, keys) a managed citation:
+  // an entry in its shape's PRMACITES tag, placed among the shape's others by
+  // position. A span whose text is no longer there is skipped.
+  async wrapSpans( spans ) {
+    return PowerPoint.run( async function ( context ) {
+      const rows = await PrmaSlides.readShapes( context );
+      const parts = new Map();
+      rows.forEach( function ( row ) {
+        if ( row.skip ) return;
+        const masked = PrmaSlides.mask( row.text , row.entries );
+        PrmaSlides.paragraphsOf( masked ).forEach( function ( part , index ) {
+          parts.set( row.id + ":" + index , { row: row , start: part.start , text: part.text } );
+        } );
+      } );
+      const skipped = [];
+      let wrapped = 0;
+      const touched = new Set();
+      spans.forEach( function ( span ) {
+        const part = parts.get( String( span.paragraph ) );
+        const keys = ( span.keys || [] ).filter( function ( key ) { return Prma.KEY_PATTERN.test( key ); } );
+        if ( !part || !keys.length || part.text.slice( span.start , span.end ) !== span.text ) {
+          skipped.push( { text: span.text , reason: "changed" } );
+          return;
+        }
+        const entries = part.row.entries.concat( [ { k: keys , t: span.text , start: part.start + span.start } ] ).sort( function ( a , b ) {
+          return a.start - b.start;
+        } );
+        // locate() reads the tag in order, first match after the one before:
+        // the new entry must come out where it was put, not at an earlier
+        // copy of the same text.
+        const check = PrmaSlides.locate( part.row.text , entries );
+        if ( check.length !== entries.length || check.some( function ( entry , index ) { return entry.start !== entries[ index ].start; } ) ) {
+          skipped.push( { text: span.text , reason: "changed" } );
+          return;
+        }
+        part.row.entries = entries;
+        touched.add( part.row );
+        wrapped += 1;
+      } );
+      touched.forEach( function ( row ) { PrmaSlides.saveCites( row.shape , row.entries ); } );
+      if ( wrapped ) await context.sync();
+      return { wrapped: wrapped , skipped: skipped };
+    } );
+  },
+
+  // Reference lists are removed by hand in a presentation.
+  replaceReflist: null,
 
   // The slide's notes box: made, rewritten, or removed when it has none.
   writeNotes( slide , notes , size ) {
