@@ -172,6 +172,7 @@ const App = {
     this.showAnnouncement( me );
     Dom.get( "announcement-dismiss" ).addEventListener( "click" , () => this.onDismissAnnouncement() );
     Dom.show( Dom.get( "app-nav" ) , true );
+    Undo.bindButtons( Dom.get( "nav-undo" ) , Dom.get( "nav-redo" ) );
     this.labelAccount();
     ThemeEditor.init( me );
     Shortcuts.signedIn( me );
@@ -208,6 +209,7 @@ const App = {
     ReviewView.init();
     Searches.init();
     ResearchLog.init();
+    Trash.init();
     SummariesView.init();
     loading.push( Keys.init( me ) );
     loading.push( Portal.init( me ) );

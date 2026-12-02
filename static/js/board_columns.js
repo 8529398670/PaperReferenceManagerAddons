@@ -27,8 +27,6 @@ const BoardColumns = {
   COLUMN: 16,
   SIDE: 5.75,
   END: 2.25,
-  // On the Library list the end column holds the Add button instead.
-  END_ADD: 9,
   GAP: 0.75,
 
   lists: null,
@@ -105,11 +103,7 @@ const BoardColumns = {
   },
 
   end() {
-    return this.addsFirst() ? this.END_ADD : this.END;
-  },
-
-  addsFirst() {
-    return Boolean( this.lists && this.lists.builtin() );
+    return this.END;
   },
 
   // columns: the shown columns in order (not the Paper one).
@@ -121,10 +115,7 @@ const BoardColumns = {
   // The grid template and the least width for these widths.
   track( w ) {
     const tracks = this.ids.map( ( id ) => w[ id ] + "px" );
-    // On the Library list the Add column is third, after the paper's.
-    const template = ( this.addsFirst()
-      ? [ "var(--board-side)" , tracks[ 0 ] , this.end() + "rem" ].concat( tracks.slice( 1 ) , [ "minmax(0, 1fr)" ] )
-      : [ "var(--board-side)" ].concat( tracks , [ this.end() + "rem" , "minmax(0, 1fr)" ] ) ).join( " " );
+    const template = [ "var(--board-side)" ].concat( tracks , [ this.end() + "rem" , "minmax(0, 1fr)" ] ).join( " " );
     const fixed = this.ids.reduce( ( sum , id ) => sum + w[ id ] , 0 );
     const least = "calc(var(--board-side) + " + ( this.end() + this.GAP * ( this.ids.length + 2 ) ) + "rem + " + fixed + "px)";
     return { template , least };
@@ -155,10 +146,8 @@ const BoardColumns = {
       return cell;
     };
     cells.push( label( I18n.get( "lists.paper_column" ) , "paper" , "board-cell-paper" ) );
-    const end = Dom.el( "div" , { class: "board-head-cell" } );
-    if ( this.addsFirst() ) cells.push( end );
     columns.forEach( ( column ) => cells.push( label( column.label , column.id ) ) );
-    if ( !this.addsFirst() ) cells.push( end );
+    cells.push( Dom.el( "div" , { class: "board-head-cell" } ) );
     element.replaceChildren( ...cells );
   },
 

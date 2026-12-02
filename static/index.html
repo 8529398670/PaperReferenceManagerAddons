@@ -46,7 +46,13 @@
       </div>
       <div id="app-nav" class="d-flex align-items-center gap-2" hidden>
         <!-- The app's own top-level links go here. Your account is in the
-             sidebar, not up here. -->
+             sidebar, not up here. Undo and Redo: Undo.bindButtons. -->
+        <button id="nav-undo" class="btn btn-link app-icon-button" type="button" disabled>
+          <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+        </button>
+        <button id="nav-redo" class="btn btn-link app-icon-button" type="button" disabled>
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+        </button>
       </div>
     </div>
   </nav>
@@ -68,6 +74,7 @@
         <nav id="sidebar-nav" class="nav nav-pills flex-column w-100 gap-1" data-i18n-attr="aria-label:nav.sidebar_label">
           <!-- The app's own screens first. -->
           <a class="nav-link" href="/lists" data-nav="lists"><i class="bi bi-book" aria-hidden="true"></i><span data-i18n="nav.lists"></span></a>
+          <a class="nav-link" href="/trash" data-nav="trash"><i class="bi bi-trash" aria-hidden="true"></i><span data-i18n="nav.trash"></span><span id="sidebar-trash-count" class="badge text-bg-light border ms-auto" hidden></span></a>
           <a class="nav-link" href="/missing" data-nav="missing"><i class="bi bi-search-heart" aria-hidden="true"></i><span data-i18n="nav.missing"></span></a>
           <a class="nav-link" href="/searches" data-nav="searches"><i class="bi bi-bookmark-star" aria-hidden="true"></i><span data-i18n="nav.searches"></span></a>
           <a class="nav-link" href="/research-log" data-nav="research-log"><i class="bi bi-journal-check" aria-hidden="true"></i><span data-i18n="nav.research_log"></span></a>
@@ -797,6 +804,37 @@
               </div>
             </div>
             <div id="code-table" class="table-fill"></div>
+          </section>
+        </section>
+
+        <!-- Papers deleted from the library, until put back or emptied for good. static/js/trash.js -->
+        <section class="view view-fill" data-view="trash" data-path="/trash" id="trash-panel" hidden>
+          <h2 class="view-title visually-hidden" data-i18n="trash.heading"></h2>
+          <section class="card card-fill">
+            <div class="card-body py-2">
+              <p class="small text-body-secondary mb-2" data-i18n="trash.help"></p>
+              <div class="row g-2 align-items-center" role="search">
+                <div class="col-12 col-md-6 col-xl-4">
+                  <label for="trash-search" class="visually-hidden" data-i18n="trash.search_label"></label>
+                  <input id="trash-search" class="form-control" type="search" autocomplete="off" data-i18n-attr="placeholder:trash.search_placeholder" />
+                </div>
+                <div class="col-auto dropdown">
+                  <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                    <i class="bi bi-layout-three-columns" aria-hidden="true"></i> <span data-i18n="table.columns"></span>
+                  </button>
+                  <ul id="trash-columns" class="dropdown-menu data-table-menu"></ul>
+                </div>
+                <div class="col-auto">
+                  <button id="trash-restore-all" type="button" class="btn btn-outline-secondary" data-write disabled><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> <span data-i18n="trash.restore_all"></span></button>
+                </div>
+                <div class="col-auto">
+                  <button id="trash-empty" type="button" class="btn btn-outline-danger" data-write disabled><i class="bi bi-trash3" aria-hidden="true"></i> <span data-i18n="trash.empty"></span></button>
+                </div>
+                <div class="col-auto ms-auto small text-body-secondary" id="trash-count"></div>
+              </div>
+            </div>
+            <p id="trash-none" class="text-body-secondary px-3" hidden data-i18n="trash.none"></p>
+            <div id="trash-table" class="table-fill"></div>
           </section>
         </section>
 
@@ -2578,7 +2616,10 @@
   <script src="/js/list_tools.js"></script>
   <script src="/js/list_csv.js"></script>
   <script src="/js/list_panels.js"></script>
+  <script src="/js/float_menu.js"></script>
   <script src="/js/tag_menu.js"></script>
+  <script src="/js/paper_menu.js"></script>
+  <script src="/js/trash.js"></script>
   <script src="/js/list_manage.js"></script>
   <script src="/js/list_sheet.js"></script>
   <script src="/js/list_gsheet.js"></script>

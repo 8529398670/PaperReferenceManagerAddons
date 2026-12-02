@@ -12,15 +12,16 @@
 // before (changeWhole); a colour change undoes op by op.
 const TagMenu = {
   lists: null,
+  float: null,
   menu: null,
   name: "",
   rowKey: null,
-  returnTo: null,
 
   init( lists ) {
     this.lists = lists;
-    this.menu = Dom.el( "div" , { class: "dropdown-menu shadow tag-menu" , attrs: { role: "menu" , tabindex: "-1" } } );
-    document.body.appendChild( this.menu );
+    // A right-click on another tag opens the menu there instead.
+    this.float = new FloatMenu( "tag-menu" , { keepOpen: ( event ) => event.button === 2 && Boolean( event.target.closest( "[data-tag]" ) ) } );
+    this.menu = this.float.menu;
     Dom.get( "lists-panel" ).addEventListener( "contextmenu" , ( event ) => {
       const chip = event.target.closest( "[data-tag]" );
       if ( !chip || !this.lists.view || this.lists.view.locked ) return;
@@ -29,51 +30,17 @@ const TagMenu = {
       let x = event.clientX;
       let y = event.clientY;
       // From the keyboard there is no pointer: open under the chip.
-      if ( !x && !y ) {
-        const box = chip.getBoundingClientRect();
-        x = box.left;
-        y = box.bottom;
-      }
+      if ( !x && !y ) [ x , y ] = FloatMenu.under( chip );
       this.open( chip.getAttribute( "data-tag" ) , row && row.closest( "#list-rows" ) ? row.getAttribute( "data-key" ) : null , x , y );
     } );
-    document.addEventListener( "pointerdown" , ( event ) => {
-      // A right-click on another tag opens the menu there instead.
-      if ( event.button === 2 && event.target.closest( "[data-tag]" ) ) return;
-      if ( this.isOpen() && !this.menu.contains( event.target ) ) this.close( false );
-    } , true );
-    document.addEventListener( "keydown" , ( event ) => {
-      if ( !this.isOpen() ) return;
-      if ( event.key === "Escape" ) {
-        event.preventDefault();
-        event.stopPropagation();
-        this.close( true );
-      } else if ( event.key === "ArrowDown" || event.key === "ArrowUp" ) {
-        event.preventDefault();
-        this.step( event.key === "ArrowDown" ? 1 : -1 );
-      }
-    } , true );
-    // It belongs to a spot on the screen; once that moves, it goes.
-    window.addEventListener( "resize" , () => this.close( false ) );
-    document.addEventListener( "scroll" , ( event ) => {
-      if ( this.isOpen() && !this.menu.contains( event.target ) ) this.close( false );
-    } , { capture: true , passive: true } );
   },
 
   isOpen() {
-    return this.menu.classList.contains( "show" );
+    return this.float.isOpen();
   },
 
   close( refocus ) {
-    if ( !this.isOpen() ) return;
-    this.menu.classList.remove( "show" );
-    if ( refocus && this.returnTo && this.returnTo.isConnected ) this.returnTo.focus( { preventScroll: true } );
-  },
-
-  step( by ) {
-    const items = Array.from( this.menu.querySelectorAll( ".dropdown-item:not(:disabled), .tag-swatch, input" ) );
-    if ( !items.length ) return;
-    const at = items.indexOf( document.activeElement );
-    items[ ( at + by + items.length ) % items.length ].focus();
+    this.float.close( refocus );
   },
 
   // How many rows of the list (and the shelf) carry the tag.
@@ -87,32 +54,12 @@ const TagMenu = {
   open( name , rowKey , x , y ) {
     this.name = name;
     this.rowKey = rowKey;
-    this.returnTo = document.activeElement;
     this.draw();
-    const menu = this.menu;
-    menu.style.left = "0px";
-    menu.style.top = "0px";
-    menu.classList.add( "show" );
-    // Kept on screen: flipped left or up when it would run off an edge.
-    const box = menu.getBoundingClientRect();
-    const left = x + box.width > window.innerWidth - 8 ? Math.max( 8 , x - box.width ) : x;
-    const top = y + box.height > window.innerHeight - 8 ? Math.max( 8 , y - box.height ) : y;
-    menu.style.left = Math.round( left ) + "px";
-    menu.style.top = Math.round( top ) + "px";
-    const first = menu.querySelector( ".dropdown-item" );
-    if ( first ) first.focus( { preventScroll: true } );
+    this.float.open( x , y );
   },
 
   item( icon , key , run , tone ) {
-    return Dom.el( "button" , {
-      class: "dropdown-item d-flex align-items-center gap-2" + ( tone ? " text-" + tone : "" ),
-      attrs: { type: "button" , role: "menuitem" },
-      children: [ Dom.el( "i" , { class: "bi " + icon , attrs: { "aria-hidden": "true" } } ) , Dom.el( "span" , { text: I18n.get( key ) } ) ],
-      on: { click: () => {
-        this.close( true );
-        return run();
-      } },
-    } );
+    return this.float.item( icon , I18n.get( key ) , run , tone );
   },
 
   draw() {

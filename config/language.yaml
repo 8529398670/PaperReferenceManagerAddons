@@ -32,6 +32,8 @@ nav:
   version: "Version {version}"
   # The Lists screen, whose first entry is the whole library.
   lists: "Library"
+  # Papers deleted from the library, until the trash is emptied.
+  trash: "Trash"
   missing: "Missing"
   status: "Status"
   figures: "Figures"
@@ -716,19 +718,26 @@ lists:
   # Someone else changed the list; {by} is who.
   changed_by: "Updated by {by}."
   view_only: "This list is view-only. Turn it off in the list menu to change it."
-  # Each Library row's button, and the dialog it opens (the Copy to list one).
-  add_to: "Add…"
-  add_to_title: "Add this paper to any of your lists: at the top, the bottom, or a position"
-  # The quick buttons above it: the lists last added to, one press each.
+  # A row's options menu (static/js/paper_menu.js): its "..." button after
+  # "ref", or a right-click on the row.
+  menu_button: "More"
+  menu_button_label: "More for {title}"
+  # Its header with several rows selected.
+  menu_selected: "{count} selected papers"
+  # One press onto a list added to lately.
+  menu_add_recent: "Add to {list}"
+  menu_add_to: "Add to list…"
+  menu_copy_ref: "Copy reference"
+  menu_remove: "Remove from this list"
+  menu_trash: "Move to trash"
+  menu_trash_many: "Move {count} to trash"
+  # The Copy to list dialog's button.
   add_go: "Add"
-  quick_title: "Add this paper to {list}, where that list adds papers"
-  quick_label: "Add {title} to {list}"
   quick_added: "Added to {list} at #{at}."
   quick_already: "Already on {list}."
   # The same with several rows selected.
   quick_added_many: "Added {count} to {list} at #{at}."
   quick_already_many: "{count} already there."
-  add_to_label: "Add {title} to a list"
   add_to_one_title: "Add “{title}” to a list"
   add_to_many_title: "Add {count} papers to a list"
   saving: "Saving..."
@@ -1112,6 +1121,33 @@ lists:
 # The spreadsheet-style tables on Library, Missing and Status
 # (static/js/data_table.js): their Filter and Columns menus, and the columns
 # more than one screen has.
+# The Trash screen (static/js/trash.js): papers deleted from the library.
+trash:
+  heading: "Trash"
+  description: "Papers deleted from the library. They are hidden everywhere until put back; emptying the trash hides them for good."
+  help: "Deleted papers are hidden from the library, search and the add-ins. Nothing is deleted from Zotero or the WebDAV server."
+  search_label: "Search the trash"
+  search_placeholder: "Title, DOI or journal"
+  # {count} papers in the trash.
+  count: "{count} in the trash"
+  count_one: "1 in the trash"
+  none: "The trash is empty."
+  col_deleted: "Deleted"
+  col_by: "By"
+  restore: "Put back"
+  restore_label: "Put back {title}"
+  forget: "Delete forever"
+  forget_label: "Delete {title} forever"
+  empty: "Empty trash"
+  restore_all: "Put everything back"
+  empty_confirm: "Delete all {count} papers in the trash forever? This cannot be undone."
+  forget_confirm: "Delete “{title}” forever? This cannot be undone."
+  emptied: "Trash emptied."
+  forgotten: "Deleted forever."
+  # After a delete from a list row.
+  moved: "Moved to trash."
+  moved_many: "{count} papers moved to trash."
+
 table:
   filter: "Filter"
   clear_filters: "Clear filters"
@@ -1219,6 +1255,16 @@ fresh:
 # button keys drop the button and keep the toast.
 undo:
   undone: "Undone:"
+  # The navbar's buttons; {label} is what they would undo or redo, {keys}
+  # the shortcut.
+  nav_undo: "Undo {label} ({keys})"
+  nav_redo: "Redo {label} ({keys})"
+  nav_undo_none: "Nothing to undo"
+  nav_redo_none: "Nothing to redo"
+  trash: "paper moved to trash"
+  trash_many: "{count} papers moved to trash"
+  trash_restore: "paper put back"
+  trash_restore_many: "{count} papers put back"
   redone: "Redone:"
   nothing: ""
   failed: "That could not be undone."

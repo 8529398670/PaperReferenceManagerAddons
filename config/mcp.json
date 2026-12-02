@@ -144,6 +144,18 @@
       "route": "POST /api/library/import/run"
     },
     {
+      "reason": "Which papers a library keeps is a person's decision.",
+      "route": "POST /api/library/trash"
+    },
+    {
+      "reason": "Deleting papers for good is a person's decision.",
+      "route": "POST /api/library/trash/empty"
+    },
+    {
+      "reason": "Which papers a library keeps is a person's decision.",
+      "route": "POST /api/library/trash/restore"
+    },
+    {
       "reason": "An agent edits lists; which lists exist is a person's decision.",
       "route": "POST /api/lists"
     },
@@ -2965,6 +2977,24 @@
       "name": "library_status",
       "route": "GET /api/library/status",
       "title": "How the library is doing"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Papers in the trash"
+      },
+      "description": "The papers deleted from the library and not yet emptied out of the trash. They are hidden from the library, search and the add-ins until put back.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "library_trash",
+      "route": "GET /api/library/trash",
+      "title": "Papers in the trash"
     },
     {
       "adminOnly": false,

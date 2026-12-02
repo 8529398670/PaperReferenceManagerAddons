@@ -143,7 +143,13 @@ class Catalogue:
     def __init__(self, library: Library, index: Index) -> None:
         self.library = library
         self.index = index
+        # What is shown: every paper read, less the trash (app/library/trash.py).
         self._papers: dict[str, Paper] = {}
+        # Every paper read, the trashed ones too, so one put back is there at once.
+        self._all: dict[str, Paper] = {}
+        # In the trash (can be put back), and emptied out of it (gone for good).
+        self.trashed: set[str] = set()
+        self.emptied: set[str] = set()
         self._by_doc: dict[int, str] = {}
         self._dois: dict[str, str] = {}
         self._titles: dict[str, str] = {}
@@ -188,8 +194,25 @@ class Catalogue:
         return self._papers.get(key)
 
     def vanished(self) -> set[str]:
-        """Papers gone from the library but kept a while (VANISHED_KEEP_SECONDS)."""
-        return set(self._vanished)
+        """Papers gone from the library but kept a while (VANISHED_KEEP_SECONDS),
+        and those in the trash: their content waits for them to come back."""
+        return set(self._vanished) | (self.trashed & set(self._all))
+
+    def hidden(self) -> set[str]:
+        return self.trashed | self.emptied
+
+    def set_trash(self, trashed: set[str], emptied: set[str]) -> None:
+        """What the trash holds now: hide those papers, show the rest again,
+        and tell open pages."""
+        self.trashed = set(trashed)
+        self.emptied = set(emptied)
+        self._replace(self._all)
+        self.rev += 1
+        self._emit("changed", {"rev": self.rev})
+
+    def held(self, key: str) -> Paper | None:
+        """A paper whether or not it is in the trash."""
+        return self._all.get(key)
 
     def all(self) -> list[Paper]:
         return list(self._papers.values())
@@ -199,6 +222,10 @@ class Catalogue:
         return f"{self.rev}:{len(self._titles)}:{len(self._dois)}"
 
     def _replace(self, papers: dict[str, Paper]) -> None:
+        self._all = papers
+        hidden = self.trashed | self.emptied
+        if hidden:
+            papers = {key: paper for key, paper in papers.items() if key not in hidden}
         dois: dict[str, str] = {}
         titles: dict[str, str] = {}
         for key, paper in papers.items():
@@ -244,7 +271,7 @@ class Catalogue:
         self._text_checked = time.monotonic()
         result = SyncResult()
 
-        papers = dict(self._papers)
+        papers = dict(self._all)
         for key, item in items.items():
             meta_sig = item.meta_signature()
             existing = papers.get(key)
@@ -333,7 +360,7 @@ class Catalogue:
     def put_text(self, key: str, text: str) -> None:
         """Search a paper by this text from now on (its OCR arrived), keeping
         its text signature, so the text pass does not redo it."""
-        paper = self._papers.get(key)
+        paper = self._all.get(key)
         if paper is None or not text.strip():
             return
         self.index.put_text(paper.doc_id, paper.text_sig, q.fold(text))

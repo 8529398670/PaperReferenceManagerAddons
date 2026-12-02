@@ -93,6 +93,9 @@ BUCKET_LIBRARIES = "libraries"
 BUCKET_LIBRARY_ITEMS = "library_items"
 BUCKET_LIBRARY_COLLECTIONS = "library_collections"
 BUCKET_LIBRARY_FILES = "library_files"
+# Papers deleted from the app (app/library/trash.py): hidden until put back,
+# or for good once the trash is emptied. Keyed "<library id>/<paper key>".
+BUCKET_PAPER_TRASH = "paper_trash"
 
 BUCKETS = (
     BUCKET_USERS,
@@ -120,6 +123,7 @@ BUCKETS = (
     BUCKET_LIBRARY_ITEMS,
     BUCKET_LIBRARY_COLLECTIONS,
     BUCKET_LIBRARY_FILES,
+    BUCKET_PAPER_TRASH,
 )
 
 # How long a writer waits for another writer before giving up. Without it a

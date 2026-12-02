@@ -933,12 +933,13 @@ body.board-resizing, body.board-resizing * { cursor: col-resize !important; user
 .board-row-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin-top: 0.35rem; }
 .board-row-remove { color: var(--bs-secondary-color); }
 /* The Library list's Add column: a list's name never widens it. */
-.board-row-adds { width: 100%; min-width: 0; padding-left: 0.75rem; }
-.board-row-adds .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
 .board-row-remove:hover, .board-row-remove:focus-visible { color: var(--bs-danger); }
 .board-cite { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; margin-top: 0.2rem; font-size: 0.85rem; }
 .board-cite-text { color: var(--bs-secondary-color); }
 .board-copy { font-size: 0.8rem; text-decoration: none; }
+/* A row's options menu button (paper_menu.js), after "ref". */
+.board-more { font-size: 0.9rem; line-height: 1; text-decoration: none; color: var(--bs-secondary-color); }
+.board-more:hover, .board-more:focus-visible { color: var(--bs-emphasis-color); }
 .board-row.is-selected { background: color-mix(in srgb, var(--app-accent) 12%, var(--app-surface)); }
 .board-rows.is-painting > .board-row { cursor: copy; }
 .board-row.is-dragging { opacity: 0.4; }
@@ -1043,7 +1044,11 @@ body.board-resizing, body.board-resizing * { cursor: col-resize !important; user
 .tag-swatch.is-on { outline: 2px solid var(--app-text, #20242c); outline-offset: 1px; }
 /* The right-click menu on a tag (static/js/tag_menu.js): a dropdown placed at
    the pointer. */
-.tag-menu { position: fixed; z-index: 1050; width: min(18rem, calc(100vw - 1rem)); }
+/* The menus float_menu.js places at the pointer. */
+.float-menu { position: fixed; z-index: 1050; }
+.tag-menu { width: min(18rem, calc(100vw - 1rem)); }
+.paper-menu { width: min(20rem, calc(100vw - 1rem)); }
+.paper-menu-title { max-width: 100%; }
 .tag-menu .tag-swatches { gap: 0.3rem; }
 .tag-menu-custom { width: 2.5rem; }
 [data-tag] { -webkit-touch-callout: none; }

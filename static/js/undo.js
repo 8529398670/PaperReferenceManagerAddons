@@ -45,6 +45,20 @@ const Undo = {
   // Set while a step runs, so UI code the step triggers does not record the
   // step a second time.
   replaying: false,
+  // Told whenever what can be undone or redone moved (the navbar's buttons).
+  listeners: [],
+
+  onChange( fn ) {
+    this.listeners.push( fn );
+  },
+
+  changed() {
+    this.listeners.forEach( ( fn ) => {
+      try {
+        fn();
+      } catch ( error ) { /* a listener must never stop an undo */ }
+    } );
+  },
 
   async run( action ) {
     await action.do();
@@ -60,6 +74,7 @@ const Undo = {
     if ( action.merge && last && last.merge === action.merge && now - last.at < this.mergeWindow ) {
       last.redo = action.redo;
       last.at = now;
+      this.changed();
       return;
     }
     this.done.push( {
@@ -73,6 +88,7 @@ const Undo = {
       at: now,
     } );
     if ( this.done.length > this.limit ) this.done.shift();
+    this.changed();
     // Labels are written to follow "Undone:", so one opening a sentence gets
     // a capital: "Name changed · Undo".
     if ( action.toast && action.label ) this.offer( action.label.charAt( 0 ).toUpperCase() + action.label.slice( 1 ) , "undo" );
@@ -95,6 +111,40 @@ const Undo = {
   clear() {
     this.done = [];
     this.undone = [];
+    this.changed();
+  },
+
+  // The newest action's label on each stack, for the navbar's tooltips.
+  nextLabel( stack ) {
+    const top = stack[ stack.length - 1 ];
+    return top ? top.label || "" : "";
+  },
+
+  // The navbar's Undo and Redo buttons: enabled when there is something to
+  // undo or redo, their tooltips saying what and with which keys.
+  bindButtons( undoButton , redoButton ) {
+    const keys = ( id ) => {
+      if ( typeof Shortcuts === "undefined" ) return id === "undo" ? "Ctrl+Z" : "Ctrl+Y";
+      const bindings = Shortcuts.keys( id );
+      return bindings.length ? Shortcuts.caps( bindings[ 0 ] ).join( Shortcuts.mac() ? "" : "+" ) : "";
+    };
+    const paint = ( button , stack , id , key , none ) => {
+      const can = stack.length > 0 && !this.busy;
+      button.disabled = !can;
+      const title = stack.length
+        ? I18n.get( key ).replace( "{label}" , () => this.nextLabel( stack ) ).replace( "{keys}" , () => keys( id ) ).replace( " ()" , "" )
+        : I18n.get( none );
+      button.title = title;
+      button.setAttribute( "aria-label" , title );
+    };
+    const draw = () => {
+      paint( undoButton , this.done , "undo" , "undo.nav_undo" , "undo.nav_undo_none" );
+      paint( redoButton , this.undone , "redo" , "undo.nav_redo" , "undo.nav_redo_none" );
+    };
+    undoButton.addEventListener( "click" , () => this.undo() );
+    redoButton.addEventListener( "click" , () => this.redo() );
+    this.onChange( draw );
+    draw();
   },
 
   // A form calls this once it has saved: the field it was typed in lets go
@@ -126,6 +176,7 @@ const Undo = {
     }
     this.busy = true;
     this.replaying = true;
+    this.changed();
     try {
       if ( action.screen && this.hasNav() && Nav.current() !== action.screen ) Nav.show( action.screen );
       await action[ direction ]();
@@ -140,6 +191,7 @@ const Undo = {
     } finally {
       this.replaying = false;
       this.busy = false;
+      this.changed();
     }
   },
 

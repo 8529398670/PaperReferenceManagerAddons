@@ -17,7 +17,8 @@ from typing import Any, Callable
 from app.core import graceful, sse
 from app.core.config import Config
 from app.core.config_live import Holder
-from app.library.catalogue import Catalogue
+from app.library import trash
+from app.library.catalogue import Catalogue, public
 from app.library.native import NativeLibrary, create as create_native
 from app.library.remote import Remote, RemoteLibrary
 from app.library.zotero import Library
@@ -92,6 +93,11 @@ class LibraryService:
         self.source_id = source_id
         self.index = Index(index_path or cfg.library.index_path)
         self.catalogue = Catalogue(library, self.index)
+        # The trash (app/library/trash.py) lives in the database; without one
+        # (a bare test service) nothing can be trashed.
+        self.store = store
+        if store is not None:
+            self.catalogue.trashed, self.catalogue.emptied = trash.split(store, source_id)
         self.hub = sse.Hub(max_clients=32)
         self._loop: asyncio.AbstractEventLoop | None = None
         self._task: asyncio.Task[None] | None = None
@@ -170,6 +176,62 @@ class LibraryService:
 
     def close(self) -> None:
         self.index.close()
+
+    # -- the trash -----------------------------------------------------------
+
+    def _trash_store(self) -> Any:
+        if self.store is None or isinstance(self.library, NoLibrary):
+            raise ValueError("this library has no trash")
+        return self.store
+
+    def _trash_changed(self) -> None:
+        store = self._trash_store()
+        trashed, emptied = trash.split(store, self.source_id)
+        self.catalogue.set_trash(trashed, emptied)
+
+    def trash_list(self) -> list[dict[str, Any]]:
+        if self.store is None or isinstance(self.library, NoLibrary):
+            return []
+        return trash.listed(self.store, self.source_id)
+
+    def trash_papers(self, keys: list[str], user_name: str) -> list[str]:
+        """Into the trash: hidden from now on, nothing written to the library.
+        Keys the library does not hold are skipped."""
+        store = self._trash_store()
+        papers = [public(paper) for paper in (self.catalogue.held(key) for key in keys) if paper is not None]
+        done = trash.put(store, self.source_id, papers, user_name)
+        if done:
+            self._trash_changed()
+        return done
+
+    def restore_papers(self, keys: list[str], forgotten: bool = False) -> list[str]:
+        store = self._trash_store()
+        done = trash.restore(store, self.source_id, keys, forgotten=forgotten)
+        if done:
+            self._trash_changed()
+        return done
+
+    def empty_trash(self, keys: list[str] | None = None) -> list[str]:
+        """Out of the trash for good. A library this server keeps deletes
+        them for real; any other is left as it is, the papers hidden."""
+        store = self._trash_store()
+        done = trash.empty(store, self.source_id, keys)
+        if done and isinstance(self.library, NativeLibrary):
+            zkeys = [str(paper.record.get("zkey") or "") for paper in (self.catalogue.held(key) for key in done) if paper is not None]
+            self.library.mark_deleted([zkey for zkey in zkeys if zkey])
+        if done:
+            self._trash_changed()
+        return done
+
+    def restore_saved(self, zkeys: list[str]) -> list[str]:
+        """A paper saved to the library again (the Zotero plugin) comes out
+        of the trash, even one emptied out of it: saving it says it is wanted."""
+        if self.store is None or isinstance(self.library, NoLibrary):
+            return []
+        hidden = self.catalogue.hidden()
+        wanted = set(zkeys)
+        keys = [key for key in hidden if (paper := self.catalogue.held(key)) is not None and paper.record.get("zkey") in wanted]
+        return self.restore_papers(keys, forgotten=True) if keys else []
 
     def sync_job(self) -> tuple[str, str]:
         """The library-sync job: a full look, whether or not Zotero committed."""

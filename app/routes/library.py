@@ -347,3 +347,127 @@ async def stream_library(request: Request) -> Response:
         return error(503, "too many live streams")
     allowed = still_signed_in(request)
     return sse.EventStream(hub, client, allowed, opening=(sse.retry(sse.RETRY_MS),))
+
+
+# -- the trash ---------------------------------------------------------------
+
+MAX_TRASH_KEYS = 5000
+
+
+def _trash_service(request: Request, write: bool = False) -> Any:
+    """The library whose trash this request reads, and may change: a user
+    changes their own library's, only an admin the server's."""
+    from app.core.security import actor_from
+
+    service = library_for(request)
+    if write:
+        actor = actor_from(request)
+        own = service is not request.app.state.library
+        if not own and (actor is None or not actor.is_admin):
+            raise Refused(403, "only admins delete papers from the server's library")
+        if getattr(service, "store", None) is None or getattr(service, "source_id", "") == "none":
+            raise Refused(409, "this library has no trash")
+    return service
+
+
+def _trash_moved(request: Request) -> None:
+    boards = getattr(request.app.state, "boards", None)
+    if boards is not None:
+        boards.library_stale()
+
+
+class TrashItem(Reply, kw_only=True):
+    key: str
+    title: str
+    year: Any = None
+    journal: str = ""
+    doi: str = ""
+    authors: list[str] = []
+    deleted_at: Annotated[str, Meta(description="When it went into the trash (ISO 8601, UTC).")] = ""
+    deleted_by: str = ""
+
+
+class TrashReply(Reply):
+    papers: Annotated[list[TrashItem], Meta(description="What the trash holds, newest deleted first.")]
+    total: int
+
+
+@route(
+    "GET /api/library/trash", summary="Papers in the trash",
+    tag=TAG,
+    description=(
+        "The papers deleted from the library and not yet emptied out of the trash. They are hidden from the "
+        "library, search and the add-ins until put back."
+    ),
+    mcp="library_trash", read_only=True,
+)
+def list_trash(request: Request) -> TrashReply:
+    service = _trash_service(request)
+    rows = service.trash_list() if hasattr(service, "trash_list") else []
+    fields = TrashItem.__struct_fields__
+    return TrashReply(papers=[TrashItem(**{k: v for k, v in row.items() if k in fields}) for row in rows], total=len(rows))
+
+
+class TrashKeys(RequestType):
+    keys: Annotated[list[str], Meta(description="The papers' keys, as search_library gives them.", max_length=MAX_TRASH_KEYS)] = []
+
+
+class TrashEmpty(RequestType):
+    keys: Annotated[list[str], Meta(description="The papers to empty out. Empty: the whole trash.", max_length=MAX_TRASH_KEYS)] = []
+
+
+class TrashChanged(Reply):
+    keys: Annotated[list[str], Meta(description="The papers that moved: the others were already where asked.")]
+    total: Annotated[int, Meta(description="How many papers the trash holds now.")]
+
+
+def _trash_reply(service: Any, keys: list[str]) -> TrashChanged:
+    return TrashChanged(keys=keys, total=len(service.trash_list()))
+
+
+@route(
+    "POST /api/library/trash", summary="Delete papers to the trash",
+    tag=TAG, errors=(403, 409),
+    description=(
+        "Into the trash: hidden from the library, search and the add-ins, and put back with "
+        "/api/library/trash/restore until the trash is emptied. Nothing is written to Zotero or a ZoteroWebDAV server."
+    ),
+    mcp_http="Which papers a library keeps is a person's decision.",
+)
+def trash_papers(request: Request, body: TrashKeys) -> TrashChanged:
+    from app.routes.boards import actor_name
+
+    service = _trash_service(request, write=True)
+    done = service.trash_papers([str(key) for key in body.keys], actor_name(request))
+    _trash_moved(request)
+    return _trash_reply(service, done)
+
+
+@route(
+    "POST /api/library/trash/restore", summary="Put papers back from the trash",
+    tag=TAG, errors=(403, 409),
+    description="Out of the trash and back in the library, as they were.",
+    mcp_http="Which papers a library keeps is a person's decision.",
+)
+def restore_papers(request: Request, body: TrashKeys) -> TrashChanged:
+    service = _trash_service(request, write=True)
+    done = service.restore_papers([str(key) for key in body.keys])
+    _trash_moved(request)
+    return _trash_reply(service, done)
+
+
+@route(
+    "POST /api/library/trash/empty", summary="Empty the trash",
+    tag=TAG, errors=(403, 409),
+    description=(
+        "Out of the trash for good: the papers named, or every paper in it. They stay hidden and cannot be put "
+        "back (saving one to the library again brings it back). Only a library this server keeps deletes them "
+        "for real; Zotero and ZoteroWebDAV libraries are left as they are."
+    ),
+    mcp_http="Deleting papers for good is a person's decision.",
+)
+def empty_trash(request: Request, body: TrashEmpty) -> TrashChanged:
+    service = _trash_service(request, write=True)
+    done = service.empty_trash([str(key) for key in body.keys] if body.keys else None)
+    _trash_moved(request)
+    return _trash_reply(service, done)

@@ -172,6 +172,26 @@ class NativeLibrary(JsonLibrary):
 
     # -- writing -------------------------------------------------------------
 
+    def mark_deleted(self, zkeys: list[str]) -> int:
+        """Deletes items for good (the trash emptied, app/library/trash.py):
+        each is written back with Zotero's deleted flag, which every read
+        skips. Returns how many were marked."""
+        with self._lock:
+            if not self._loaded:
+                self._load_mirror()
+            items = []
+            for zkey in zkeys:
+                held = self._items.get(zkey)
+                if held is None or (held.get("data") or {}).get("deleted"):
+                    continue
+                data = dict(held.get("data") or {})
+                data["deleted"] = 1
+                items.append((zkey, data))
+        if not items:
+            return 0
+        results = self.put_records([], items)
+        return sum(1 for row in results if row.get("ok"))
+
     def put_records(self, collections: list[tuple[str, dict[str, Any]]], items: list[tuple[str, dict[str, Any]]]) -> list[dict[str, Any]]:
         """Stores collections, then items, each as given (Zotero's JSON, no
         version). One that is already exactly so is left alone (changed

@@ -90,6 +90,7 @@ const Lists = {
     ListTools.init( this );
     ListPanels.init( this );
     TagMenu.init( this );
+    PaperMenu.init( this );
     BoardColumns.init( this );
     ListManage.init( this );
     ListSheet.init( this );
@@ -277,7 +278,7 @@ const Lists = {
     Dom.show( Dom.get( "list-view-only" ) , view.locked && !view.builtin );
     Dom.get( "lists-panel" ).classList.toggle( "is-locked" , Boolean( view.locked ) );
     const columns = this.columns();
-    const colSig = ( view.builtin ? "adds|" : "" ) + columns.map( ( column ) => column.id + "=" + column.label ).join( "|" );
+    const colSig = columns.map( ( column ) => column.id + "=" + column.label ).join( "|" );
     if ( colSig !== this.lastColSig ) {
       this.lastColSig = colSig;
       BoardColumns.head( Dom.get( "list-head" ) , columns );
@@ -295,8 +296,7 @@ const Lists = {
     this.paperContext.keys = visible.filter( ( key ) => ( view.papers[ key ] || {} ).in_library !== false );
     BoardView.render( Dom.get( "list-rows" ) , {
       paperContext: this.paperContext,
-      doc: doc , papers: view.papers || {} , handlers: handlers , locked: view.locked , adds: Boolean( view.builtin ) ,
-      recent: view.builtin ? ListManage.recent().map( ( list ) => ( { slug: list.slug , name: list.name } ) ) : [] , columns: columns ,
+      doc: doc , papers: view.papers || {} , handlers: handlers , locked: view.locked , columns: columns ,
       items: this.items , visible: visible , positions: this.positions , cites: this.cites , anchor: anchor ,
       sections: doc.sections || [] , sectionCounts: this.sectionCounts , target: ( doc.options && doc.options.section_target ) || "" ,
       lazy: true , scroller: Dom.get( "list-scroll" ) ,
@@ -349,8 +349,7 @@ const Lists = {
       moveNear: ( key , anchor , side ) => this.moveNear( key , anchor , side ),
       addNear: ( indexes , anchor , side ) => this.addNear( indexes , anchor , side ),
       remove: ( key ) => this.remove( key ),
-      addTo: ( key ) => ListManage.copyTo( ListManage.rowsFor( key ) ),
-      quickAdd: ( key , slug ) => ListManage.quickAdd( key , slug ),
+      menu: ( key , x , y ) => PaperMenu.open( key , x , y ),
       addTag: ( key , name ) => this.addTag( [ key ] , name ),
       removeTag: ( key , name ) => this.removeTag( [ key ] , name ),
       setCell: ( key , column , value , previous ) => this.setCell( key , column , value , previous ),

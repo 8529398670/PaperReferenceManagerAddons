@@ -102,6 +102,9 @@ def ingest_items(request: Request, body: IngestItems) -> IngestItemsReply:
         stored = ingest.store(target, body.items, body.collections)
     except ingest.IngestError as refused:
         raise Refused(refused.status, str(refused)) from None
+    saved = [r["key"] for r in stored["results"] if r.get("kind") == "item" and r.get("ok")]
+    if saved and target.service is not None and hasattr(target.service, "restore_saved"):
+        target.service.restore_saved(saved)
     return IngestItemsReply(
         results=[IngestResult(**r) for r in stored["results"]],
         stored=stored["stored"], failed=stored["failed"],

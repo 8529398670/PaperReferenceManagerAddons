@@ -77,6 +77,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`get_screener_setup`](#get_screener_setup) | [`GET /api/review/setups/{setup}`](api.md#get-apireviewsetupssetup) | admin keys | One rule setup (admin) |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
 | [`library_status`](#library_status) | [`GET /api/library/status`](api.md#get-apilibrarystatus) | any key | How the library is doing |
+| [`library_trash`](#library_trash) | [`GET /api/library/trash`](api.md#get-apilibrarytrash) | any key | Papers in the trash |
 | [`library_version`](#library_version) | [`GET /api/version`](api.md#get-apiversion) | any key | The library's version token |
 | [`list_code`](#list_code) | [`GET /api/code`](api.md#get-apicode) | any key | Every paper that ships code |
 | [`list_datasets`](#list_datasets) | [`GET /api/datasets`](api.md#get-apidatasets) | any key | What public data the library stands on |
@@ -1306,6 +1307,21 @@ Whether the catalogue has read Zotero yet, how many papers it holds, how many ha
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 
+## library_trash
+
+The papers deleted from the library and not yet emptied out of the trash. They are hidden from the library, search and the add-ins until put back.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/library/trash`](api.md#get-apilibrarytrash) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
 ## library_version
 
 A token that changes whenever the library does, so a userscript can poll cheaply and re-ask only then.
@@ -2311,6 +2327,9 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/library/import/cancel`](api.md#post-apilibraryimportcancel) | A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
 | [`POST /api/library/import/file`](api.md#post-apilibraryimportfile) | A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
 | [`POST /api/library/import/run`](api.md#post-apilibraryimportrun) | A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
+| [`POST /api/library/trash`](api.md#post-apilibrarytrash) | Which papers a library keeps is a person's decision. |
+| [`POST /api/library/trash/empty`](api.md#post-apilibrarytrashempty) | Deleting papers for good is a person's decision. |
+| [`POST /api/library/trash/restore`](api.md#post-apilibrarytrashrestore) | Which papers a library keeps is a person's decision. |
 | [`POST /api/lists`](api.md#post-apilists) | An agent edits lists; which lists exist is a person's decision. |
 | [`POST /api/lists/unzip`](api.md#post-apilistsunzip) | It reads a file for the page's import dialog; POST /api/lists makes the lists. |
 | [`POST /api/lists/{slug}/delete`](api.md#post-apilistsslugdelete) | Which lists exist is a person's decision. |

@@ -186,7 +186,7 @@ class LibraryRegistry:
             library = open_native(self.store, source.id, folder)
         else:
             library = open_remote(source, folder, self.settings.get().library.remote_poll_seconds, remote=self.remote_factory(source))
-        service = LibraryService(self.cfg, library=library, index_path=folder / "search.db", source_id=source.id)
+        service = LibraryService(self.cfg, library=library, index_path=folder / "search.db", source_id=source.id, store=self.store)
         service.load()
         service.catalogue.text_fallback = self.text_fallback
         service.after_sync = lambda: self._synced(service)

@@ -3756,6 +3756,10 @@ Your own library if you connected one on the Account screen, else the server's l
 | GET | [`/api/library/status`](#get-apilibrarystatus) | How the library is doing | browser session or API key, anyone signed in |
 | GET | [`/api/library/stream`](#get-apilibrarystream) | When the library moves | browser session or API key, anyone signed in |
 | GET | [`/api/library/transfer`](#get-apilibrarytransfer) | Moving your library to and from Zotero | browser session or API key, anyone signed in |
+| GET | [`/api/library/trash`](#get-apilibrarytrash) | Papers in the trash | browser session or API key, anyone signed in |
+| POST | [`/api/library/trash`](#post-apilibrarytrash) | Delete papers to the trash | browser session or API key, anyone signed in |
+| POST | [`/api/library/trash/empty`](#post-apilibrarytrashempty) | Empty the trash | browser session or API key, anyone signed in |
+| POST | [`/api/library/trash/restore`](#post-apilibrarytrashrestore) | Put papers back from the trash | browser session or API key, anyone signed in |
 | GET | [`/api/paper`](#get-apipaper) | One paper | browser session or API key, anyone signed in |
 | GET | [`/api/paper/pdf`](#get-apipaperpdf) | A paper's PDF | browser session or API key, anyone signed in |
 | GET | [`/api/papers`](#get-apipapers) | Search the library | browser session or API key, anyone signed in |
@@ -4017,6 +4021,111 @@ Whether the library you read can be exported and whether you can import into the
 **Reply 200**: Success
 
 [`LibraryTransfer`](#librarytransfer).
+
+### GET /api/library/trash
+
+Papers in the trash
+
+The papers deleted from the library and not yet emptied out of the trash. They are hidden from the library, search and the add-ins until put back.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`library_trash`](mcp.md#library_trash) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `papers` | array of object | yes |  | What the trash holds, newest deleted first. |
+| `papers[].authors` | array of string | no |  |  |
+| `papers[].deleted_at` | string | no |  | When it went into the trash (ISO 8601, UTC). |
+| `papers[].deleted_by` | string | no |  |  |
+| `papers[].doi` | string | no |  |  |
+| `papers[].journal` | string | no |  |  |
+| `papers[].key` | string | yes |  |  |
+| `papers[].title` | string | yes |  |  |
+| `papers[].year` | any | no |  |  |
+| `total` | integer | yes |  |  |
+
+### POST /api/library/trash
+
+Delete papers to the trash
+
+Into the trash: hidden from the library, search and the add-ins, and put back with /api/library/trash/restore until the trash is emptied. Nothing is written to Zotero or a ZoteroWebDAV server.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: Which papers a library keeps is a person's decision. |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `keys` | array of string | no |  | The papers' keys, as search_library gives them. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `keys` | array of string | yes |  | The papers that moved: the others were already where asked. |
+| `total` | integer | yes |  | How many papers the trash holds now. |
+
+### POST /api/library/trash/empty
+
+Empty the trash
+
+Out of the trash for good: the papers named, or every paper in it. They stay hidden and cannot be put back (saving one to the library again brings it back). Only a library this server keeps deletes them for real; Zotero and ZoteroWebDAV libraries are left as they are.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: Deleting papers for good is a person's decision. |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `keys` | array of string | no |  | The papers to empty out. Empty: the whole trash. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `keys` | array of string | yes |  | The papers that moved: the others were already where asked. |
+| `total` | integer | yes |  | How many papers the trash holds now. |
+
+### POST /api/library/trash/restore
+
+Put papers back from the trash
+
+Out of the trash and back in the library, as they were.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: Which papers a library keeps is a person's decision. |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `keys` | array of string | no |  | The papers' keys, as search_library gives them. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `keys` | array of string | yes |  | The papers that moved: the others were already where asked. |
+| `total` | integer | yes |  | How many papers the trash holds now. |
 
 ### GET /api/paper
 
