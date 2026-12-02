@@ -118,6 +118,56 @@ def relevance(title: str, head: str, in_body: bool, terms: Sequence[str], phrase
     return score
 
 
+# -- citations ----------------------------------------------------------------
+#
+# "levy 2026", "Levy et al., 2026", "(Levy & Cohen, 2026)": a query shaped like
+# an in-text citation names the paper by its authors' surnames and its year.
+
+_YEAR_RE = re.compile(r"^(1[5-9]|20)\d\d$")
+_CITE_FILLER = {"et", "al", "and"}
+_CITE_MAX_NAMES = 3
+
+
+def cite_query(query: str) -> tuple[list[str], int] | None:
+    """(surnames, year) when the query reads as a citation, else None. One
+    year, one to three surname words beside it, and nothing of the boolean
+    grammar (quotes, OR, NOT, a leading -)."""
+    raw = (query or "").strip()
+    if not raw or '"' in raw:
+        return None
+    words = raw.split()
+    if any(word.upper() in ("OR", "NOT") or (word.startswith("-") and len(word) > 1) for word in words):
+        return None
+    tokens = fold(raw).split()
+    years = [token for token in tokens if _YEAR_RE.match(token)]
+    if len(years) != 1:
+        return None
+    names = [token for token in tokens if token != years[0] and token not in _CITE_FILLER]
+    if not names or len(names) > _CITE_MAX_NAMES or any(not token.isalpha() or len(token) < 2 for token in names):
+        return None
+    return names, int(years[0])
+
+
+def cite_score(names: Sequence[str], surnames: Sequence[str]) -> int:
+    """How well a paper's authors (folded surnames, in order) fit the
+    citation's names: 0 when one name is no author's surname; more when the
+    first name is the first author, as a citation leads with them."""
+    if not surnames:
+        return 0
+    parts = [set(surname.split()) for surname in surnames]
+
+    def holds(name: str, words: set[str]) -> bool:
+        return name in words or (len(name) >= 4 and any(word.startswith(name) for word in words))
+
+    for name in names:
+        if not any(holds(name, words) for words in parts):
+            return 0
+    score = 1000
+    if holds(names[0], parts[0]):
+        score += 200
+    return score
+
+
 # -- title lookup -------------------------------------------------------------
 #
 # What the boards search with: you are fetching one paper you half remember.

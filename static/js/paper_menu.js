@@ -4,7 +4,7 @@
 // text box keeps the browser's own menu.
 //
 // What it offers: add the paper to one of the lists last added to, or to any
-// list (the Copy to list dialog); copy its reference; take it off this list;
+// list (the Copy to list dialog); copy its reference or its DOI; take it off this list;
 // move it to the trash (trash.js). Adding and trashing act on every selected
 // row when the row is one of them (ListManage.rowsFor); removing, on the row.
 const PaperMenu = {
@@ -63,6 +63,10 @@ const PaperMenu = {
     const cite = lists.cites[ key ];
     if ( !many && cite && cite.full ) {
       parts.push( menu.item( "bi-clipboard" , I18n.get( "lists.menu_copy_ref" ) , () => lists.copy( cite.full , I18n.get( "lists.copy_ref_dialog" ) ) ) );
+    }
+    const doi = !many && ( item.doi || ( ( view.papers || {} )[ key ] || {} ).doi );
+    if ( doi ) {
+      parts.push( menu.item( "bi-link-45deg" , I18n.get( "lists.menu_copy_doi" ) , () => lists.copy( doi , I18n.get( "lists.copy_doi_dialog" ) ) ) );
     }
     if ( !lists.builtin() && !view.locked ) {
       parts.push( menu.item( "bi-x-lg" , I18n.get( "lists.menu_remove" ) , () => lists.remove( key ) ) );

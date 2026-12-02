@@ -351,8 +351,16 @@ const ListTools = {
       ( item.tags || [] ).join( " " ) , Object.values( item.fields || {} ).join( " " ) ,
       ( ( paper && paper.authors ) || [] ).join( " " ) ,
     ].join( " " );
-    return this.fold( hay ).includes( wanted );
+    const folded = this.fold( hay );
+    if ( folded.includes( wanted ) ) return true;
+    // Word by word, so a citation finds its paper: "Levy et al., 2026" is
+    // levy and 2026 anywhere in the row.
+    const words = ( " " + folded.replace( /[^\p{L}\p{N}]+/gu , " " ) + " " );
+    const terms = wanted.split( /[^\p{L}\p{N}]+/u ).filter( ( term ) => term && !this.FILLER.has( term ) );
+    return terms.length > 0 && terms.every( ( term ) => words.includes( " " + term ) );
   },
+
+  FILLER: new Set( [ "et" , "al" , "and" ] ),
 
   describe() {
     const parts = [];

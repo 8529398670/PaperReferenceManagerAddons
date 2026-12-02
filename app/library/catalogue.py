@@ -51,6 +51,7 @@ class Paper:
     title_f: str = ""
     head_f: str = ""
     ident_f: str = ""
+    surnames_f: list[str] = field(default_factory=list)
     has_text: bool = False
 
     @property
@@ -58,10 +59,21 @@ class Paper:
         return self.record["key"]
 
 
+def _surnames(record: dict[str, Any]) -> list[str]:
+    """The authors' folded surnames, in order: the creators' last names, or
+    the last word of each author's name when a record has no creators."""
+    creators = [c for c in record.get("creators") or [] if isinstance(c, dict) and c.get("type", "author") == "author"]
+    names = [q.fold(c.get("last") or c.get("first") or "") for c in creators]
+    if not any(names):
+        names = [(q.fold(author).split() or [""])[-1] for author in record.get("authors") or []]
+    return [name for name in names if name]
+
+
 def _fold_fields(paper: Paper) -> None:
     record = paper.record
     paper.title_f = q.fold(record.get("title"))
     paper.ident_f = q.fold(" ".join([record.get("doi") or "", record.get("key") or "", record.get("zkey") or ""]))
+    paper.surnames_f = _surnames(record)
     paper.head_f = " ".join(
         part
         for part in (
@@ -70,6 +82,7 @@ def _fold_fields(paper: Paper) -> None:
             q.fold(record.get("journal")),
             q.fold(" ".join(record.get("tags") or [])),
             paper.ident_f,
+            str(record.get("year") or ""),
             q.fold(record.get("abstract")),
         )
         if part
@@ -137,6 +150,19 @@ class SearchResult:
     rows: list[Paper]
     fuzzy: bool = False
     scores: dict[str, int] = field(default_factory=dict)
+
+
+def _cited_first(cited: list[tuple[Paper, int]], rest: SearchResult) -> SearchResult:
+    """The cited papers on top, then whatever else the search found."""
+    rows = [paper for paper, _ in cited]
+    scores = {paper.key: score for paper, score in cited}
+    if not rest.fuzzy:
+        top = max(scores.values())
+        for paper in rest.rows:
+            if paper.key not in scores:
+                rows.append(paper)
+                scores[paper.key] = min(rest.scores.get(paper.key, 0), top - 1)
+    return SearchResult(rows=rows, scores=scores)
 
 
 class Catalogue:
@@ -389,6 +415,29 @@ class Catalogue:
         folded = q.fold(text)
         if not folded:
             return SearchResult(rows=papers)
+        cited = self._cited(text, papers)
+        if cited:
+            return _cited_first(cited, self._search(text, folded, mode, papers))
+        return self._search(text, folded, mode, papers)
+
+    def _cited(self, text: str, papers: list[Paper]) -> list[tuple[Paper, int]]:
+        """The papers a citation-shaped query ("levy 2026", "Levy et al.,
+        2026") names: that year, and every name one of its authors' surnames."""
+        cite = q.cite_query(text)
+        if cite is None:
+            return []
+        names, year = cite
+        found = []
+        for paper in papers:
+            if str(paper.record.get("year") or "") != str(year):
+                continue
+            score = q.cite_score(names, paper.surnames_f)
+            if score:
+                found.append((paper, score))
+        found.sort(key=lambda pair: pair[1], reverse=True)
+        return found
+
+    def _search(self, text: str, folded: str, mode: str, papers: list[Paper]) -> SearchResult:
         if mode == "title":
             ranked, fuzzy = q.title_lookup(folded, [p.title_f for p in papers], [p.ident_f for p in papers])
             return SearchResult(rows=[papers[i] for i, _ in ranked], fuzzy=fuzzy, scores={papers[i].key: s for i, s in ranked})

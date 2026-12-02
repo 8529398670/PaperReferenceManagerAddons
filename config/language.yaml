@@ -728,6 +728,7 @@ lists:
   menu_add_recent: "Add to {list}"
   menu_add_to: "Add to list…"
   menu_copy_ref: "Copy reference"
+  menu_copy_doi: "Copy DOI"
   menu_remove: "Remove from this list"
   menu_trash: "Move to trash"
   menu_trash_many: "Move {count} to trash"
@@ -758,6 +759,7 @@ lists:
   copy_ref_help: "Copy the full reference"
   copy_cite_dialog: "The in-text citation"
   copy_ref_dialog: "The full reference"
+  copy_doi_dialog: "The DOI"
   copy_dialog: "Copy"
 
   # Adding: several at once, each with a tag and a position.
