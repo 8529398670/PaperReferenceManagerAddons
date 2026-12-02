@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PRMA DOI Button
 // @namespace    prma
-// @version      1.1.2
+// @version      1.1.3
 // @description  Sci-Hub and library-proxy buttons for every DOI on paper and search pages, and green/orange highlighting for papers already in your PRMA library. Set your PRMA address and API key from the userscript menu: "PRMA settings".
 // @match        *://*/*
 // @grant        GM.xmlHttpRequest
@@ -675,8 +675,8 @@
   } )();
 
   const BADGES = {
-    saved:       { color: "#22c55e" , text: "Zotero \u2713" , tip: "In your PRMA library" } ,
-    missing:     { color: "#ff9800" , text: "Not in Zotero" , tip: "Not in your PRMA library" } ,
+    saved:       { color: "#22c55e" , text: "PRMA \u2713" , tip: "In your PRMA library" } ,
+    missing:     { color: "#ff9800" , text: "Not in PRMA" , tip: "Not in your PRMA library" } ,
     setup:       { color: "#6b7280" , text: "PRMA: set up" , tip: "Click to enter your PRMA address and API key" } ,
     key:         { color: "#dc2626" , text: "PRMA: key rejected" , tip: "Click to check your API key" } ,
     unreachable: { color: "#6b7280" , text: "PRMA: offline" , tip: "Couldn't reach PRMA. Click to check the address" } ,
