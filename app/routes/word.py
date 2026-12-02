@@ -105,6 +105,12 @@ TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
     <Host Name="Presentation"/>
     <Host Name="Workbook"/>
   </Hosts>
+  <Requirements>
+    <Sets DefaultMinVersion="1.1">
+      <Set Name="AddinCommands" MinVersion="1.1"/>
+      <Set Name="DialogApi" MinVersion="1.1"/>
+    </Sets>
+  </Requirements>
   <DefaultSettings>
     <SourceLocation DefaultValue="{origin}/word/pane.html"/>
   </DefaultSettings>
