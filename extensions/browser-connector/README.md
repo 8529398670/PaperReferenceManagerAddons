@@ -32,6 +32,15 @@ Which library it goes to is decided by PRMA, the same way as for the Zotero plug
 - your own ZoteroWebDAV library, if you connected one on PRMA's **Account** screen;
 - otherwise the server's library, which needs `library.source: remote` and an **admin** key.
 
+## Right-click menu
+
+Right-click a page, a link, or selected text and open **PRMA References**:
+- **Copy DOI**: the DOI in the selected text, else in the link under the pointer, else the page's own paper.
+- **Copy cite**: the in-text citation, for example `(Bodien et al., 2024)`, in PRMA's citation style.
+- **Copy ref**: the full reference in the same style.
+
+Cite and ref are made by PRMA from the paper in your library, so the paper must already be saved; if not, a small message says so. The result is copied to the clipboard and shown briefly at the bottom of the page.
+
 ## Google Docs button
 
 If you use PRMA's Google Docs add-on (`extensions/gdocs-addon/`), the extension adds a PRMA button to the Docs toolbar, after **Clear formatting**. It also adds a shortcut, Ctrl+Alt+C (Ctrl+Option+C on a Mac). Both open **Extensions → PRMA References → Add/Edit reference** for you. Right-click the button to pick another shortcut. It only clicks through the Docs menus: it reads nothing from the document and sends nothing anywhere.
