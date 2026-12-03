@@ -324,7 +324,7 @@
   // mean "article". Publisher article pages carry citation_* / dc.* meta.
   function hasArticleMeta () {
     return !!document.querySelector(
-      'meta[name="citation_title"], meta[name="dc.title"], meta[name="citation_doi"], meta[name="prism.doi"]'
+      'meta[name="citation_title" i], meta[name="dc.title" i], meta[name="citation_doi" i], meta[name="prism.doi" i]'
     );
   }
 
@@ -359,10 +359,16 @@
   }
 
   function doiFromMeta () {
-    const m = document.querySelector(
-      'meta[name="citation_doi"], meta[name="dc.identifier"], meta[name="DC.identifier"], meta[name="prism.doi"]'
-    );
-    return m && matchDoi( m.content );
+    // Meta names differ in case between publishers (NEJM: dc.Identifier, with a
+    // second dc.Identifier that is not a DOI), so match case-insensitively and
+    // take the first value that really holds a DOI.
+    for ( const m of document.querySelectorAll(
+      'meta[name="citation_doi" i], meta[name="dc.identifier" i], meta[name="prism.doi" i], meta[name="publication_doi" i]'
+    ) ) {
+      const d = matchDoi( m.content );
+      if ( d ) return d;
+    }
+    return null;
   }
 
   function doiFromSpringer () {   // Springer Nature bibliographic line
@@ -416,7 +422,7 @@
 
   function detectTitle () {
     const meta = document.querySelector(
-      'meta[name="citation_title"], meta[property="og:title"], meta[name="dc.title"]'
+      'meta[name="citation_title" i], meta[name="dc.title" i], meta[property="og:title"]'
     );
     if ( meta && meta.content ) return meta.content.trim();
 
@@ -984,10 +990,114 @@
   }
 
   /* ======================================================================
+   * RIGHT-CLICK MENU (inside PRMA References only)
+   *
+   * The extension's background adds Copy DOI / Copy cite / Copy ref to the
+   * right-click menu and sends the click here, because this is where the page,
+   * the DOI detection and the PRMA request code are.
+   *   Copy DOI   the DOI of the selected text, else the link under the pointer,
+   *              else the page's own paper.
+   *   Copy cite  the in-text citation, e.g. (Smith et al., 2020), in the
+   *   Copy ref   or the full reference, in PRMA's citation style. Both need the
+   *              paper to be in the library: PRMA formats from what it holds.
+   * ==================================================================== */
+
+  function normDoi ( d ) {
+    return String( d || "" ).trim().replace( /^https?:\/\/(dx\.)?doi\.org\//i , "" ).replace( /^doi:\s*/i , "" ).toLowerCase();
+  }
+
+  let toastTimer = null;
+  function toast ( text , bad ) {
+    let box = document.getElementById( "prma-toast" );
+    if ( !box ) {
+      box = document.createElement( "div" );
+      box.id = "prma-toast";
+      box.setAttribute( "role" , "status" );
+      box.style.cssText =
+        "position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483647;max-width:min(560px,90vw);" +
+        "font:600 14px/1.35 system-ui,-apple-system,sans-serif;color:#fff;padding:9px 16px;border-radius:8px;" +
+        "box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none;white-space:pre-wrap;word-break:break-word;";
+      document.documentElement.appendChild( box );
+    }
+    box.style.background = bad ? "#b91c1c" : "#15803d";
+    box.textContent = text;
+    clearTimeout( toastTimer );
+    toastTimer = setTimeout( () => box.remove() , bad ? 5000 : 2800 );
+  }
+
+  async function copyText ( text ) {
+    try {
+      await navigator.clipboard.writeText( text );
+      return true;
+    } catch ( e ) { /* page not focused or not allowed: use the old way */ }
+    const ta = document.createElement( "textarea" );
+    ta.value = text;
+    ta.setAttribute( "readonly" , "" );
+    ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;";
+    document.documentElement.appendChild( ta );
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand( "copy" ); } catch ( e ) {}
+    ta.remove();
+    return ok;
+  }
+
+  // The DOI a menu click is about: the selected text, else the link, else the page.
+  function menuDoi ( msg ) {
+    const picked = matchDoi( safeDecode( msg.selectionText || "" ) );
+    if ( picked ) return cleanDoi( picked );
+    if ( msg.linkUrl ) {
+      const ref = refFromHref( msg.linkUrl );
+      return ref && ref.doi ? ref.doi : null;
+    }
+    return findDoi();
+  }
+
+  async function menuAction ( msg ) {
+    await loadSettings();
+    const doi = menuDoi( msg );
+    if ( !doi ) {
+      toast( msg.linkUrl && !msg.selectionText ? "No DOI in that link." : "No DOI found here." , true );
+      return;
+    }
+    if ( msg.prmaMenu === "doi" ) {
+      const copied = await copyText( doi );
+      toast( copied ? "Copied DOI " + doi : "Couldn't copy: the browser refused." , !copied );
+      return;
+    }
+    if ( !prmaConfigured() ) { toast( "Set your PRMA address and API key first (click the PRMA badge)." , true ); return; }
+    try {
+      const found = await prmaRequest( "GET" , "/api/papers?mode=title&limit=5&q=" + encodeURIComponent( doi ) );
+      const paper = ( found.papers || [] ).find( p => normDoi( p.doi ) === normDoi( doi ) );
+      if ( !paper ) { toast( "Not in your PRMA library yet: save it first.\n" + doi , true ); return; }
+      const reply = await prmaRequest( "POST" , "/api/cite" , { keys: [ paper.key ] } );
+      const cite = ( reply.cites || {} )[ paper.key ] || {};
+      const text = msg.prmaMenu === "cite" ? cite.intext : cite.full;
+      if ( !text ) { toast( "PRMA couldn't format a citation for this paper." , true ); return; }
+      if ( await copyText( text ) ) toast( ( msg.prmaMenu === "cite" ? "Copied cite: " : "Copied ref: " ) + text.slice( 0 , 160 ) );
+      else toast( "Couldn't copy: the browser refused." , true );
+    } catch ( e ) {
+      toast( e && e.kind === "key" ? "PRMA rejected the API key." : "Couldn't reach PRMA." , true );
+    }
+  }
+
+  function listenForMenu () {
+    if ( !IN_EXTENSION ) return;
+    const api = globalThis.browser || globalThis.chrome;
+    if ( !api || !api.runtime || !api.runtime.onMessage ) return;
+    api.runtime.onMessage.addListener( msg => {
+      // Zotero's own messages are arrays; ours carry prmaMenu.
+      if ( !msg || Array.isArray( msg ) || !/^(doi|cite|ref)$/.test( msg.prmaMenu || "" ) ) return;
+      menuAction( msg );
+    } );
+  }
+
+  /* ======================================================================
    * START
    * ==================================================================== */
 
   ( async function start () {
+    listenForMenu();
     // Inside PRMA References the Options page can turn the buttons off. Then
     // step aside, so a userscript copy (if any) can still run.
     if ( IN_EXTENSION && ( await GM.getValue( "doiButtons" , true ) ) === false ) {

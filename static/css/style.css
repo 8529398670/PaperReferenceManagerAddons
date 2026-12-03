@@ -1255,3 +1255,40 @@ body.data-table-dragging, body.data-table-dragging * { cursor: col-resize !impor
 /* The saved searches scroll in their own box, so the editor stays near. */
 .searches-list { max-height: 16rem; overflow-y: auto; }
 @media (min-width: 992px) { .searches-list { max-height: calc(100dvh - var(--app-navbar-height) - 8rem); } }
+
+/* The Library screen's toolbar, moved to the top bar (wide) or the sidebar
+   (phone) by Lists.placeBar. Its card is left with only the New list form and
+   the no-lists note, so it goes when both are hidden. */
+#lists-bar-card:not(:has(> .card-body > :not([hidden]))) { display: none; }
+.nav-lists-slot { display: flex; align-items: center; }
+.nav-lists-slot[hidden] { display: none; }
+.nav-lists-slot .lists-bar { flex-wrap: nowrap; min-width: 0; flex: 1 1 auto; }
+.nav-lists-slot .lists-bar > * { flex-shrink: 0; }
+.nav-lists-slot #list-picker { max-width: 16rem; }
+/* The bar's own colours: an outline button in the page's grey disappears on it. */
+.nav-lists-slot .lists-bar .btn {
+  --bs-btn-color: var(--app-bar-text);
+  --bs-btn-border-color: color-mix(in srgb, var(--app-bar-text) 45%, transparent);
+  --bs-btn-hover-color: var(--app-bar-text);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--app-bar-text) 14%, transparent);
+  --bs-btn-hover-border-color: var(--app-bar-text);
+  --bs-btn-active-color: var(--app-bar-text);
+  --bs-btn-active-bg: color-mix(in srgb, var(--app-bar-text) 22%, transparent);
+  --bs-btn-active-border-color: var(--app-bar-text);
+}
+.nav-lists-slot #list-count,
+.nav-lists-slot #list-state { color: var(--app-bar-muted) !important; white-space: nowrap; }
+.nav-lists-slot #list-state { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Not enough room for the button words beside the sidebar: icons only. */
+@media (max-width: 1399.98px) {
+  .nav-lists-slot .lists-bar > button > span,
+  .nav-lists-slot #list-menu > span { display: none; }
+}
+.sidebar-lists-slot { margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--app-border); }
+.sidebar-lists-slot .lists-bar { flex-direction: column; align-items: stretch !important; }
+.sidebar-lists-slot #list-picker { width: 100% !important; }
+.sidebar-lists-slot .lists-bar > .btn,
+.sidebar-lists-slot #list-menu { width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 0.5rem; }
+.sidebar-lists-slot #list-menu::after { margin-left: auto; }
+.sidebar-lists-slot #list-state { margin-left: 0 !important; }
+#lists-bar-card #list-new-form:first-child { margin-top: 0 !important; }

@@ -76,6 +76,13 @@ const Lists = {
       this.draw();
     } );
     this.compactOnScroll();
+    window.addEventListener( "nav" , () => this.placeBar() );
+    Nav.wide.addEventListener( "change" , () => this.placeBar() );
+    // In the phone sidebar, a button that opens something on the screen
+    // closes the panel so it can be seen.
+    Dom.all( "#lists-bar > button" ).forEach( ( button ) => {
+      button.addEventListener( "click" , () => { if ( !Nav.wide.matches ) Nav.closeSidebar(); } );
+    } );
     window.addEventListener( "nav" , () => {
       // After Nav has shown the screen, so the board has its size.
       if ( this.drawLater && Nav.current() === "lists" ) setTimeout( () => this.draw() , 0 );
@@ -100,6 +107,24 @@ const Lists = {
     Content.on( "changed" , () => {
       if ( this.slug === this.LIBRARY ) this.refreshLibrary();
     } );
+  },
+
+  // The toolbar (picker, list menu, New list, Import, Export all, Zotero,
+  // count) belongs to the top bar on a wide screen, in place of the screen's
+  // name, and to the sidebar on a phone. On any other screen it waits,
+  // hidden, in its card. Moving the element keeps its listeners and ids.
+  placeBar() {
+    const bar = Dom.get( "lists-bar" );
+    const here = Nav.current() === "lists";
+    const wide = Nav.wide.matches;
+    const top = Dom.get( "nav-lists-slot" );
+    const side = Dom.get( "sidebar-lists-slot" );
+    const home = Dom.get( "lists-bar-card" ).querySelector( ".card-body" );
+    const slot = !here ? home : wide ? top : side;
+    if ( bar.parentElement !== slot ) slot.prepend( bar );
+    Dom.show( top , here && wide );
+    Dom.show( side , here && !wide );
+    Dom.show( Dom.get( "nav-screen" ) , !( here && wide ) );
   },
 
   // ---- which list -------------------------------------------------------

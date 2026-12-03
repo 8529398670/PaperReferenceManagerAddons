@@ -82,6 +82,35 @@
     return {};
   }
 
+  // Right-click menu: Copy DOI / Copy cite / Copy ref. The click is handed to
+  // the page's content script (doi-button.user.js), which has the DOI
+  // detection and makes the PRMA requests. Zotero's own menu items are not
+  // touched. Menus made here are created at every load, since Firefox's
+  // background page forgets them; a duplicate-id error on Chrome is ignored.
+  const MENU = [
+    { id: "prma-menu" , title: "PRMA References" } ,
+    { id: "prma-menu-doi" , parentId: "prma-menu" , title: "Copy DOI" , op: "doi" } ,
+    { id: "prma-menu-cite" , parentId: "prma-menu" , title: "Copy cite" , op: "cite" } ,
+    { id: "prma-menu-ref" , parentId: "prma-menu" , title: "Copy ref" , op: "ref" } ,
+  ];
+  const OPS = {};
+  const api = globalThis.browser || globalThis.chrome;
+  if ( api && api.contextMenus ) {
+    for ( const item of MENU ) {
+      if ( item.op ) OPS[ item.id ] = item.op;
+      const props = { id: item.id , title: item.title , contexts: [ "page" , "link" , "selection" ] };
+      if ( item.parentId ) props.parentId = item.parentId;
+      try { api.contextMenus.create( props , () => void api.runtime.lastError ); } catch ( e ) {}
+    }
+    api.contextMenus.onClicked.addListener( ( info , tab ) => {
+      const op = OPS[ info.menuItemId ];
+      if ( !op || !tab || tab.id == null ) return;
+      const msg = { prmaMenu: op , linkUrl: info.linkUrl || "" , selectionText: info.selectionText || "" };
+      // The content script runs in the top frame only.
+      try { Promise.resolve( api.tabs.sendMessage( tab.id , msg , { frameId: 0 } ) ).catch( () => {} ); } catch ( e ) {}
+    } );
+  }
+
   browser.runtime.onMessage.addListener( ( msg , sender ) => {
     if ( !msg || Array.isArray( msg ) || msg.prmaGm !== true ) return;
     if ( !sender || sender.id !== browser.runtime.id ) return;
