@@ -34,7 +34,7 @@ Which library it goes to is decided by PRMA, the same way as for the Zotero plug
 
 ## Right-click menu
 
-Right-click a page, a link, or selected text and open **PRMA References**:
+Right-click a page, a link, or selected text. These items are in the menu (Chrome groups all of an extension's items under its name):
 - **Copy DOI**: the DOI in the selected text, else in the link under the pointer, else the page's own paper.
 - **Copy cite**: the in-text citation, for example `(Bodien et al., 2024)`, in PRMA's citation style.
 - **Copy ref**: the full reference in the same style.

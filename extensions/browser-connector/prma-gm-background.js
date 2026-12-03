@@ -82,17 +82,17 @@
     return {};
   }
 
-  // Right-click menu: Copy DOI / Copy cite / Copy ref. The click is handed to
+  // Right-click menu: Copy DOI / Copy cite / Copy ref, three flat items (no
+  // submenu of ours; Chrome itself groups an extension's items under its name). The click is handed to
   // the page's content script (doi-button.user.js), which has the DOI
   // detection and makes the PRMA requests. Zotero's own menu items are not
   // touched, but its background clears every menu (contextMenus.removeAll)
   // each time a tab changes and then makes its own, so ours are made again
   // after each clearing. A duplicate-id error is ignored.
   const MENU = [
-    { id: "prma-menu" , title: "PRMA References" } ,
-    { id: "prma-menu-doi" , parentId: "prma-menu" , title: "Copy DOI" , op: "doi" } ,
-    { id: "prma-menu-cite" , parentId: "prma-menu" , title: "Copy cite" , op: "cite" } ,
-    { id: "prma-menu-ref" , parentId: "prma-menu" , title: "Copy ref" , op: "ref" } ,
+    { id: "prma-menu-doi" , title: "Copy DOI" , op: "doi" } ,
+    { id: "prma-menu-cite" , title: "Copy cite" , op: "cite" } ,
+    { id: "prma-menu-ref" , title: "Copy ref" , op: "ref" } ,
   ];
   const OPS = {};
   for ( const item of MENU ) if ( item.op ) OPS[ item.id ] = item.op;
@@ -102,7 +102,6 @@
   function makeMenus () {
     for ( const item of MENU ) {
       const props = { id: item.id , title: item.title , contexts: [ "page" , "link" , "selection" ] };
-      if ( item.parentId ) props.parentId = item.parentId;
       try { menus.create( props , () => void extApi.runtime.lastError ); } catch ( e ) {}
     }
   }
