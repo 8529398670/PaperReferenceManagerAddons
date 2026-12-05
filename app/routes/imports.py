@@ -1,0 +1,233 @@
+"""The Import screen's PDFs and URLs: each becomes a paper in your library,
+with its PDF where one can be had. See app/imports/.
+
+Papers go where the Zotero plugin's go (GET /api/ingest/target): your own
+library, else the server's for admins. The work runs in the background, one
+job a person; the page polls GET /api/import for how each row is getting on.
+"""
+from __future__ import annotations
+
+import re
+from typing import Annotated, Callable, ClassVar
+
+from msgspec import Meta
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import Request
+
+from app.apidocs import QUERY, Reply, route
+from app.apidocs import Request as RequestType
+from app.content import openalex
+from app.core.security import actor_from
+from app.imports import jobs, resolve
+from app.imports.fetch import Fetcher
+from app.library import ingest
+from app.models import users
+from app.routes.account_proxy import proxy_for
+from app.routes.helpers import Refused, get_config, get_store
+from app.routes.ingest import _target
+
+TAG = "Import"
+MAX_URLS = 200
+MAX_URL_LENGTH = 2000
+SPLIT_RE = re.compile(r"[\s,]+")
+RETRY_STATES = (resolve.LOGIN, resolve.FAILED)
+
+
+def get_imports(request: Request) -> jobs.Imports:
+    return request.app.state.imports
+
+
+def importer_factory(request: Request) -> Callable[[], resolve.Importer]:
+    """What a job of this person's runs with: their library, their proxy,
+    the server's OpenAlex settings. Refused when they have nowhere to add
+    papers, before anything is queued."""
+    target = _target(request)
+    cfg = get_config(request)
+    user = users.get_user(get_store(request), actor_from(request).user.id) or actor_from(request).user
+    found = proxy_for(request, user)
+    library = cfg.library
+    catalogue = getattr(target.service, "catalogue", None)
+    match = catalogue.match if catalogue is not None else None
+    scratch = get_imports(request).staging / f"u{user.id}" / "fetched"
+
+    def make() -> resolve.Importer:
+        client = openalex.Client(library.openalex_api_key) if library.openalex_enabled else None
+        return resolve.Importer(Fetcher(cookie=found.cookie, suffix=found.suffix), target, match, client, scratch)
+
+    return make
+
+
+class ImportRow(Reply, kw_only=True):
+    api_name: ClassVar[str] = "ImportRow"
+    id: str
+    kind: Annotated[str, Meta(description='"url" or "pdf".')]
+    input: Annotated[str, Meta(description="The URL, DOI or arXiv id sent, or the PDF's file name.")]
+    title: str
+    doi: str
+    key: Annotated[str, Meta(description="The library paper's key: the one added, or the one already there.")]
+    via: Annotated[str, Meta(description='Where the PDF came from: "arXiv", "open access", "proxy", "publisher" or "upload". Empty when none.')]
+    state: Annotated[str, Meta(description='"queued", "working", "added" (with its PDF), "metadata" (stored, no PDF found), "exists" (already in the library), "login" (the PDF is behind your proxy\'s sign-in: not stored), "failed" or "cancelled".')]
+    message: str
+
+
+class ImportStatus(Reply, kw_only=True):
+    api_name: ClassVar[str] = "ImportStatus"
+    id: Annotated[str, Meta(description="The job's id. Empty when you have none.")]
+    running: bool
+    started_at: float
+    finished_at: Annotated[float, Meta(description="Unix seconds. 0 while it runs.")]
+    counts: Annotated[dict[str, int], Meta(description="Rows by state.")]
+    rows: list[ImportRow]
+    chunk_bytes: Annotated[int, Meta(description="How long each piece of a PDF sent to POST /api/import/pdf must be, all but the last.")]
+    proxy: Annotated[bool, Meta(description="Whether your library proxy has a cookie to fetch with (POST /api/account/proxy).")]
+
+
+def status_of(request: Request, job: jobs.Job | None) -> ImportStatus:
+    user = users.get_user(get_store(request), actor_from(request).user.id) or actor_from(request).user
+    has_proxy = bool(proxy_for(request, user).cookie)
+    if job is None:
+        return ImportStatus(id="", running=False, started_at=0.0, finished_at=0.0, counts={}, rows=[],
+                            chunk_bytes=ingest.UPLOAD_PIECE, proxy=has_proxy)
+    data = job.status()
+    rows = [ImportRow(**{k: str(r.get(k) or "") for k in ("id", "kind", "input", "title", "doi", "key", "via", "state", "message")})
+            for r in data["rows"]]
+    return ImportStatus(id=data["id"], running=data["running"], started_at=data["started_at"], finished_at=data["finished_at"],
+                        counts=data["counts"], rows=rows, chunk_bytes=ingest.UPLOAD_PIECE, proxy=has_proxy)
+
+
+def refused(error: jobs.ImportRefused) -> Refused:
+    return Refused(error.status, str(error))
+
+
+class Empty(RequestType):
+    pass
+
+
+@route(
+    "GET /api/import", summary="How your import is going",
+    tag=TAG, mcp="import_status", read_only=True,
+    description="Your import's rows, newest last: each URL or PDF, what it turned out to be, and whether it was added.",
+)
+def import_status(request: Request, body: Empty) -> ImportStatus:
+    return status_of(request, get_imports(request).job(actor_from(request).user.id))
+
+
+class ImportUrls(RequestType):
+    text: Annotated[str, Meta(max_length=MAX_URLS * MAX_URL_LENGTH, description="URLs, DOIs or arXiv ids, one a line (or separated by spaces).")] = ""
+    urls: Annotated[list[str], Meta(max_length=MAX_URLS, description="The same, as a list.")] = []
+
+
+def split_urls(text: str, urls: list[str]) -> list[str]:
+    found: list[str] = []
+    for value in [*SPLIT_RE.split(text or ""), *(u.strip() for u in urls)]:
+        value = value.strip().strip("<>\"'")
+        if value and value not in found:
+            found.append(value)
+    return found
+
+
+@route(
+    "POST /api/import/urls", summary="Import papers by URL or DOI",
+    tag=TAG, status=202, errors=(400, 403, 409, 429),
+    description="Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: "
+    "arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you "
+    f"already have is left alone. At most {MAX_URLS} at once. Runs in the background: GET /api/import says how it goes.",
+    mcp="import_papers",
+)
+def import_urls(request: Request, body: ImportUrls) -> ImportStatus:
+    wanted = split_urls(body.text, body.urls)
+    if not wanted:
+        raise Refused(400, "send at least one URL, DOI or arXiv id")
+    if len(wanted) > MAX_URLS:
+        raise Refused(400, f"at most {MAX_URLS} at once")
+    if any(len(u) > MAX_URL_LENGTH for u in wanted):
+        raise Refused(400, f"a URL may be at most {MAX_URL_LENGTH} characters")
+    make = importer_factory(request)
+    try:
+        job = get_imports(request).add(actor_from(request).user.id, make, [("url", u) for u in wanted])
+    except jobs.ImportRefused as error:
+        raise refused(error) from None
+    return status_of(request, job)
+
+
+class ImportPdf(RequestType):
+    upload: Annotated[str, QUERY, Meta(description="Your own id for this file, 16 to 32 hex digits, the same for each of its pieces.")] = ""
+    filename: Annotated[str, QUERY, Meta(max_length=255, description="The file's name.")] = ""
+    size: Annotated[int, QUERY, Meta(ge=1, description="The whole file's size in bytes.")] = 1
+    offset: Annotated[int, QUERY, Meta(ge=0, description="Where this piece starts: a multiple of chunk_bytes. 0 starts the file over.")] = 0
+
+
+class ImportPdfReply(Reply, kw_only=True):
+    api_name: ClassVar[str] = "ImportPdfReply"
+    received: int
+    done: Annotated[bool, Meta(description="The whole file arrived and is queued.")]
+
+
+@route(
+    "POST /api/import/pdf", summary="Send a PDF to import",
+    tag=TAG, body_type="application/octet-stream", errors=(400, 403, 409, 413, 429),
+    description="One piece of a PDF, starting at offset: chunk_bytes long (GET /api/import), but the last. When the "
+    "last arrives the PDF is read for its DOI or title, looked up, and added to your library with the file.",
+    mcp_http="For the Import screen's file drop; an agent has no file to send.",
+)
+async def import_pdf(request: Request, body: ImportPdf) -> ImportPdfReply:
+    length = request.headers.get("content-length") or ""
+    if length.isdigit() and int(length) > ingest.UPLOAD_PIECE:
+        raise Refused(413, f"a piece is at most {ingest.UPLOAD_PIECE} bytes")
+    data = await request.body()
+    if len(data) > ingest.UPLOAD_PIECE:
+        raise Refused(413, f"a piece is at most {ingest.UPLOAD_PIECE} bytes")
+    name = (body.filename or "").replace("\\", "/").rsplit("/", 1)[-1].strip() or "paper.pdf"
+    imports = get_imports(request)
+    user_id = actor_from(request).user.id
+    make = await run_in_threadpool(importer_factory, request) if body.offset == 0 or body.offset + len(data) >= body.size else None
+    try:
+        received, whole = await run_in_threadpool(imports.piece, user_id, body.upload, body.size, body.offset, data, ingest.UPLOAD_PIECE)
+        if whole is not None:
+            assert make is not None
+            imports.add(user_id, make, [("pdf", (str(whole), name))])
+    except jobs.ImportRefused as error:
+        raise refused(error) from None
+    return ImportPdfReply(received=received, done=whole is not None)
+
+
+class RetryBody(RequestType):
+    states: Annotated[list[str], Meta(max_length=4, description='Which rows to send again: "login", "failed" or "metadata". Empty: login and failed.')] = []
+
+
+@route(
+    "POST /api/import/retry", summary="Retry the URLs that did not make it",
+    tag=TAG, status=202, errors=(400, 403, 409),
+    description="Sends again the URLs whose rows ended as login (behind the proxy's sign-in) or failed: after you sign "
+    "in to your library proxy again, say.",
+    mcp="retry_import",
+)
+def retry_import(request: Request, body: RetryBody) -> ImportStatus:
+    states = tuple(s for s in (body.states or RETRY_STATES) if s in (resolve.LOGIN, resolve.FAILED, resolve.METADATA))
+    if not states:
+        raise Refused(400, "states may be login, failed and metadata")
+    make = importer_factory(request)
+    job = get_imports(request).retry(actor_from(request).user.id, make, states)
+    return status_of(request, job)
+
+
+@route(
+    "POST /api/import/cancel", summary="Stop your import",
+    tag=TAG,
+    description="Stops after the row under way; the rows still waiting are marked cancelled. What was added stays.",
+    mcp="cancel_import",
+)
+def cancel_import(request: Request, body: Empty) -> ImportStatus:
+    return status_of(request, get_imports(request).cancel(actor_from(request).user.id))
+
+
+@route(
+    "POST /api/import/clear", summary="Clear your import's rows",
+    tag=TAG,
+    description="Forgets a finished import's rows. The papers it added stay in your library.",
+    mcp_http="The page's tidy-up; GET /api/import shows the rows until a day after the job ends anyway.",
+)
+def clear_import(request: Request, body: Empty) -> ImportStatus:
+    get_imports(request).clear(actor_from(request).user.id)
+    return status_of(request, get_imports(request).job(actor_from(request).user.id))
+

@@ -1,6 +1,7 @@
-// The Library screen's Zotero dialog: export the library (or a collection, or
-// the open list) as Zotero RDF with files, BibTeX or CSL JSON, and import a
-// Zotero RDF export.
+// Moving the library to and from Zotero. The export card is on the Export
+// screen (export the library, a collection or the open list as Zotero RDF with
+// files, BibTeX or CSL JSON); the import is the Zotero pane of the Import
+// screen (a Zotero RDF export in). Each loads when it is shown.
 //
 // Export is a plain download link (GET /api/library/export.zip|bib|json), so
 // the browser streams a whole library to disk itself. Import uploads the .zip
@@ -13,17 +14,27 @@ const LibraryTransfer = {
   timer: null,
 
   init() {
-    Dom.onPress( Dom.get( "zotero-open" ) , () => this.open() );
     Dom.get( "zotero-scope" ).addEventListener( "change" , () => this.link() );
     Dom.get( "zotero-format" ).addEventListener( "change" , () => this.link() );
     Dom.onPress( Dom.get( "zotero-check" ) , () => this.upload() );
     Dom.onPress( Dom.get( "zotero-apply" ) , () => this.run( true ) );
     Dom.onPress( Dom.get( "zotero-discard" ) , () => this.discard() );
-    Dom.get( "zotero-dialog" ).addEventListener( "hidden.bs.modal" , () => this.stopWatching() );
+    window.addEventListener( "nav" , ( event ) => {
+      if ( event.detail.screen === "export" ) this.open();
+    } );
+    window.addEventListener( "import-pane" , ( event ) => {
+      if ( event.detail.pane === "zotero" ) this.open();
+      else this.stopWatching();
+    } );
   },
 
   async open() {
-    this.info = await Api.request( "/api/library/transfer" );
+    try {
+      this.info = await Api.request( "/api/library/transfer" );
+    } catch ( error ) {
+      Dom.toast( error.message , "error" );
+      return;
+    }
     this.fillScope();
     Dom.show( Dom.get( "zotero-export" ) , this.info.exportable );
     Dom.show( Dom.get( "zotero-export-off" ) , !this.info.exportable );
@@ -32,8 +43,12 @@ const LibraryTransfer = {
     Dom.text( off , this.info.reason );
     Dom.show( off , !this.info.importable );
     this.link();
-    bootstrap.Modal.getOrCreateInstance( Dom.get( "zotero-dialog" ) ).show();
-    if ( this.info.importable ) this.show( await Api.request( "/api/library/import" ) );
+    if ( this.info.importable && Dom.get( "import-zotero-pane" ).hidden === false ) {
+      const status = await Api.request( "/api/library/import" );
+      this.show( status );
+      // A check or import still running when the pane was left carries on.
+      if ( [ "checking" , "importing" ].includes( status.state ) ) this.watch();
+    }
   },
 
   fillScope() {

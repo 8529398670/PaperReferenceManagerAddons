@@ -27,7 +27,7 @@ from pathlib import Path
 
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
-from starlette.responses import FileResponse, PlainTextResponse, Response
+from starlette.responses import FileResponse, PlainTextResponse, RedirectResponse, Response
 
 from app.core import error_page
 
@@ -51,6 +51,9 @@ SCREEN_SUBPATHS = re.compile(r'data-subpaths="/([a-z0-9-]+(?:/[a-z0-9-]+)*)"')
 # The signed-out page says why someone is there by its path: a login link that
 # did not work, a sign-in that took too long, a session that ended.
 SIGNED_OUT_PATHS = frozenset({"signed-out/invalid", "signed-out/expired", "signed-out/ended"})
+
+# Screens that moved, old path to new, so a bookmark still opens them.
+MOVED_SCREENS = {"research-log": "/import/research-log"}
 
 # The platform's MIME table varies; these are the ones the frontend relies on.
 mimetypes.add_type("text/javascript", ".js")
@@ -191,6 +194,9 @@ class StaticServer:
         declared after it is unreachable."""
         request_path = request.path_params.get("path", "")
         page = request_path.strip("/")
+        moved = MOVED_SCREENS.get(page.split("/", 1)[0])
+        if moved is not None:
+            return RedirectResponse(moved, status_code=301)
         if request_path == "" or request_path.endswith("/"):
             request_path = posixpath.join(request_path, self.index_file)
 

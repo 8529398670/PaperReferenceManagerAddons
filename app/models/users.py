@@ -119,6 +119,12 @@ class User:
     # True: their own library is kept on this server (app/library/native.py),
     # whatever library_url says (kept, so they can go back to it).
     library_native: bool = False
+    # This person's library proxy (EZproxy), for fetching papers on the
+    # Import screen: the login prefix their library gives out, and the
+    # session cookie, sealed like the library key. See app/models/user_proxy.py.
+    proxy_login: str = ""
+    proxy_cookie: str = ""
+    proxy_cookie_set_at: datetime | None = None
 
     @property
     def expired(self) -> bool:
@@ -166,6 +172,9 @@ class User:
             "library_name": self.library_name,
             "library_set_at": to_iso(self.library_set_at),
             "library_native": self.library_native,
+            "proxy_login": self.proxy_login,
+            "proxy_cookie": self.proxy_cookie,
+            "proxy_cookie_set_at": to_iso(self.proxy_cookie_set_at),
         }
 
     @classmethod
@@ -194,6 +203,9 @@ class User:
             library_name=record.get("library_name", ""),
             library_set_at=from_iso(record.get("library_set_at")),
             library_native=bool(record.get("library_native", False)),
+            proxy_login=record.get("proxy_login", ""),
+            proxy_cookie=record.get("proxy_cookie", ""),
+            proxy_cookie_set_at=from_iso(record.get("proxy_cookie_set_at")),
         )
 
 

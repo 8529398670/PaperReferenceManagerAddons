@@ -348,6 +348,120 @@
         ],
         "type": "object"
       },
+      "ImportPdfReply": {
+        "properties": {
+          "done": {
+            "description": "The whole file arrived and is queued.",
+            "type": "boolean"
+          },
+          "received": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "received"
+        ],
+        "type": "object"
+      },
+      "ImportRow": {
+        "properties": {
+          "doi": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "input": {
+            "description": "The URL, DOI or arXiv id sent, or the PDF's file name.",
+            "type": "string"
+          },
+          "key": {
+            "description": "The library paper's key: the one added, or the one already there.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "\"url\" or \"pdf\".",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "state": {
+            "description": "\"queued\", \"working\", \"added\" (with its PDF), \"metadata\" (stored, no PDF found), \"exists\" (already in the library), \"login\" (the PDF is behind your proxy's sign-in: not stored), \"failed\" or \"cancelled\".",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "via": {
+            "description": "Where the PDF came from: \"arXiv\", \"open access\", \"proxy\", \"publisher\" or \"upload\". Empty when none.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "doi",
+          "id",
+          "input",
+          "key",
+          "kind",
+          "message",
+          "state",
+          "title",
+          "via"
+        ],
+        "type": "object"
+      },
+      "ImportStatus": {
+        "properties": {
+          "chunk_bytes": {
+            "description": "How long each piece of a PDF sent to POST /api/import/pdf must be, all but the last.",
+            "type": "integer"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Rows by state.",
+            "type": "object"
+          },
+          "finished_at": {
+            "description": "Unix seconds. 0 while it runs.",
+            "type": "number"
+          },
+          "id": {
+            "description": "The job's id. Empty when you have none.",
+            "type": "string"
+          },
+          "proxy": {
+            "description": "Whether your library proxy has a cookie to fetch with (POST /api/account/proxy).",
+            "type": "boolean"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRow"
+            },
+            "type": "array"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "started_at": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "chunk_bytes",
+          "counts",
+          "finished_at",
+          "id",
+          "proxy",
+          "rows",
+          "running",
+          "started_at"
+        ],
+        "type": "object"
+      },
       "IngestFileReply": {
         "properties": {
           "done": {
@@ -944,6 +1058,10 @@
             "description": "Whether this is the owner's account: the same as is_owner, under portal contract v3's name.",
             "type": "boolean"
           },
+          "proxy": {
+            "$ref": "#/components/schemas/MyProxy",
+            "description": "Your library proxy, for fetching papers on the Import screen (see POST /api/account/proxy)."
+          },
           "repo": {
             "description": "app.repo without a trailing / or .git: where the source lives. Empty when it is not set.",
             "type": "string"
@@ -1051,6 +1169,7 @@
           "mcp_url",
           "openapi_url",
           "owner",
+          "proxy",
           "repo",
           "role",
           "shortcuts",
@@ -1236,6 +1355,38 @@
         ],
         "type": "object"
       },
+      "MyProxy": {
+        "properties": {
+          "cookie_set": {
+            "description": "Whether a session cookie is stored. The cookie itself is never sent back.",
+            "type": "boolean"
+          },
+          "cookie_set_at": {
+            "description": "When the cookie was stored (ISO 8601). Empty when none is.",
+            "type": "string"
+          },
+          "login": {
+            "description": "The login prefix: your own, else one made from the server's proxy link. Empty: none.",
+            "type": "string"
+          },
+          "own_login": {
+            "description": "Whether login is one you set, rather than the server's.",
+            "type": "boolean"
+          },
+          "suffix": {
+            "description": "The proxy's domain, from the login prefix.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cookie_set",
+          "cookie_set_at",
+          "login",
+          "own_login",
+          "suffix"
+        ],
+        "type": "object"
+      },
       "NewAPIKey": {
         "properties": {
           "created_at": {
@@ -1364,6 +1515,43 @@
           "id",
           "keys",
           "signs_in_owner"
+        ],
+        "type": "object"
+      },
+      "ProxyCookieSync": {
+        "properties": {
+          "changed": {
+            "description": "false when the stored cookie was already exactly this.",
+            "type": "boolean"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changed",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "ProxyTest": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "state": {
+            "description": "\"ok\": a paywalled paper opened through your proxy. \"login\": the proxy asked you to sign in, so the cookie has run out or is tied to your browser. \"failed\": see message.",
+            "enum": [
+              "ok",
+              "login",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "state"
         ],
         "type": "object"
       },
@@ -3301,6 +3489,292 @@
         ]
       },
       "x-feature": "invite_links"
+    },
+    "/api/account/proxy": {
+      "post": {
+        "description": "The login prefix of your library's proxy (EZproxy) and, optionally, its session cookie, which the Import screen fetches paywalled PDFs with. The cookie is sealed and never sent back.",
+        "operationId": "post_api_account_proxy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cookie": {
+                    "description": "The proxy's session cookie as name=value (several joined by ;). Empty keeps the one stored.",
+                    "maxLength": 4160,
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "login": {
+                    "description": "Your library's proxy login prefix, such as https://login.ezproxy.example.edu/login?url=. Empty: the server's.",
+                    "maxLength": 300,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyProxy"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Set your library proxy",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/account/proxy/clear": {
+      "post": {
+        "description": "Forget your proxy login prefix and its cookie. The Import screen then fetches open-access copies only.",
+        "operationId": "post_api_account_proxy_clear",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyProxy"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Forget your library proxy",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/account/proxy/cookie": {
+      "post": {
+        "description": "For the PRMA browser connector: the browser's cookies for your library proxy's domain, sent whenever they change, so the Import screen keeps fetching as you. Replaces only your own stored cookie; cookies of any other domain are refused.",
+        "operationId": "post_api_account_proxy_cookie",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cookies": {
+                    "description": "The browser's cookies for your proxy's domain. Others are refused.",
+                    "items": {
+                      "properties": {
+                        "domain": {
+                          "description": "The cookie's domain, as the browser holds it.",
+                          "maxLength": 255,
+                          "type": "string"
+                        },
+                        "name": {
+                          "maxLength": 128,
+                          "type": "string"
+                        },
+                        "value": {
+                          "maxLength": 4096,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "domain",
+                        "name",
+                        "value"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 50,
+                    "type": "array"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "login": {
+                    "description": "The login prefix the connector is set to. Used only when you have none, nor has the server.",
+                    "maxLength": 300,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cookies"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProxyCookieSync"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Keep your proxy cookie fresh",
+        "tags": [
+          "Account"
+        ],
+        "x-mcp-http": "The browser connector's; an agent never holds your proxy cookie."
+      }
+    },
+    "/api/account/proxy/test": {
+      "post": {
+        "description": "Opens a paywalled paper (doi:10.1038/nature14539) through your proxy with your stored cookie, and says whether the proxy let it through.",
+        "operationId": "post_api_account_proxy_test",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProxyTest"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Try your library proxy",
+        "tags": [
+          "Account"
+        ]
+      }
     },
     "/api/account/rename": {
       "post": {
@@ -11039,6 +11513,430 @@
         "summary": "Is the process up",
         "tags": [
           "Monitoring"
+        ]
+      }
+    },
+    "/api/import": {
+      "get": {
+        "description": "Your import's rows, newest last: each URL or PDF, what it turned out to be, and whether it was added.",
+        "operationId": "get_api_import",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "How your import is going",
+        "tags": [
+          "Import"
+        ]
+      }
+    },
+    "/api/import/cancel": {
+      "post": {
+        "description": "Stops after the row under way; the rows still waiting are marked cancelled. What was added stays.",
+        "operationId": "post_api_import_cancel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Stop your import",
+        "tags": [
+          "Import"
+        ]
+      }
+    },
+    "/api/import/clear": {
+      "post": {
+        "description": "Forgets a finished import's rows. The papers it added stay in your library.",
+        "operationId": "post_api_import_clear",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Clear your import's rows",
+        "tags": [
+          "Import"
+        ],
+        "x-mcp-http": "The page's tidy-up; GET /api/import shows the rows until a day after the job ends anyway."
+      }
+    },
+    "/api/import/pdf": {
+      "post": {
+        "description": "One piece of a PDF, starting at offset: chunk_bytes long (GET /api/import), but the last. When the last arrives the PDF is read for its DOI or title, looked up, and added to your library with the file.",
+        "operationId": "post_api_import_pdf",
+        "parameters": [
+          {
+            "description": "Your own id for this file, 16 to 32 hex digits, the same for each of its pieces.",
+            "in": "query",
+            "name": "upload",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The file's name.",
+            "in": "query",
+            "name": "filename",
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The whole file's size in bytes.",
+            "in": "query",
+            "name": "size",
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Where this piece starts: a multiple of chunk_bytes. 0 starts the file over.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "From GET /api/me. Browser sessions only.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPdfReply"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Send a PDF to import",
+        "tags": [
+          "Import"
+        ],
+        "x-mcp-http": "For the Import screen's file drop; an agent has no file to send."
+      }
+    },
+    "/api/import/retry": {
+      "post": {
+        "description": "Sends again the URLs whose rows ended as login (behind the proxy's sign-in) or failed: after you sign in to your library proxy again, say.",
+        "operationId": "post_api_import_retry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "states": {
+                    "description": "Which rows to send again: \"login\", \"failed\" or \"metadata\". Empty: login and failed.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 4,
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Retry the URLs that did not make it",
+        "tags": [
+          "Import"
+        ]
+      }
+    },
+    "/api/import/urls": {
+      "post": {
+        "description": "Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you already have is left alone. At most 200 at once. Runs in the background: GET /api/import says how it goes.",
+        "operationId": "post_api_import_urls",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "text": {
+                    "description": "URLs, DOIs or arXiv ids, one a line (or separated by spaces).",
+                    "maxLength": 400000,
+                    "type": "string"
+                  },
+                  "urls": {
+                    "description": "The same, as a list.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 200,
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Import papers by URL or DOI",
+        "tags": [
+          "Import"
         ]
       }
     },
@@ -21300,6 +22198,9 @@
     },
     {
       "name": "Google Sheets"
+    },
+    {
+      "name": "Import"
     },
     {
       "name": "Ingest"

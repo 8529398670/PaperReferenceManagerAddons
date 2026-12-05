@@ -108,6 +108,10 @@
       "route": "GET /api/summaries/rollup.xlsx"
     },
     {
+      "reason": "The browser connector's; an agent never holds your proxy cookie.",
+      "route": "POST /api/account/proxy/cookie"
+    },
+    {
       "reason": "Manages API keys, which no MCP tool does.",
       "route": "POST /api/admin/keys/{key_id}/revoke"
     },
@@ -118,6 +122,14 @@
     {
       "reason": "A file to download, made from the rows sent.",
       "route": "POST /api/export/xlsx"
+    },
+    {
+      "reason": "The page's tidy-up; GET /api/import shows the rows until a day after the job ends anyway.",
+      "route": "POST /api/import/clear"
+    },
+    {
+      "reason": "For the Import screen's file drop; an agent has no file to send.",
+      "route": "POST /api/import/pdf"
     },
     {
       "reason": "For the Zotero plugin, which sends a paper's Zotero JSON and files; an agent has neither.",
@@ -1988,6 +2000,24 @@
     {
       "adminOnly": false,
       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Stop your import"
+      },
+      "description": "Stops after the row under way; the rows still waiting are marked cancelled. What was added stays.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "cancel_import",
+      "route": "POST /api/import/cancel",
+      "title": "Stop your import"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
         "destructiveHint": true,
         "openWorldHint": false,
         "readOnlyHint": false,
@@ -2927,6 +2957,56 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Import papers by URL or DOI"
+      },
+      "description": "Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you already have is left alone. At most 200 at once. Runs in the background: GET /api/import says how it goes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "description": "URLs, DOIs or arXiv ids, one a line (or separated by spaces).",
+            "maxLength": 400000,
+            "type": "string"
+          },
+          "urls": {
+            "description": "The same, as a list.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "name": "import_papers",
+      "route": "POST /api/import/urls",
+      "title": "Import papers by URL or DOI"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "How your import is going"
+      },
+      "description": "Your import's rows, newest last: each URL or PDF, what it turned out to be, and whether it was added.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "import_status",
+      "route": "GET /api/import",
+      "title": "How your import is going"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Name one of your devices"
       },
       "description": "Give one of your devices a name (at most 80 characters; empty clears it). expect, when given, is the name you think it has now.",
@@ -3786,6 +3866,33 @@
       "name": "retry_content",
       "route": "POST /api/papers/retry",
       "title": "Try a failed stage again"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Retry the URLs that did not make it"
+      },
+      "description": "Sends again the URLs whose rows ended as login (behind the proxy's sign-in) or failed: after you sign in to your library proxy again, say.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "states": {
+            "description": "Which rows to send again: \"login\", \"failed\" or \"metadata\". Empty: login and failed.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "name": "retry_import",
+      "route": "POST /api/import/retry",
+      "title": "Retry the URLs that did not make it"
     },
     {
       "adminOnly": false,

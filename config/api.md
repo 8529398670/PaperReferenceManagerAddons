@@ -20,6 +20,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Crawl](#crawl)
 - [Figures](#figures)
 - [Google Sheets](#google-sheets)
+- [Import](#import)
 - [Ingest](#ingest)
 - [Library](#library)
 - [Lists](#lists)
@@ -65,6 +66,10 @@ An error reply is a JSON object whose `error` says what went wrong.
 | POST | [`/api/account/login-link`](#post-apiaccountlogin-link) | A login link for yourself | browser session or API key, anyone signed in |
 | POST | [`/api/account/login-link/cancel`](#post-apiaccountlogin-linkcancel) | Stop your own login link working | browser session or API key, anyone signed in |
 | POST | [`/api/account/pin`](#post-apiaccountpin) | Set or clear your PIN | browser session only, anyone signed in |
+| POST | [`/api/account/proxy`](#post-apiaccountproxy) | Set your library proxy | browser session only, anyone signed in |
+| POST | [`/api/account/proxy/clear`](#post-apiaccountproxyclear) | Forget your library proxy | browser session only, anyone signed in |
+| POST | [`/api/account/proxy/cookie`](#post-apiaccountproxycookie) | Keep your proxy cookie fresh | browser session or API key, anyone signed in |
+| POST | [`/api/account/proxy/test`](#post-apiaccountproxytest) | Try your library proxy | browser session only, anyone signed in |
 | POST | [`/api/account/rename`](#post-apiaccountrename) | Rename your account | browser session or API key, anyone signed in |
 | GET | [`/api/account/sessions`](#get-apiaccountsessions) | Your signed-in devices | browser session or API key, anyone signed in |
 | POST | [`/api/account/sessions/revoke-others`](#post-apiaccountsessionsrevoke-others) | Sign out every other device | browser session or API key, anyone signed in |
@@ -250,6 +255,98 @@ Set or clear your PIN
 |---|---|---|---|---|
 | `has_pin` | boolean | yes |  |  |
 | `ok` | boolean | yes |  |  |
+
+### POST /api/account/proxy
+
+Set your library proxy
+
+The login prefix of your library's proxy (EZproxy) and, optionally, its session cookie, which the Import screen fetches paywalled PDFs with. The cookie is sealed and never sent back.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `cookie` | string | no | at most 4160 characters | The proxy's session cookie as name=value (several joined by ;). Empty keeps the one stored. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `login` | string | no | at most 300 characters | Your library's proxy login prefix, such as https://login.ezproxy.example.edu/login?url=. Empty: the server's. |
+
+**Reply 200**: Success
+
+[`MyProxy`](#myproxy).
+
+### POST /api/account/proxy/clear
+
+Forget your library proxy
+
+Forget your proxy login prefix and its cookie. The Import screen then fetches open-access copies only.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`MyProxy`](#myproxy).
+
+### POST /api/account/proxy/cookie
+
+Keep your proxy cookie fresh
+
+For the PRMA browser connector: the browser's cookies for your library proxy's domain, sent whenever they change, so the Import screen keeps fetching as you. Replaces only your own stored cookie; cookies of any other domain are refused.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: The browser connector's; an agent never holds your proxy cookie. |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `cookies` | array of object | yes |  | The browser's cookies for your proxy's domain. Others are refused. |
+| `cookies[].domain` | string | yes | at most 255 characters | The cookie's domain, as the browser holds it. |
+| `cookies[].name` | string | yes | at most 128 characters |  |
+| `cookies[].value` | string | yes | at most 4096 characters |  |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `login` | string | no | at most 300 characters | The login prefix the connector is set to. Used only when you have none, nor has the server. |
+
+**Reply 200**: Success
+
+[`ProxyCookieSync`](#proxycookiesync).
+
+### POST /api/account/proxy/test
+
+Try your library proxy
+
+Opens a paywalled paper (doi:10.1038/nature14539) through your proxy with your stored cookie, and says whether the proxy let it through.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`ProxyTest`](#proxytest).
 
 ### POST /api/account/rename
 
@@ -3661,6 +3758,154 @@ Switch a list's Google Sheet mirror off, one-way or two-way; sync now; or overwr
 
 [`SheetMirror`](#sheetmirror).
 
+## Import
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/import`](#get-apiimport) | How your import is going | browser session or API key, anyone signed in |
+| POST | [`/api/import/cancel`](#post-apiimportcancel) | Stop your import | browser session or API key, anyone signed in |
+| POST | [`/api/import/clear`](#post-apiimportclear) | Clear your import's rows | browser session or API key, anyone signed in |
+| POST | [`/api/import/pdf`](#post-apiimportpdf) | Send a PDF to import | browser session or API key, anyone signed in |
+| POST | [`/api/import/retry`](#post-apiimportretry) | Retry the URLs that did not make it | browser session or API key, anyone signed in |
+| POST | [`/api/import/urls`](#post-apiimporturls) | Import papers by URL or DOI | browser session or API key, anyone signed in |
+
+### GET /api/import
+
+How your import is going
+
+Your import's rows, newest last: each URL or PDF, what it turned out to be, and whether it was added.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`import_status`](mcp.md#import_status) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+[`ImportStatus`](#importstatus).
+
+### POST /api/import/cancel
+
+Stop your import
+
+Stops after the row under way; the rows still waiting are marked cancelled. What was added stays.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`cancel_import`](mcp.md#cancel_import) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`ImportStatus`](#importstatus).
+
+### POST /api/import/clear
+
+Clear your import's rows
+
+Forgets a finished import's rows. The papers it added stay in your library.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: The page's tidy-up; GET /api/import shows the rows until a day after the job ends anyway. |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`ImportStatus`](#importstatus).
+
+### POST /api/import/pdf
+
+Send a PDF to import
+
+One piece of a PDF, starting at offset: chunk_bytes long (GET /api/import), but the last. When the last arrives the PDF is read for its DOI or title, looked up, and added to your library with the file.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: For the Import screen's file drop; an agent has no file to send. |
+| Errors | 400, 401, 403, 409, 413, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `upload` | query | string | no |  | Your own id for this file, 16 to 32 hex digits, the same for each of its pieces. |
+| `filename` | query | string | no | at most 255 characters | The file's name. |
+| `size` | query | integer | no | at least 1; default `1` | The whole file's size in bytes. |
+| `offset` | query | integer | no | at least 0 | Where this piece starts: a multiple of chunk_bytes. 0 starts the file over. |
+| `X-CSRF-Token` | header | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Request body**
+
+Raw bytes, as `application/octet-stream`.
+
+**Reply 200**: Success
+
+[`ImportPdfReply`](#importpdfreply).
+
+### POST /api/import/retry
+
+Retry the URLs that did not make it
+
+Sends again the URLs whose rows ended as login (behind the proxy's sign-in) or failed: after you sign in to your library proxy again, say.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`retry_import`](mcp.md#retry_import) |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `states` | array of string | no |  | Which rows to send again: "login", "failed" or "metadata". Empty: login and failed. |
+
+**Reply 202**: Success
+
+[`ImportStatus`](#importstatus).
+
+### POST /api/import/urls
+
+Import papers by URL or DOI
+
+Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you already have is left alone. At most 200 at once. Runs in the background: GET /api/import says how it goes.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`import_papers`](mcp.md#import_papers) |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `text` | string | no | at most 400000 characters | URLs, DOIs or arXiv ids, one a line (or separated by spaces). |
+| `urls` | array of string | no |  | The same, as a list. |
+
+**Reply 202**: Success
+
+[`ImportStatus`](#importstatus).
+
 ## Ingest
 
 | Method | Path | Summary | Who may call |
@@ -6070,6 +6315,40 @@ The shapes the routes above refer to by name.
 | `names[].name` | string | yes |  |  |
 | `names[].target` | string | yes |  |  |
 
+### ImportPdfReply
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `done` | boolean | yes |  | The whole file arrived and is queued. |
+| `received` | integer | yes |  |  |
+
+### ImportRow
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `doi` | string | yes |  |  |
+| `id` | string | yes |  |  |
+| `input` | string | yes |  | The URL, DOI or arXiv id sent, or the PDF's file name. |
+| `key` | string | yes |  | The library paper's key: the one added, or the one already there. |
+| `kind` | string | yes |  | "url" or "pdf". |
+| `message` | string | yes |  |  |
+| `state` | string | yes |  | "queued", "working", "added" (with its PDF), "metadata" (stored, no PDF found), "exists" (already in the library), "login" (the PDF is behind your proxy's sign-in: not stored), "failed" or "cancelled". |
+| `title` | string | yes |  |  |
+| `via` | string | yes |  | Where the PDF came from: "arXiv", "open access", "proxy", "publisher" or "upload". Empty when none. |
+
+### ImportStatus
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `chunk_bytes` | integer | yes |  | How long each piece of a PDF sent to POST /api/import/pdf must be, all but the last. |
+| `counts` | map of integer | yes |  | Rows by state. |
+| `finished_at` | number | yes |  | Unix seconds. 0 while it runs. |
+| `id` | string | yes |  | The job's id. Empty when you have none. |
+| `proxy` | boolean | yes |  | Whether your library proxy has a cookie to fetch with (POST /api/account/proxy). |
+| `rows` | array of [`ImportRow`](#importrow) | yes |  |  |
+| `running` | boolean | yes |  |  |
+| `started_at` | number | yes |  |  |
+
 ### IngestFileReply
 
 | Field | Type | Required | Limits | Description |
@@ -6252,6 +6531,7 @@ One of these:
 | `mcp_url` | string | yes |  | Where to read the MCP reference: config/mcp.json in app.repo, or /api/mcp.json when there is no repo. Only with server.mcp on. |
 | `openapi_url` | string | yes |  | Where to read this API's reference: config/api.json in app.repo, or /api/api.json when there is no repo. |
 | `owner` | boolean | yes |  | Whether this is the owner's account: the same as is_owner, under portal contract v3's name. |
+| `proxy` | [`MyProxy`](#myproxy) | yes |  | Your library proxy, for fetching papers on the Import screen (see POST /api/account/proxy). |
 | `repo` | string | yes |  | app.repo without a trailing / or .git: where the source lives. Empty when it is not set. |
 | `role` | string | yes | one of `admin`, `user`, `viewer` | The effective role: never higher than an API key's own. A viewer may read, and change nothing. |
 | `shortcuts` | map of string | yes |  | The keyboard shortcuts you changed, by action. Mod is Cmd on a Mac and Ctrl elsewhere. |
@@ -6317,6 +6597,16 @@ One of these:
 | `server_source` | string | no |  | Where the server's library comes from (library.source): none, local, remote or native. |
 | `url` | string | yes |  | Your server's address. Empty when own is false. |
 
+### MyProxy
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `cookie_set` | boolean | yes |  | Whether a session cookie is stored. The cookie itself is never sent back. |
+| `cookie_set_at` | string | yes |  | When the cookie was stored (ISO 8601). Empty when none is. |
+| `login` | string | yes |  | The login prefix: your own, else one made from the server's proxy link. Empty: none. |
+| `own_login` | boolean | yes |  | Whether login is one you set, rather than the server's. |
+| `suffix` | string | yes |  | The proxy's domain, from the login prefix. |
+
 ### NewAPIKey
 
 | Field | Type | Required | Limits | Description |
@@ -6354,6 +6644,20 @@ One of these:
 | `id` | integer | yes |  |  |
 | `keys` | array of [`APIKey`](#apikey) | yes |  | Its live keys, newest first. |
 | `signs_in_owner` | boolean | yes |  | Whether it may sign you, the owner, in (owner_sign_in). |
+
+### ProxyCookieSync
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `changed` | boolean | yes |  | false when the stored cookie was already exactly this. |
+| `ok` | boolean | yes |  |  |
+
+### ProxyTest
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `message` | string | yes |  |  |
+| `state` | string | yes | one of `ok`, `login`, `failed` | "ok": a paywalled paper opened through your proxy. "login": the proxy asked you to sign in, so the cookie has run out or is tied to your browser. "failed": see message. |
 
 ### PruneResult
 

@@ -209,6 +209,10 @@ const App = {
     ReviewView.init();
     Searches.init();
     ResearchLog.init();
+    ImportPage.init();
+    ImportPapers.init( me );
+    AccountProxy.init( me );
+    ExportPage.init();
     Trash.init();
     SummariesView.init();
     loading.push( Keys.init( me ) );

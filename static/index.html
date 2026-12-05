@@ -82,7 +82,8 @@
           <a class="nav-link" href="/trash" data-nav="trash"><i class="bi bi-trash" aria-hidden="true"></i><span data-i18n="nav.trash"></span><span id="sidebar-trash-count" class="badge text-bg-light border ms-auto" hidden></span></a>
           <a class="nav-link" href="/missing" data-nav="missing"><i class="bi bi-search-heart" aria-hidden="true"></i><span data-i18n="nav.missing"></span></a>
           <a class="nav-link" href="/searches" data-nav="searches"><i class="bi bi-bookmark-star" aria-hidden="true"></i><span data-i18n="nav.searches"></span></a>
-          <a class="nav-link" href="/research-log" data-nav="research-log"><i class="bi bi-journal-check" aria-hidden="true"></i><span data-i18n="nav.research_log"></span></a>
+          <a class="nav-link" href="/import" data-nav="import"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i><span data-i18n="nav.import"></span></a>
+          <a class="nav-link" href="/export" data-nav="export"><i class="bi bi-box-arrow-up" aria-hidden="true"></i><span data-i18n="nav.export"></span></a>
           <a class="nav-link" href="/figures" data-nav="figures"><i class="bi bi-images" aria-hidden="true"></i><span data-i18n="nav.figures"></span></a>
           <a class="nav-link" href="/code" data-nav="code"><i class="bi bi-code-slash" aria-hidden="true"></i><span data-i18n="nav.code"></span></a>
           <a class="nav-link" href="/datasets" data-nav="datasets"><i class="bi bi-database" aria-hidden="true"></i><span data-i18n="nav.datasets"></span></a>
@@ -542,46 +543,186 @@
           </section>
         </section>
 
-        <!-- Which papers in a Markdown research log are not in the library.
-             static/js/research_log.js -->
-        <section class="view" data-view="research-log" data-path="/research-log" id="research-log-panel" hidden>
-          <h2 class="view-title visually-hidden" data-i18n="research_log.heading"></h2>
-          <form id="log-form" class="card">
-            <div class="card-body">
-              <p class="small text-body-secondary" data-i18n="research_log.help"></p>
-              <div class="row g-2 align-items-end">
-                <div class="col-12 col-md-6">
-                  <label for="log-file" class="form-label small mb-1" data-i18n="research_log.file"></label>
-                  <input id="log-file" class="form-control" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" />
-                </div>
-                <div class="col-12 col-md-auto">
-                  <div class="form-check form-switch mb-2">
-                    <input id="log-list-only" class="form-check-input" type="checkbox" role="switch" />
-                    <label for="log-list-only" class="form-check-label" data-i18n="research_log.list_only"></label>
-                  </div>
-                </div>
-                <div class="col-12">
-                  <label for="log-text" class="form-label small mb-1" data-i18n="research_log.paste"></label>
-                  <textarea id="log-text" class="form-control font-monospace small" rows="6" spellcheck="false" data-i18n-attr="placeholder:research_log.paste_placeholder"></textarea>
-                </div>
+        <!-- Everything that brings papers in: PDFs, URLs, a Zotero export, a research log.
+             static/js/import_page.js; the Zotero pane is static/js/library_transfer.js,
+             the Research log pane static/js/research_log.js. -->
+        <section class="view" data-view="import" data-path="/import" data-subpaths="/import" id="import-panel" hidden>
+          <h2 class="view-title visually-hidden" data-i18n="import_page.heading"></h2>
+          <p class="small text-body-secondary" data-i18n="import_page.help"></p>
+          <ul class="nav nav-pills mb-3" id="import-pills">
+            <li class="nav-item"><a class="nav-link active" href="/import/pdf" data-import-pill="pdf" data-i18n="import_page.pill_pdf"></a></li>
+            <li class="nav-item"><a class="nav-link" href="/import/urls" data-import-pill="urls" data-i18n="import_page.pill_urls"></a></li>
+            <li class="nav-item"><a class="nav-link" href="/import/zotero" data-import-pill="zotero" data-i18n="import_page.pill_zotero"></a></li>
+            <li class="nav-item"><a class="nav-link" href="/import/research-log" data-import-pill="research-log" data-i18n="import_page.pill_research_log"></a></li>
+          </ul>
+          <!-- PDFs and URLs: static/js/import_papers.js (app/routes/imports.py). -->
+          <div id="import-target-off" class="alert alert-warning small" role="status" hidden></div>
+          <div id="import-pdf-pane" data-import-pane="pdf">
+            <div class="card" data-write>
+              <div class="card-body">
+                <p class="small text-body-secondary" data-i18n="import_papers.pdf_help"></p>
+                <label id="import-drop" for="import-pdf-file" class="import-drop rounded-3 p-4 d-flex flex-column align-items-center justify-content-center text-center gap-2">
+                  <i class="bi bi-file-earmark-arrow-up fs-1 text-body-secondary" aria-hidden="true"></i>
+                  <span data-i18n="import_papers.pdf_drop"></span>
+                  <span class="btn btn-outline-primary btn-sm" data-i18n="import_papers.pdf_choose"></span>
+                </label>
+                <input id="import-pdf-file" class="visually-hidden" type="file" accept="application/pdf,.pdf" multiple />
+                <p id="import-pdf-state" class="small mt-2 mb-0" role="status"></p>
               </div>
             </div>
-            <div class="card-footer d-flex flex-wrap gap-2 align-items-center">
-              <button id="log-check" type="submit" class="btn btn-primary" data-i18n="research_log.check"></button>
-              <button id="log-download" type="button" class="btn btn-outline-secondary" hidden><i class="bi bi-download" aria-hidden="true"></i> <span data-i18n="research_log.download"></span></button>
-              <span id="log-summary" class="small text-body-secondary ms-md-auto"></span>
+          </div>
+          <div id="import-urls-pane" data-import-pane="urls" hidden>
+            <form id="import-urls-form" class="card" data-write>
+              <div class="card-body">
+                <p class="small text-body-secondary" data-i18n="import_papers.urls_help"></p>
+                <label for="import-urls-text" class="form-label small mb-1" data-i18n="import_papers.urls_label"></label>
+                <textarea id="import-urls-text" class="form-control font-monospace small" rows="6" spellcheck="false" data-i18n-attr="placeholder:import_papers.urls_placeholder"></textarea>
+                <p id="import-proxy-state" class="small mt-2 mb-0"></p>
+              </div>
+              <div class="card-footer d-flex flex-wrap gap-2 align-items-center">
+                <button id="import-urls-go" type="submit" class="btn btn-primary"><i class="bi bi-cloud-download" aria-hidden="true"></i> <span data-i18n="import_papers.urls_go"></span></button>
+              </div>
+            </form>
+          </div>
+          <div id="import-zotero-pane" data-import-pane="zotero" hidden>
+            <div class="card">
+              <div class="card-body">
+                <section aria-labelledby="zotero-import-heading">
+                  <h4 id="zotero-import-heading" class="h5 card-title" data-i18n="zotero.import_heading"></h4>
+                  <p id="zotero-import-off" class="text-body-secondary small" hidden></p>
+                  <div id="zotero-import">
+                    <p class="form-text" data-i18n="zotero.import_help"></p>
+                    <div class="d-flex flex-wrap gap-2 align-items-end">
+                      <div class="flex-grow-1">
+                        <label for="zotero-file" class="form-label" data-i18n="zotero.file"></label>
+                        <input id="zotero-file" class="form-control" type="file" accept=".zip,.rdf,application/zip" />
+                      </div>
+                      <button id="zotero-check" type="button" class="btn btn-outline-primary" data-i18n="zotero.check"></button>
+                    </div>
+                    <div id="zotero-progress" class="mt-3" hidden>
+                      <div class="progress" role="progressbar" data-i18n-attr="aria-label:zotero.progress_label"><div id="zotero-progress-bar" class="progress-bar"></div></div>
+                    </div>
+                    <p id="zotero-state" class="small mt-2 mb-0" role="status"></p>
+                    <ul id="zotero-report" class="small mt-2 mb-0" hidden></ul>
+                    <div class="d-flex gap-2 mt-3">
+                      <button id="zotero-apply" type="button" class="btn btn-primary" hidden data-i18n="zotero.apply"></button>
+                      <button id="zotero-discard" type="button" class="btn btn-outline-secondary" hidden data-i18n="zotero.discard"></button>
+                    </div>
+                  </div>
+                </section>
+              </div>
             </div>
-          </form>
-          <section class="card mt-3" id="log-results-card" hidden>
-            <div class="card-header">
-              <ul class="nav nav-tabs card-header-tabs">
-                <li class="nav-item"><a class="nav-link active" href="/research-log" data-log-tab="missing"><span data-i18n="research_log.tab_missing"></span> <span class="badge text-bg-light border"></span></a></li>
-                <li class="nav-item"><a class="nav-link" href="/research-log" data-log-tab="recovered"><span data-i18n="research_log.tab_recovered"></span> <span class="badge text-bg-light border"></span></a></li>
-                <li class="nav-item"><a class="nav-link" href="/research-log" data-log-tab="all"><span data-i18n="research_log.tab_all"></span> <span class="badge text-bg-light border"></span></a></li>
-              </ul>
+          </div>
+          <section class="card mt-3" id="import-results-card" hidden>
+            <div class="card-header d-flex flex-wrap gap-2 align-items-center">
+              <span id="import-summary" class="small" role="status"></span>
+              <div class="ms-auto d-flex flex-wrap gap-2" data-write>
+                <button id="import-retry" type="button" class="btn btn-outline-primary btn-sm" hidden><i class="bi bi-arrow-repeat" aria-hidden="true"></i> <span data-i18n="import_papers.retry"></span></button>
+                <button id="import-cancel" type="button" class="btn btn-outline-danger btn-sm" hidden data-i18n="import_papers.cancel"></button>
+                <button id="import-clear" type="button" class="btn btn-outline-secondary btn-sm" hidden data-i18n="import_papers.clear"></button>
+              </div>
             </div>
-            <div id="log-results"></div>
+            <div id="import-results"></div>
           </section>
+          <div id="import-research-log-pane" data-import-pane="research-log" hidden>
+              <form id="log-form" class="card">
+                <div class="card-body">
+                  <p class="small text-body-secondary" data-i18n="research_log.help"></p>
+                  <div class="row g-2 align-items-end">
+                    <div class="col-12 col-md-6">
+                      <label for="log-file" class="form-label small mb-1" data-i18n="research_log.file"></label>
+                      <input id="log-file" class="form-control" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" />
+                    </div>
+                    <div class="col-12 col-md-auto">
+                      <div class="form-check form-switch mb-2">
+                        <input id="log-list-only" class="form-check-input" type="checkbox" role="switch" />
+                        <label for="log-list-only" class="form-check-label" data-i18n="research_log.list_only"></label>
+                      </div>
+                    </div>
+                    <div class="col-12">
+                      <label for="log-text" class="form-label small mb-1" data-i18n="research_log.paste"></label>
+                      <textarea id="log-text" class="form-control font-monospace small" rows="6" spellcheck="false" data-i18n-attr="placeholder:research_log.paste_placeholder"></textarea>
+                    </div>
+                  </div>
+                </div>
+                <div class="card-footer d-flex flex-wrap gap-2 align-items-center">
+                  <button id="log-check" type="submit" class="btn btn-primary" data-i18n="research_log.check"></button>
+                  <button id="log-download" type="button" class="btn btn-outline-secondary" hidden><i class="bi bi-download" aria-hidden="true"></i> <span data-i18n="research_log.download"></span></button>
+                  <span id="log-summary" class="small text-body-secondary ms-md-auto"></span>
+                </div>
+              </form>
+              <section class="card mt-3" id="log-results-card" hidden>
+                <div class="card-header">
+                  <ul class="nav nav-tabs card-header-tabs">
+                    <li class="nav-item"><a class="nav-link active" href="/import/research-log" data-log-tab="missing"><span data-i18n="research_log.tab_missing"></span> <span class="badge text-bg-light border"></span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="/import/research-log" data-log-tab="recovered"><span data-i18n="research_log.tab_recovered"></span> <span class="badge text-bg-light border"></span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="/import/research-log" data-log-tab="all"><span data-i18n="research_log.tab_all"></span> <span class="badge text-bg-light border"></span></a></li>
+                  </ul>
+                </div>
+                <div id="log-results"></div>
+              </section>
+          </div>
+        </section>
+
+        <!-- Everything that takes papers out (static/js/export_page.js; the Zotero card is static/js/library_transfer.js). -->
+        <section class="view" data-view="export" data-path="/export" id="export-panel" hidden>
+          <h2 class="view-title visually-hidden" data-i18n="export_page.heading"></h2>
+          <p class="small text-body-secondary" data-i18n="export_page.help"></p>
+          <div class="card mb-3">
+            <div class="card-body">
+                <section aria-labelledby="zotero-export-heading">
+                  <h4 id="zotero-export-heading" class="h5 card-title" data-i18n="zotero.export_heading"></h4>
+                  <p id="zotero-export-off" class="text-body-secondary small" hidden data-i18n="zotero.export_off"></p>
+                  <div id="zotero-export" class="row g-2 align-items-end">
+                    <div class="col-md">
+                      <label for="zotero-scope" class="form-label" data-i18n="zotero.scope"></label>
+                      <select id="zotero-scope" class="form-select"></select>
+                    </div>
+                    <div class="col-md">
+                      <label for="zotero-format" class="form-label" data-i18n="zotero.format"></label>
+                      <select id="zotero-format" class="form-select">
+                        <option value="zip" data-i18n="zotero.format_zip"></option>
+                        <option value="bib" data-i18n="zotero.format_bib"></option>
+                        <option value="json" data-i18n="zotero.format_json"></option>
+                      </select>
+                    </div>
+                    <div class="col-md-auto">
+                      <a id="zotero-download" class="btn btn-primary" href="#" download>
+                        <i class="bi bi-download" aria-hidden="true"></i> <span data-i18n="zotero.download"></span>
+                      </a>
+                    </div>
+                    <p id="zotero-export-help" class="form-text mb-0"></p>
+                  </div>
+                </section>
+            </div>
+          </div>
+          <div class="card mb-3">
+            <div class="card-body d-flex flex-wrap gap-3 align-items-center">
+              <div class="flex-grow-1">
+                <h3 class="h5 card-title" data-i18n="export_page.lists_title"></h3>
+                <p class="mb-0 small text-body-secondary" data-i18n="export_page.lists_help"></p>
+              </div>
+              <button id="export-lists-zip" type="button" class="btn btn-primary"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i> <span data-i18n="export_page.lists_button"></span></button>
+            </div>
+          </div>
+          <div class="card mb-3">
+            <div class="card-body d-flex flex-wrap gap-3 align-items-center">
+              <div class="flex-grow-1">
+                <h3 class="h5 card-title" data-i18n="export_page.missing_title"></h3>
+                <p class="mb-0 small text-body-secondary" data-i18n="export_page.missing_help"></p>
+              </div>
+              <a id="export-missing" class="btn btn-primary" href="/api/missing/export.xlsx" download><i class="bi bi-download" aria-hidden="true"></i> <span data-i18n="export_page.missing_button"></span></a>
+            </div>
+          </div>
+          <div class="card mb-3">
+            <div class="card-body d-flex flex-wrap gap-3 align-items-center">
+              <div class="flex-grow-1">
+                <h3 class="h5 card-title" data-i18n="export_page.rules_title"></h3>
+                <p class="mb-0 small text-body-secondary" data-i18n="export_page.rules_help"></p>
+              </div>
+              <a id="export-rules" class="btn btn-primary" href="/api/review/setups/default/export" download="review.yaml"><i class="bi bi-download" aria-hidden="true"></i> <span data-i18n="export_page.rules_button"></span></a>
+            </div>
+          </div>
         </section>
 
         <!-- LLM summaries: the queue, and one section's summaries rolled up.
@@ -1168,9 +1309,15 @@
                 <button id="list-export-all" data-i18n-attr="title:lists.export_all" type="button" class="btn btn-outline-secondary btn-sm">
                   <i class="bi bi-file-earmark-zip" aria-hidden="true"></i> <span data-i18n="lists.export_all"></span>
                 </button>
-                <button id="zotero-open" data-i18n-attr="title:zotero.open" type="button" class="btn btn-outline-secondary btn-sm">
-                  <i class="bi bi-arrow-left-right" aria-hidden="true"></i> <span data-i18n="zotero.open"></span>
-                </button>
+                <div class="dropdown">
+                  <button id="zotero-open" data-i18n-attr="title:zotero.open" type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-arrow-left-right" aria-hidden="true"></i> <span data-i18n="zotero.open"></span>
+                  </button>
+                  <ul class="dropdown-menu">
+                    <li><a class="dropdown-item" href="/import/zotero" data-i18n="zotero.import_link"></a></li>
+                    <li><a class="dropdown-item" href="/export" data-i18n="zotero.export_link"></a></li>
+                  </ul>
+                </div>
                 <span id="list-count" class="text-body-secondary small"></span>
                 <span id="list-state" class="ms-auto small text-body-secondary" role="status"></span>
               </div>
@@ -1381,68 +1528,6 @@
           </div>
         </div>
 
-        <!-- Moving the library to and from Zotero (library_transfer.js). -->
-        <div class="modal fade" id="zotero-dialog" tabindex="-1" aria-labelledby="zotero-heading" aria-hidden="true">
-          <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-              <div class="modal-header">
-                <h3 class="modal-title h5" id="zotero-heading" data-i18n="zotero.heading"></h3>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" data-i18n-attr="aria-label:nav.close"></button>
-              </div>
-              <div class="modal-body">
-                <section aria-labelledby="zotero-export-heading">
-                  <h4 id="zotero-export-heading" class="h6" data-i18n="zotero.export_heading"></h4>
-                  <p id="zotero-export-off" class="text-body-secondary small" hidden data-i18n="zotero.export_off"></p>
-                  <div id="zotero-export" class="row g-2 align-items-end">
-                    <div class="col-md">
-                      <label for="zotero-scope" class="form-label" data-i18n="zotero.scope"></label>
-                      <select id="zotero-scope" class="form-select"></select>
-                    </div>
-                    <div class="col-md">
-                      <label for="zotero-format" class="form-label" data-i18n="zotero.format"></label>
-                      <select id="zotero-format" class="form-select">
-                        <option value="zip" data-i18n="zotero.format_zip"></option>
-                        <option value="bib" data-i18n="zotero.format_bib"></option>
-                        <option value="json" data-i18n="zotero.format_json"></option>
-                      </select>
-                    </div>
-                    <div class="col-md-auto">
-                      <a id="zotero-download" class="btn btn-primary" href="#" download>
-                        <i class="bi bi-download" aria-hidden="true"></i> <span data-i18n="zotero.download"></span>
-                      </a>
-                    </div>
-                    <p id="zotero-export-help" class="form-text mb-0"></p>
-                  </div>
-                </section>
-                <hr />
-                <section aria-labelledby="zotero-import-heading">
-                  <h4 id="zotero-import-heading" class="h6" data-i18n="zotero.import_heading"></h4>
-                  <p id="zotero-import-off" class="text-body-secondary small" hidden></p>
-                  <div id="zotero-import">
-                    <p class="form-text" data-i18n="zotero.import_help"></p>
-                    <div class="d-flex flex-wrap gap-2 align-items-end">
-                      <div class="flex-grow-1">
-                        <label for="zotero-file" class="form-label" data-i18n="zotero.file"></label>
-                        <input id="zotero-file" class="form-control" type="file" accept=".zip,.rdf,application/zip" />
-                      </div>
-                      <button id="zotero-check" type="button" class="btn btn-outline-primary" data-i18n="zotero.check"></button>
-                    </div>
-                    <div id="zotero-progress" class="mt-3" hidden>
-                      <div class="progress" role="progressbar" data-i18n-attr="aria-label:zotero.progress_label"><div id="zotero-progress-bar" class="progress-bar"></div></div>
-                    </div>
-                    <p id="zotero-state" class="small mt-2 mb-0" role="status"></p>
-                    <ul id="zotero-report" class="small mt-2 mb-0" hidden></ul>
-                    <div class="d-flex gap-2 mt-3">
-                      <button id="zotero-apply" type="button" class="btn btn-primary" hidden data-i18n="zotero.apply"></button>
-                      <button id="zotero-discard" type="button" class="btn btn-outline-secondary" hidden data-i18n="zotero.discard"></button>
-                    </div>
-                  </div>
-                </section>
-              </div>
-            </div>
-          </div>
-        </div>
-
         <!-- What to summarise, from a list's selection or the Paper screen (summaries.js). -->
         <div class="modal fade" id="summarize-dialog" tabindex="-1" aria-labelledby="summarize-heading" aria-hidden="true">
           <div class="modal-dialog">
@@ -1565,6 +1650,35 @@
                 <div class="col-12">
                   <button type="submit" id="account-library-save" class="btn btn-primary" data-i18n="account.library_save_button"></button>
                 </div>
+              </form>
+            </div>
+          </section>
+
+          <!-- Your library proxy (EZproxy), which the Import screen fetches
+               paywalled PDFs through (static/js/account_proxy.js). -->
+          <section class="card" id="account-proxy-panel" data-path="/account/proxy" data-write>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="account.proxy_heading"></h3>
+              <p class="text-body-secondary" data-i18n="account.proxy_description"></p>
+              <p id="account-proxy-status" class="small mb-3"></p>
+              <form id="account-proxy-form" class="row g-3" autocomplete="off">
+                <div class="col-12">
+                  <label for="account-proxy-login" class="form-label" data-i18n="account.proxy_login_label"></label>
+                  <input id="account-proxy-login" class="form-control" type="url" maxlength="300" spellcheck="false" />
+                  <div class="form-text" data-i18n="account.proxy_login_help"></div>
+                </div>
+                <div class="col-12">
+                  <label for="account-proxy-cookie" class="form-label" data-i18n="account.proxy_cookie_label"></label>
+                  <input id="account-proxy-cookie" class="form-control font-monospace" type="password" maxlength="4200" spellcheck="false"
+                         autocomplete="new-password" data-i18n-attr="placeholder:account.proxy_cookie_placeholder" />
+                  <div class="form-text" data-i18n="account.proxy_cookie_help"></div>
+                </div>
+                <div class="col-12 d-flex flex-wrap gap-2">
+                  <button type="submit" id="account-proxy-save" class="btn btn-primary" data-i18n="account.proxy_save"></button>
+                  <button type="button" id="account-proxy-test" class="btn btn-outline-secondary" data-i18n="account.proxy_test"></button>
+                  <button type="button" id="account-proxy-clear" class="btn btn-outline-danger" data-i18n="account.proxy_clear"></button>
+                </div>
+                <p id="account-proxy-result" class="col-12 small mb-0" role="status"></p>
               </form>
             </div>
           </section>
@@ -2617,6 +2731,10 @@
   <script src="/js/summaries.js"></script>
   <script src="/js/library.js"></script>
   <script src="/js/library_transfer.js"></script>
+  <script src="/js/import_page.js"></script>
+  <script src="/js/import_papers.js"></script>
+  <script src="/js/account_proxy.js"></script>
+  <script src="/js/export_page.js"></script>
   <script src="/js/board_view.js"></script>
   <script src="/js/board_columns.js"></script>
   <script src="/js/lists.js"></script>

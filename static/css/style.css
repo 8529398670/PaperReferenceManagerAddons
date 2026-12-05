@@ -1292,3 +1292,18 @@ body.data-table-dragging, body.data-table-dragging * { cursor: col-resize !impor
 .sidebar-lists-slot #list-menu::after { margin-left: auto; }
 .sidebar-lists-slot #list-state { margin-left: 0 !important; }
 #lists-bar-card #list-new-form:first-child { margin-top: 0 !important; }
+
+/* The Import screen's PDF drop zone (static/js/import_papers.js). */
+.import-drop {
+  border: 2px dashed var(--bs-border-color);
+  cursor: pointer;
+  min-height: 10rem;
+}
+.import-drop.is-over {
+  border-color: var(--bs-primary);
+  background: var(--bs-primary-bg-subtle);
+}
+.import-drop.is-off {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

@@ -1,4 +1,4 @@
-// The Research log screen: which papers in a Markdown research log are not in
+// The Research log pane of the Import screen (/import/research-log): which papers in a Markdown research log are not in
 // the library (the old `prma check-missing-file`). Paste the log or pick the
 // .md; the server lifts each paper's title and DOI out of it and checks each
 // the way the userscripts' /exists does (app/extras/logcheck.py).
@@ -13,7 +13,6 @@ const ResearchLog = {
   name: "research log",
 
   init() {
-    Dom.show( Dom.get( "research-log-panel" ) , true );
     Dom.get( "log-file" ).addEventListener( "change" , () => this.readFile() );
     Dom.onSubmit( Dom.get( "log-form" ) , ( event ) => {
       event.preventDefault();
@@ -72,7 +71,7 @@ const ResearchLog = {
       .replace( "{recovered}" , ( a.recovered || 0 ).toLocaleString() ) );
     Dom.show( Dom.get( "log-download" ) , !listOnly );
     Dom.show( Dom.get( "log-results-card" ) , true );
-    Nav.summary( "research-log" , Dom.get( "log-summary" ).textContent );
+    Nav.summary( "import" , Dom.get( "log-summary" ).textContent );
     this.draw();
   },
 

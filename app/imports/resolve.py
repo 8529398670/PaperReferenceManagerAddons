@@ -1,0 +1,468 @@
+"""One URL, DOI or dropped PDF -> a paper in the library, with its PDF when
+one can be had.
+
+A URL is first made the publisher's own (proxy.to_proper: a link copied
+through EZproxy), then its DOI or arXiv id is read off it; when it carries
+neither, its page is fetched for the citation_* tags publishers write for
+Google Scholar. OpenAlex then gives the metadata, the same lookup the content
+pipeline makes (app/content/openalex.py).
+
+The PDF is looked for in order, first found wins:
+  1. arXiv's own PDF, for an arXiv paper;
+  2. the open-access copy OpenAlex knows of;
+  3. the pasted page itself, through the person's proxy when they have one;
+  4. the DOI's landing page, through the proxy when they have one.
+A page that is HTML is read for its citation_pdf_url and that is tried once.
+Only a body that starts %PDF- counts.
+
+A paper the library already has (Catalogue.match: DOI, else title) is left
+alone. One whose PDF sits behind a proxy sign-in that has run out is not
+stored, so it can be retried once the person signs in again; one with no PDF
+anywhere is stored with its metadata alone.
+
+Items are Zotero's JSON, stored through app/library/ingest.py like the Zotero
+plugin's, so nothing here writes a library directly.
+"""
+from __future__ import annotations
+
+import re
+import secrets
+import tempfile
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+from urllib.parse import urljoin, urlparse
+
+from app.content import links
+from app.content import openalex
+from app.extras.logcheck import doi_in
+from app.imports import pdfmeta, proxy
+from app.imports.fetch import MAX_PDF_BYTES, FetchError, Fetcher, Page
+from app.library import ingest
+
+ZOTERO_KEY_CHARS = "23456789ABCDEFGHIJKLMNPQRSTUVWXYZ"
+ARXIV_URL_RE = re.compile(r"arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5}|[a-z][a-z.\-]+/\d{7})(?:v\d+)?", re.IGNORECASE)
+ARXIV_ID_RE = re.compile(r"^(?:arxiv:)?\s*(\d{4}\.\d{4,5}|[a-z][a-z.\-]+/\d{7})(?:v\d+)?$", re.IGNORECASE)
+ARXIV_DOI_RE = re.compile(r"^10\.48550/arxiv\.(.+)$", re.IGNORECASE)
+PREPRINT_PREFIXES = {"10.1101": "bioRxiv", "10.31234": "PsyArXiv", "10.21203": "Research Square", "10.20944": "Preprints",
+                     "10.48550": "arXiv", "10.31219": "OSF Preprints", "10.2139": "SSRN"}
+PDF_ACCEPT = "application/pdf,text/html;q=0.8,*/*;q=0.5"
+MAX_TITLE = 1000
+
+# What a row ends as.
+ADDED = "added"          # stored with its PDF
+METADATA = "metadata"    # stored without a PDF: none could be found
+EXISTS = "exists"        # the library has it already
+LOGIN = "login"          # its PDF is behind the proxy's sign-in: not stored
+FAILED = "failed"
+
+
+def new_key() -> str:
+    return "".join(secrets.choice(ZOTERO_KEY_CHARS) for _ in range(8))
+
+
+def arxiv_of(value: str) -> str:
+    """An arXiv id out of a URL, an "arXiv:" id or arXiv's DOI, or ""."""
+    value = (value or "").strip()
+    found = ARXIV_URL_RE.search(value) or ARXIV_ID_RE.match(value)
+    if found:
+        return found.group(1)
+    doi = ARXIV_DOI_RE.match(value)
+    return doi.group(1) if doi else ""
+
+
+def bare_doi(value: str) -> str:
+    """A DOI typed or pasted on its own ("10.1/x", "doi:10.1/x"), or ""."""
+    value = (value or "").strip()
+    if value.lower().startswith("doi:"):
+        value = value[4:].strip()
+    return doi_in(value) if value.startswith("10.") else ""
+
+
+# -- the citation_* tags ---------------------------------------------------------------
+
+
+def parse_meta(body: bytes, base: str) -> dict[str, Any]:
+    """What a landing page's citation_* (and dc.*) tags say: title, doi,
+    pdf_url, authors, journal, date, volume, issue, pages, abstract."""
+    try:
+        from lxml import html as lhtml
+
+        tree = lhtml.fromstring(body[:2_000_000])
+    except Exception:  # noqa: BLE001 - not HTML after all
+        return {}
+    tags: dict[str, list[str]] = {}
+    for node in tree.iter("meta"):
+        name = str(node.get("name") or node.get("property") or "").strip().lower()
+        content = " ".join(str(node.get("content") or "").split())
+        if name and content:
+            tags.setdefault(name, []).append(content)
+
+    def first(*names: str) -> str:
+        for name in names:
+            if tags.get(name):
+                return tags[name][0]
+        return ""
+
+    pdf_url = first("citation_pdf_url")
+    doi = first("citation_doi", "dc.identifier", "prism.doi", "bepress_citation_doi")
+    first_page, last_page = first("citation_firstpage"), first("citation_lastpage")
+    return {
+        "title": first("citation_title", "dc.title", "og:title")[:MAX_TITLE],
+        "doi": doi_in(doi) if doi else "",
+        "pdf_url": urljoin(base, pdf_url) if pdf_url else "",
+        "authors": tags.get("citation_author") or tags.get("dc.creator") or [],
+        "journal": first("citation_journal_title", "citation_conference_title", "prism.publicationname"),
+        "date": first("citation_publication_date", "citation_date", "citation_online_date", "dc.date"),
+        "volume": first("citation_volume"),
+        "issue": first("citation_issue"),
+        "pages": f"{first_page}-{last_page}" if first_page and last_page else first_page,
+        "abstract": first("citation_abstract", "dc.description", "description")[:20000],
+    }
+
+
+# -- Zotero's JSON ------------------------------------------------------------------------
+
+
+def _creator(name: str) -> dict[str, str]:
+    name = " ".join((name or "").split())
+    if "," in name:
+        last, first = (part.strip() for part in name.split(",", 1))
+    else:
+        first, _, last = name.rpartition(" ")
+    if not first:
+        return {"creatorType": "author", "name": last}
+    return {"creatorType": "author", "firstName": first, "lastName": last}
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def item_data(key: str, *, work: dict[str, Any] | None, meta: dict[str, Any], doi: str, arxiv: str, title: str,
+              url: str, source: str) -> dict[str, Any]:
+    """Zotero's JSON for the paper, from OpenAlex's work where there is one,
+    the page's tags otherwise."""
+    work = work or {}
+    location = (work.get("primary_location") or {}).get("source") or {}
+    biblio = work.get("biblio") or {}
+    authors = [str((a.get("author") or {}).get("display_name") or "") for a in work.get("authorships") or []]
+    authors = [a for a in authors if a] or list(meta.get("authors") or [])
+    first_page, last_page = biblio.get("first_page") or "", biblio.get("last_page") or ""
+    pages = f"{first_page}-{last_page}" if first_page and last_page and first_page != last_page else first_page
+    prefix = doi.split("/", 1)[0] if doi else ""
+    repository = "arXiv" if arxiv else PREPRINT_PREFIXES.get(prefix, "")
+    preprint = bool(arxiv) or work.get("type") == "preprint" or bool(repository)
+    now = _now()
+    data: dict[str, Any] = {
+        "key": key,
+        "itemType": "preprint" if preprint else "journalArticle",
+        "title": (work.get("title") or work.get("display_name") or meta.get("title") or title or "Untitled")[:MAX_TITLE],
+        "creators": [_creator(a) for a in authors[:200]],
+        "abstractNote": links.abstract_from_inverted(work.get("abstract_inverted_index")) or meta.get("abstract") or "",
+        "date": work.get("publication_date") or meta.get("date") or "",
+        "DOI": doi,
+        "url": url,
+        "accessDate": now,
+        "extra": f"Imported by PRMA from {source}"[:2000],
+        "tags": [],
+        "collections": [],
+        "relations": {},
+        "dateAdded": now,
+        "dateModified": now,
+    }
+    if preprint:
+        data["repository"] = location.get("display_name") or repository
+        if arxiv:
+            data["archiveID"] = f"arXiv:{arxiv}"
+    else:
+        data["publicationTitle"] = location.get("display_name") or meta.get("journal") or ""
+        data["volume"] = biblio.get("volume") or meta.get("volume") or ""
+        data["issue"] = biblio.get("issue") or meta.get("issue") or ""
+        data["pages"] = pages or meta.get("pages") or ""
+    return data
+
+
+def pdf_name(data: dict[str, Any]) -> str:
+    """Zotero's own way of naming the file: Author - Year - Title.pdf."""
+    creators = data.get("creators") or []
+    author = (creators[0].get("lastName") or creators[0].get("name") or "") if creators else ""
+    year = str(data.get("date") or "")[:4]
+    title = re.sub(r"[\\/:*?\"<>|\x00-\x1f]+", " ", str(data.get("title") or "paper"))
+    parts = [p for p in (author, year if year.isdigit() else "", " ".join(title.split())[:120]) if p]
+    return " - ".join(parts) + ".pdf"
+
+
+# -- the work of one row -------------------------------------------------------------------
+
+
+@dataclass
+class Importer:
+    """One person's import: where it goes, how it fetches, how it checks
+    what the library has. Made per job (jobs.py), used from its thread."""
+
+    fetcher: Fetcher
+    target: ingest.Target | None
+    match: Callable[[str, str], tuple[Any, str]] | None
+    openalex: openalex.Client | None
+    scratch: Path
+    pause: Callable[[], None] = lambda: time.sleep(0.4)
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def suffix(self) -> str:
+        return self.fetcher.suffix
+
+    @property
+    def proxied(self) -> bool:
+        """Whether to go through the proxy: only with a cookie to show it."""
+        return bool(self.fetcher.suffix and self.fetcher.cookie)
+
+    # -- lookups --
+
+    def _work(self, doi: str, arxiv: str, title: str) -> dict[str, Any] | None:
+        if self.openalex is None:
+            return None
+        tries: list[Callable[[], dict[str, Any]]] = []
+        if doi:
+            tries.append(lambda: self.openalex.by_doi(doi))
+        if arxiv and not doi:
+            tries.append(lambda: self.openalex.by_doi(f"10.48550/arXiv.{arxiv}"))
+        if title:
+            tries.append(lambda: self.openalex.by_title(title))
+        for attempt in tries:
+            try:
+                return attempt()
+            except openalex.NotFound:
+                continue
+            except openalex.Unavailable:
+                return None
+        return None
+
+    def _exists(self, doi: str, title: str) -> Any:
+        if self.match is None:
+            return None
+        found, _ = self.match(doi, "") if doi else (None, "")
+        if found is None and title:
+            found, _ = self.match("", title)
+        return found
+
+    def _get(self, url: str, proxied: bool) -> Page | None:
+        address = proxy.to_proxy(url, self.suffix) if proxied else url
+        try:
+            return self.fetcher.get(address, max_bytes=MAX_PDF_BYTES, accept=PDF_ACCEPT)
+        except FetchError as error:
+            self.notes.append(str(error))
+            return None
+
+    def _pdf_at(self, url: str, proxied: bool, meta_out: dict[str, Any] | None = None) -> tuple[bytes | None, bool]:
+        """The PDF at url, or behind its page's citation_pdf_url. ->
+        (pdf, the proxy asked for a sign-in)."""
+        page = self._get(url, proxied)
+        if page is None:
+            return None, False
+        if page.login:
+            return None, True
+        if page.status >= 400:
+            self.notes.append(f"{urlparse(page.url).hostname} answered {page.status}")
+            return None, False
+        if page.is_pdf:
+            return page.body, False
+        if not page.is_html:
+            return None, False
+        meta = parse_meta(page.body, page.url)
+        if meta_out is not None:
+            for name, value in meta.items():
+                meta_out.setdefault(name, value)
+        pdf_url = meta.get("pdf_url") or ""
+        if not pdf_url or pdf_url == page.url:
+            return None, False
+        # citation_pdf_url on a proxied page may name the publisher's own
+        # host: send it through the proxy too.
+        # (to_proxy leaves an address already on the proxy as it is.)
+        on_proxy = proxy.under(urlparse(page.url).hostname or "", self.suffix)
+        inner = self._get(pdf_url, proxied or on_proxy)
+        if inner is None:
+            return None, False
+        if inner.login:
+            return None, True
+        return (inner.body if inner.status < 400 and inner.is_pdf else None), False
+
+    def _find_pdf(self, *, arxiv: str, oa_pdf: str, page_url: str, doi: str) -> tuple[bytes | None, str, bool]:
+        """-> (pdf, where it came from, the proxy asked for a sign-in)."""
+        login = False
+        candidates: list[tuple[str, bool, str]] = []
+        if arxiv:
+            candidates.append((f"https://arxiv.org/pdf/{arxiv}", False, "arXiv"))
+        if oa_pdf:
+            candidates.append((oa_pdf, False, "open access"))
+        if page_url and urlparse(page_url).hostname not in ("doi.org", "dx.doi.org", "arxiv.org"):
+            candidates.append((page_url, self.proxied, "proxy" if self.proxied else "publisher"))
+        if doi:
+            candidates.append((f"https://doi.org/{doi}", self.proxied, "proxy" if self.proxied else "publisher"))
+        tried: set[str] = set()
+        for url, proxied, via in candidates:
+            if url in tried:
+                continue
+            tried.add(url)
+            pdf, asked = self._pdf_at(url, proxied)
+            login = login or asked
+            if pdf:
+                return pdf, via, False
+            self.pause()
+        return None, "", login
+
+    # -- storing --
+
+    def _store(self, data: dict[str, Any], pdf: Path | None, filename: str) -> str:
+        """Stores the item, and its PDF as a child attachment. -> its key."""
+        if self.target is None:
+            raise ingest.IngestError(409, "there is no library to add to")
+        parent = str(data["key"])
+        items = [{"key": parent, "data": data}]
+        child = ""
+        if pdf is not None:
+            child = new_key()
+            now = _now()
+            items.append({"key": child, "data": {
+                "key": child, "itemType": "attachment", "parentItem": parent, "linkMode": "imported_file",
+                "title": "Full Text PDF", "contentType": "application/pdf", "filename": filename,
+                "url": data.get("url") or "", "accessDate": now, "tags": [], "relations": {},
+                "dateAdded": now, "dateModified": now,
+            }})
+        result = ingest.store(self.target, items, [])
+        failed = [r for r in result["results"] if not r.get("ok")]
+        if failed:
+            raise ingest.IngestError(424, str(failed[0].get("error") or "the library refused it"))
+        service = self.target.service
+        if service is not None and hasattr(service, "restore_saved"):
+            service.restore_saved([parent])
+        if pdf is not None:
+            size = pdf.stat().st_size
+            mtime = int(time.time() * 1000)
+            with open(pdf, "rb") as handle:
+                for offset in range(0, size, ingest.UPLOAD_PIECE):
+                    ingest.store_piece(self.target, child, filename, size, offset, mtime, handle.read(ingest.UPLOAD_PIECE))
+        return parent
+
+    def _scratch_file(self, body: bytes) -> Path:
+        self.scratch.mkdir(mode=0o700, parents=True, exist_ok=True)
+        handle = tempfile.NamedTemporaryFile(dir=self.scratch, suffix=".pdf", delete=False)
+        with handle:
+            handle.write(body)
+        return Path(handle.name)
+
+    # -- the two kinds of row --
+
+    def url(self, raw: str) -> dict[str, Any]:
+        """One pasted URL, DOI or arXiv id. -> its row."""
+        self.notes = []
+        row: dict[str, Any] = {"input": raw[:2000], "title": "", "doi": "", "key": "", "via": "", "state": FAILED, "message": ""}
+        text = (raw or "").strip()
+        doi, arxiv, url = bare_doi(text), "", ""
+        if not doi:
+            arxiv = arxiv_of(text)
+            if text.lower().startswith(("http://", "https://")):
+                url = proxy.to_proper(text, self.suffix)
+                doi = doi_in(url) if not arxiv else ""
+                arxiv = arxiv or arxiv_of(url)
+            elif not arxiv:
+                row["message"] = "not a URL, DOI or arXiv id"
+                return row
+        doi = doi or (f"10.48550/arXiv.{arxiv}" if arxiv else "")
+        meta: dict[str, Any] = {}
+        early_pdf: bytes | None = None
+        login = False
+        if url and not doi:
+            # Nothing in the address says which paper: ask the page.
+            early_pdf, login = self._pdf_at(url, self.proxied, meta)
+            if early_pdf:
+                found = self._pdf_ids(early_pdf)
+                doi, arxiv = found["doi"], arxiv or found["arxiv"]
+                meta.setdefault("title", found["title"])
+            doi = doi or meta.get("doi") or ""
+        work = self._work(doi, arxiv if not doi.startswith("10.48550/") else "", meta.get("title") or "")
+        doi = doi or (openalex.compact(work)["doi"] if work else "")
+        title = (work or {}).get("title") or meta.get("title") or ""
+        row.update(doi=doi, title=title)
+        if not doi and not title:
+            row["message"] = "; ".join(self.notes) or ("the proxy asked to sign in again" if login else "could not tell which paper this is")
+            row["state"] = LOGIN if login else FAILED
+            return row
+        found = self._exists(doi, title)
+        if found is not None:
+            row.update(state=EXISTS, key=getattr(found, "key", ""), message="already in your library")
+            return row
+        pdf, via = early_pdf, ("proxy" if self.proxied else "publisher") if early_pdf else ""
+        if pdf is None:
+            oa_pdf = openalex.compact(work)["oa_pdf"] if work else ""
+            pdf, via, asked = self._find_pdf(arxiv=arxiv, oa_pdf=oa_pdf, page_url=url, doi=doi)
+            login = login or asked
+        if pdf is None and login:
+            row.update(state=LOGIN, message="the PDF is behind your library proxy's sign-in: sign in again, then retry")
+            return row
+        data = item_data(new_key(), work=work, meta=meta, doi=doi, arxiv=arxiv, title=title, url=url or (f"https://doi.org/{doi}" if doi else ""),
+                         source=text)
+        row["title"] = data["title"]
+        path = self._scratch_file(pdf) if pdf else None
+        try:
+            row["key"] = self._store(data, path, pdf_name(data))
+        except ingest.IngestError as error:
+            row["message"] = str(error)
+            return row
+        finally:
+            if path is not None:
+                path.unlink(missing_ok=True)
+        if pdf:
+            row.update(state=ADDED, via=via)
+        else:
+            row.update(state=METADATA, message="no PDF could be found" + (f" ({'; '.join(self.notes[-2:])})" if self.notes else ""))
+        return row
+
+    def _pdf_ids(self, body: bytes) -> dict[str, str]:
+        path = self._scratch_file(body)
+        try:
+            return pdfmeta.read(path)
+        except pdfmeta.PdfError:
+            return {"doi": "", "arxiv": "", "title": ""}
+        finally:
+            path.unlink(missing_ok=True)
+
+    def pdf(self, path: Path, filename: str) -> dict[str, Any]:
+        """One dropped PDF, staged at path. -> its row. The file is the
+        caller's to remove."""
+        self.notes = []
+        row: dict[str, Any] = {"input": filename[:300], "title": "", "doi": "", "key": "", "via": "upload", "state": FAILED, "message": ""}
+        try:
+            info = pdfmeta.read(path)
+        except pdfmeta.PdfError as error:
+            row["message"] = str(error)
+            return row
+        doi, arxiv = info["doi"], info["arxiv"]
+        if arxiv and not doi:
+            doi = f"10.48550/arXiv.{arxiv}"
+        stem = Path(filename).stem.replace("_", " ")
+        guess = info["title"] or (stem if len(stem.split()) >= 4 else "")
+        work = self._work(doi, "", guess)
+        doi = doi or (openalex.compact(work)["doi"] if work else "")
+        title = (work or {}).get("title") or info["title"] or stem
+        row.update(doi=doi, title=title)
+        found = self._exists(doi, title if (work or info["title"]) else "")
+        if found is not None:
+            row.update(state=EXISTS, key=getattr(found, "key", ""), message="already in your library")
+            return row
+        data = item_data(new_key(), work=work, meta={}, doi=doi, arxiv=arxiv, title=title,
+                         url=f"https://doi.org/{doi}" if doi else "", source=filename)
+        row["title"] = data["title"]
+        name = filename if filename.lower().endswith(".pdf") else pdf_name(data)
+        try:
+            row["key"] = self._store(data, path, name)
+        except ingest.IngestError as error:
+            row["message"] = str(error)
+            return row
+        row["state"] = ADDED
+        if not work:
+            row["message"] = "OpenAlex did not know it: check its details"
+        return row

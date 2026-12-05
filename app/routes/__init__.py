@@ -45,6 +45,7 @@ from app.core.static_files import StaticServer
 from app.routes import (
     account,
     account_library,
+    account_proxy,
     admin,
     api_docs_md,
     api_keys,
@@ -53,6 +54,7 @@ from app.routes import (
     content,
     extras,
     figures,
+    imports,
     ingest,
     library,
     library_transfer,
@@ -131,6 +133,7 @@ class RequireLogs(Guard):
 MODULES = [
     account,
     account_library,
+    account_proxy,
     admin,
     api_docs_md,
     api_keys,
@@ -139,6 +142,7 @@ MODULES = [
     content,
     extras,
     figures,
+    imports,
     ingest,
     invite_links,
     jobs,

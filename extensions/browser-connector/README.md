@@ -57,6 +57,10 @@ It is the same code as `extensions/userscripts/doi-button.user.js`, with `prma-g
 
 The extension never contacts desktop Zotero or zotero.org. It reads translators from `repo.zotero.org` (as the Zotero Connector does) and talks only to your PRMA and the pages you save from.
 
+## Library proxy login for PRMA's Import screen
+
+PRMA's Import screen can fetch paywalled PDFs through your library's EZproxy, the way Zotero's proxy setting does, using the session cookie EZproxy sets when you sign in. The extension keeps PRMA's copy of that cookie fresh: whenever it changes in your browser (you signed in to the library again), the cookies of the proxy's own domain are sent to PRMA (`POST /api/account/proxy/cookie`, with your API key). The proxy's domain is the **Library proxy** prefix in the extension's settings, less its `login.`. Nothing is sent without a PRMA address, key and proxy prefix, so blanking the prefix turns it off. No other site's cookies are read or sent. PRMA's **Account → Library proxy** shows when the cookie last arrived, and its **Test** button checks it still works.
+
 ## Look
 
 The extension's own screens (its settings, the "Saving to PRMA" box on pages, the window for picking papers from a results list, and its dialogs) use PRMA's Wright State theme: green and gold, with PRMA's icon in the same colors (`theme/icon.svg` and `theme/icon-small.svg`; the app's own icon, `static/icon.svg`, stays blue). The colors live in `theme/*.css`, plain CSS that the build adds after Zotero's styles. Change them there; nothing in the patch needs touching.

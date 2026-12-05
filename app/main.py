@@ -44,6 +44,7 @@ from app.review.service import ReviewService
 from app.review.view import ReviewView
 from app.core.skill_origin import skill_origin
 from app.routes import build_routes
+from app.imports.jobs import Imports
 
 # How often config.yaml is checked for edits made outside the Settings screen.
 CONFIG_POLL_SECONDS = 2
@@ -166,6 +167,10 @@ def build_app(
     summaries = Summaries(store, library.catalogue, content, cfg.config_file.parent / "llm-prompts",
                           cfg.config_file.parent / "rollup-extra-columns.yaml", lambda: settings.get().llm, library.publish)
     sheets = SheetSync(boards, lambda: settings.get().google_sheets)
+    # The Import screen's URLs and PDFs (app/imports/), staged beside the
+    # content cache and swept of anything left half-sent.
+    imports = Imports(cfg.library.content_dir / "_import")
+    imports.sweep()
     boards.listeners.append(sheets.heard)
 
     @asynccontextmanager
@@ -199,6 +204,7 @@ def build_app(
             await review_missing.stop()
             boards.stop()
             crawler.stop()
+            await run_in_threadpool(imports.close)
             await run_in_threadpool(summaries.stop)
             await run_in_threadpool(sheets.stop)
             await registry.stop()
@@ -252,6 +258,7 @@ def build_app(
     app.state.review_missing = review_missing
     app.state.searches = searches
     app.state.crawler = crawler
+    app.state.imports = imports
     app.state.summaries = summaries
     app.state.sheets = sheets
     app.state.language = lang

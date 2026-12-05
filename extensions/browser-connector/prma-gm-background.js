@@ -130,4 +130,71 @@
     if ( !sender || sender.id !== browser.runtime.id ) return;
     return handle( msg );
   } );
+
+  // Library proxy login: PRMA's Import screen fetches paywalled PDFs through
+  // the person's EZproxy with the session cookie EZproxy sets when they sign
+  // in. Whenever that cookie changes here (a fresh sign-in), the cookies of
+  // the proxy's own domain -- the prefix in "Library proxy" on the Options
+  // page, less its "login." -- are sent to PRMA (POST
+  // /api/account/proxy/cookie, with this extension's key). Nothing is sent
+  // with no PRMA address, key or proxy prefix, so blanking the proxy prefix
+  // turns this off. No other site's cookies are read or sent.
+  const cookiesApi = extApi && extApi.cookies;
+
+  function proxySuffix ( base ) {
+    try {
+      const host = new URL( String( base || "" ) ).hostname.toLowerCase().replace( /\.$/ , "" );
+      return host.startsWith( "login." ) ? host.slice( 6 ) : host;
+    } catch ( e ) { return ""; }
+  }
+
+  function onProxyDomain ( domain , suffix ) {
+    const d = String( domain || "" ).replace( /^\./ , "" ).toLowerCase();
+    return d === suffix || d === "login." + suffix;
+  }
+
+  let lastSent = "";
+  let syncTimer = null;
+
+  async function syncProxyCookie () {
+    if ( !cookiesApi ) return;
+    await Zotero.initDeferred.promise;
+    const url = String( await Zotero.Prefs.getAsync( "prma.url" ) || "" ).trim().replace( /\/+$/ , "" );
+    const key = String( await Zotero.Prefs.getAsync( "prma.key" ) || "" ).trim();
+    const base = String( await Zotero.Prefs.getAsync( "prma.proxyBase" ) || "" ).trim();
+    const suffix = proxySuffix( base );
+    if ( !url || !key || !suffix || !/^https?:\/\//.test( url ) ) return;
+    let found = [];
+    try { found = await cookiesApi.getAll( { domain: suffix } ); } catch ( e ) { return; }
+    const cookies = ( found || [] ).filter( ( c ) => onProxyDomain( c.domain , suffix ) )
+      .map( ( c ) => ( { name: c.name , value: c.value , domain: c.domain } ) );
+    if ( !cookies.length ) return;
+    const body = JSON.stringify( { cookies , login: base } );
+    if ( body === lastSent ) return;
+    try {
+      const r = await fetch( url + "/api/account/proxy/cookie" , {
+        method: "POST" ,
+        headers: { "Content-Type": "application/json" , "Authorization": "Bearer " + key } ,
+        body ,
+        credentials: "omit" ,
+        cache: "no-store" ,
+      } );
+      if ( r.ok ) lastSent = body;
+    } catch ( e ) {}
+  }
+
+  function soon () {
+    if ( syncTimer ) clearTimeout( syncTimer );
+    syncTimer = setTimeout( () => { syncTimer = null; syncProxyCookie(); } , 2000 );
+  }
+
+  if ( cookiesApi && cookiesApi.onChanged ) {
+    cookiesApi.onChanged.addListener( ( change ) => {
+      if ( !change || !change.cookie || change.removed ) return;
+      // Cheap check first; the prefs are read only for a likely proxy cookie.
+      if ( !/ezproxy|login\./i.test( String( change.cookie.domain || "" ) ) && !/^ezproxy/i.test( change.cookie.name || "" ) ) return;
+      soon();
+    } );
+    soon();
+  }
 } )();

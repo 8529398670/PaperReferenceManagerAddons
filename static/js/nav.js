@@ -163,10 +163,18 @@ const Nav = {
   // return to it. Runs as soon as this file loads (below), before any screen
   // starts and reads its route.
   adoptHash() {
+    // The old /research-log path (and anything under it) is the Research log pane of Import.
+    const here = window.location.pathname;
+    if ( here === "/research-log" || here.indexOf( "/research-log/" ) === 0 ) window.history.replaceState( null , "" , "/import/research-log" );
     let old = window.location.hash.replace( /^#/ , "" );
     if ( old === "" ) return;
     // The Library screen became the Library entry on Lists.
     if ( old === "library" ) old = "lists/library";
+    // The Research log moved into the Import screen.
+    if ( old === "research-log" || old.indexOf( "research-log/" ) === 0 ) {
+      window.history.replaceState( null , "" , "/import/research-log" );
+      return;
+    }
     const slash = old.indexOf( "/" );
     const name = slash < 0 ? old : old.slice( 0 , slash );
     const view = document.querySelector( '.view[data-view="' + CSS.escape( name ) + '"]' );

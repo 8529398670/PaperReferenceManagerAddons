@@ -27,3 +27,6 @@ Pillow==13.0.0
 # The Code and Datasets screens' .xlsx export. Pure Python.
 openpyxl==3.1.5
 et-xmlfile==2.0.0
+# Reading a dropped PDF's metadata and first pages on the Import screen
+# (app/imports/pdfmeta.py). The same pin as the worker's; musllinux wheels.
+pypdfium2==4.30.0

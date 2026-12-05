@@ -23,6 +23,7 @@ from app.models import pins
 from app.models import themes
 from app.models import two_factor
 from app.routes.account_library import MyLibrary, my_library
+from app.routes.account_proxy import MyProxy, my_proxy
 from app.routes.api_docs_md import api_doc_url
 from app.routes.api_docs_md import mcp_doc_url
 from app.routes.admin import CancelLoginLinkReply, DisplayName, ExpiresInMinutes, LoginLink, LoginLinkReply, MaxUses, OkReply, RenameUserReply, link_options, link_reply
@@ -83,6 +84,7 @@ class Me(Reply, kw_only=True):
     theme_id: Annotated[str, Meta(description="The theme you use. Empty: the first.", extra_json_schema={"x-feature": "appearance"})]
     tag_colors: Annotated[str, Meta(description="Where your tag colours come from: wsu or theme (see POST /api/account/tag-colors).")]
     library: Annotated[MyLibrary, Meta(description="Which library you read: your own ZoteroWebDAV server or the server's (see POST /api/account/library).")]
+    proxy: Annotated[MyProxy, Meta(description="Your library proxy, for fetching papers on the Import screen (see POST /api/account/proxy).")]
     has_pin: Annotated[bool, Meta(extra_json_schema={"x-feature": "invite_links"})]
     two_factor: Annotated[bool, Meta(extra_json_schema={"x-feature": "two_factor"})]
     two_factor_enabled: Annotated[bool, Meta(extra_json_schema={"x-feature": "two_factor"})]
@@ -154,6 +156,7 @@ def me(request: Request) -> Me:
         theme_id=actor.user.theme_id,
         tag_colors=actor.user.tag_colors,
         library=my_library(request, actor.user),
+        proxy=my_proxy(request, actor.user),
         has_pin=pins.has_pin(actor.user),
         two_factor=two_factor.is_on(actor.user),
         two_factor_enabled=cfg.two_factor_enabled,

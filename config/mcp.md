@@ -47,6 +47,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_set_user_theme`](#admin_set_user_theme) | [`POST /api/admin/users/{user_id}/theme`](api.md#post-apiadminusersuser_idtheme) | admin keys | Give an account a theme (admin) |
 | [`admin_switch_on_invite_link`](#admin_switch_on_invite_link) | [`POST /api/admin/invite-links/{link_id}/switch-on`](api.md#post-apiadmininvite-linkslink_idswitch-on) | admin keys | Switch an invite link back on (admin) |
 | [`admin_switch_on_invite_link_bulk`](#admin_switch_on_invite_link_bulk) | [`POST /api/bulk/admin/invite-links/switch-on`](api.md#post-apibulkadmininvite-linksswitch-on) | admin keys | Switch an invite link back on, for many at once (admin) |
+| [`cancel_import`](#cancel_import) | [`POST /api/import/cancel`](api.md#post-apiimportcancel) | any key | Stop your import |
 | [`cancel_my_login_link`](#cancel_my_login_link) | [`POST /api/account/login-link/cancel`](api.md#post-apiaccountlogin-linkcancel) | any key | Stop your own login link working |
 | [`cancel_summaries`](#cancel_summaries) | [`POST /api/summaries/cancel`](api.md#post-apisummariescancel) | any key | Empty the summaries queue |
 | [`check_research_log`](#check_research_log) | [`POST /api/research-log/check`](api.md#post-apiresearch-logcheck) | any key | Which papers in a research log you lack |
@@ -75,6 +76,8 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`get_review`](#get_review) | [`GET /api/review/paper`](api.md#get-apireviewpaper) | any key | One paper's review with its evidence |
 | [`get_review_missing_work`](#get_review_missing_work) | [`GET /api/review/missing/work`](api.md#get-apireviewmissingwork) | any key | One missing work's abstract screen |
 | [`get_screener_setup`](#get_screener_setup) | [`GET /api/review/setups/{setup}`](api.md#get-apireviewsetupssetup) | admin keys | One rule setup (admin) |
+| [`import_papers`](#import_papers) | [`POST /api/import/urls`](api.md#post-apiimporturls) | any key | Import papers by URL or DOI |
+| [`import_status`](#import_status) | [`GET /api/import`](api.md#get-apiimport) | any key | How your import is going |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
 | [`library_status`](#library_status) | [`GET /api/library/status`](api.md#get-apilibrarystatus) | any key | How the library is doing |
 | [`library_trash`](#library_trash) | [`GET /api/library/trash`](api.md#get-apilibrarytrash) | any key | Papers in the trash |
@@ -104,6 +107,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`rename_account`](#rename_account) | [`POST /api/account/rename`](api.md#post-apiaccountrename) | any key | Rename your account |
 | [`reset_screener_setup`](#reset_screener_setup) | [`POST /api/review/setups/{setup}/reset`](api.md#post-apireviewsetupssetupreset) | admin keys | Reset the default rule setup (admin) |
 | [`retry_content`](#retry_content) | [`POST /api/papers/retry`](api.md#post-apipapersretry) | any key | Try a failed stage again |
+| [`retry_import`](#retry_import) | [`POST /api/import/retry`](api.md#post-apiimportretry) | any key | Retry the URLs that did not make it |
 | [`revoke_my_other_sessions`](#revoke_my_other_sessions) | [`POST /api/account/sessions/revoke-others`](api.md#post-apiaccountsessionsrevoke-others) | any key | Sign out all your devices |
 | [`revoke_my_session`](#revoke_my_session) | [`POST /api/account/sessions/{session_id}/revoke`](api.md#post-apiaccountsessionssession_idrevoke) | any key | Sign out one of your devices |
 | [`revoke_my_session_bulk`](#revoke_my_session_bulk) | [`POST /api/bulk/account/sessions/revoke`](api.md#post-apibulkaccountsessionsrevoke) | any key | Sign out one of your devices, for many at once |
@@ -801,6 +805,21 @@ Runs admin_switch_on_invite_link once per item: items holds each call's argument
 | `items[].link_id` | string | yes |  | The link's id, from GET /api/admin/invite-links (admin_list_invite_links over MCP). |
 | `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
 
+## cancel_import
+
+Stops after the row under way; the rows still waiting are marked cancelled. What was added stays.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/import/cancel`](api.md#post-apiimportcancel) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
 ## cancel_my_login_link
 
 Void your account's live login link without making a new one. Devices it already signed in stay signed in. Answers with removed: 0 or 1.
@@ -1273,6 +1292,38 @@ A setup's whole rules -- every word list, threshold, extraction field and datase
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `setup` | string | yes | 1 to 64 characters | The setup's id, from list_screener_setups ("default" is config/review.yaml). |
+
+## import_papers
+
+Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you already have is left alone. At most 200 at once. Runs in the background: GET /api/import says how it goes.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/import/urls`](api.md#post-apiimporturls) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `text` | string | no | at most 400000 characters | URLs, DOIs or arXiv ids, one a line (or separated by spaces). |
+| `urls` | array of string | no |  | The same, as a list. |
+
+## import_status
+
+Your import's rows, newest last: each URL or PDF, what it turned out to be, and whether it was added.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/import`](api.md#get-apiimport) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
 
 ## label_my_session
 
@@ -1759,6 +1810,22 @@ Put failed (and not-found) stages back in the queue at once: one paper's, one st
 |---|---|---|---|---|
 | `key` | string | no |  | A paper's key. Empty: every paper. |
 | `stage` | string | no |  | One stage. Empty: every stage. |
+
+## retry_import
+
+Sends again the URLs whose rows ended as login (behind the proxy's sign-in) or failed: after you sign in to your library proxy again, say.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/import/retry`](api.md#post-apiimportretry) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `states` | array of string | no |  | Which rows to send again: "login", "failed" or "metadata". Empty: login and failed. |
 
 ## revoke_my_other_sessions
 
@@ -2318,9 +2385,12 @@ Routes an API key may call that have no tool, and why.
 | [`GET /api/review/setups/{setup}/export`](api.md#get-apireviewsetupssetupexport) | A file to download; get_screener_setup gives the same rules as JSON. |
 | [`GET /api/searches/{search}/export`](api.md#get-apisearchessearchexport) | A file to download. |
 | [`GET /api/summaries/rollup.xlsx`](api.md#get-apisummariesrollupxlsx) | A file to download. |
+| [`POST /api/account/proxy/cookie`](api.md#post-apiaccountproxycookie) | The browser connector's; an agent never holds your proxy cookie. |
 | [`POST /api/admin/keys/{key_id}/revoke`](api.md#post-apiadminkeyskey_idrevoke) | Manages API keys, which no MCP tool does. |
 | [`POST /api/admin/users/{user_id}/keys`](api.md#post-apiadminusersuser_idkeys) | Makes an API key, which no MCP tool does. |
 | [`POST /api/export/xlsx`](api.md#post-apiexportxlsx) | A file to download, made from the rows sent. |
+| [`POST /api/import/clear`](api.md#post-apiimportclear) | The page's tidy-up; GET /api/import shows the rows until a day after the job ends anyway. |
+| [`POST /api/import/pdf`](api.md#post-apiimportpdf) | For the Import screen's file drop; an agent has no file to send. |
 | [`POST /api/ingest/file`](api.md#post-apiingestfile) | For the Zotero plugin, which sends a paper's Zotero JSON and files; an agent has neither. |
 | [`POST /api/ingest/items`](api.md#post-apiingestitems) | For the Zotero plugin, which sends a paper's Zotero JSON and files; an agent has neither. |
 | [`POST /api/keys/self/rotate`](api.md#post-apikeysselfrotate) | Makes an API key's credential, which no MCP tool does. |
