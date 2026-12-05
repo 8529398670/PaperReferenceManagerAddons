@@ -3291,12 +3291,12 @@ Everything derived about one paper so far: its sections (the methods split), cod
 
 A paper's text as Markdown
 
-The paper's text as the methods stage split it, as Markdown (a heading per section), to read in the browser: the whole text (part=md) or only its methods (part=methods). 404 until that stage has read it.
+The paper's text as the methods stage split it, as Markdown (a heading per section), to read in the browser: the whole text (part=md) or only its methods (part=methods). format=html returns the same text as a web page to read (a contents list and a heading per section) instead of Markdown. 404 until that stage has read it.
 
 |  |  |
 |---|---|
 | Who may call | browser session or API key, anyone signed in |
-| MCP tool | None, HTTP only: Plain text, for a browser to show. |
+| MCP tool | None, HTTP only: Plain text, for a browser to show (HTML with format=html). |
 | Errors | 400, 401, 404, 429, 503 |
 
 **Parameters**
@@ -3305,6 +3305,7 @@ The paper's text as the methods stage split it, as Markdown (a heading per secti
 |---|---|---|---|---|---|
 | `key` | query | string | no |  | The paper's key, from search_library. |
 | `part` | query | string | no | one of `md`, `methods`; default `md` | md (default): the whole text, a heading per section. methods: its methods sections only. |
+| `format` | query | string | no | one of `md`, `html`; default `md` | md (default): Markdown as plain text. html: a reading view for a browser, with a contents list. |
 
 **Reply 200**: Success
 

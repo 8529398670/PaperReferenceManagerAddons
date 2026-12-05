@@ -162,7 +162,12 @@ paper:
   citers_line: "Cited by {n} works: {in_lib} in your library, {missing} missing"
   cited_by_count: "OpenAlex counts {n} citations"
   network_missing: "Its missing references and citers"
-  content_heading: "Content"
+  content_heading: "Processing"
+  # {done} stages ready of {total}.
+  status_ready: "{done} of {total} ready"
+  # {n} stages failed.
+  status_failed: "{n} failed"
+  status_title: "How far processing has got; opens the details at the bottom"
   content_help: "Each part fills in by itself. Opening this page moves what it is waiting on to the front of the queue."
   col_stage: "Part"
   col_state: "State"
@@ -191,10 +196,9 @@ paper:
   names_heading: "Named datasets"
   no_links: "No code or dataset links were found."
   links_pending: "The text is still being read."
-  sections_heading: "Text"
-  sections_help: "The full text as Zotero extracted it, split on its headings."
+  sections_heading: "Full text"
   no_sections: "No text yet."
-  toc_label: "Sections"
+  toc_label: "Contents"
   section_front: "Front matter"
   section_abstract: "Abstract"
   section_introduction: "Introduction"
@@ -215,7 +219,6 @@ paper:
   no_pdf: "No PDF."
   no_worker: "Waiting for the worker (scripts/run.sh worker); none is running."
   figures_heading: "Figures"
-  figures_help: "Each figure as cropped from the PDF, with its caption. The Figures screen picks them."
   figures_none: "No figures were found in this PDF."
   figures_open: "Open full size"
 
@@ -621,6 +624,18 @@ links:
   md_title: "Open the paper's whole text, a heading per section"
   methods: "Methods"
   methods_title: "Open the paper's methods section"
+
+# The reading view of a paper's text (app/content/reader_page.py), opened from the MD and Methods badges.
+reader:
+  title: "{title} - {app}"
+  back: "Back to paper"
+  methods_only: "Methods only"
+  whole_text: "Whole text"
+  raw: "Raw .md"
+  contents: "Contents"
+  untitled: "Untitled paper"
+  methods_heading: "Methods"
+  section_heading: "Section {n}"
 
 # The Lists screen, called Library in the sidebar (static/js/lists.js, board_view.js).
 zotero:

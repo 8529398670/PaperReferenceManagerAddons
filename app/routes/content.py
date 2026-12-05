@@ -17,7 +17,7 @@ from starlette.responses import Response
 from app.apidocs import QUERY, Reply, route
 from app.apidocs import Request as RequestType
 from app.boards import store as boards
-from app.content import store as st
+from app.content import reader_page, store as st
 from app.content.pool import POOLS, parse_sort
 from app.content.service import ContentService
 from app.routes.boards import actor_name
@@ -96,6 +96,10 @@ class PaperText(RequestType):
         description="md (default): the whole text, a heading per section. methods: its methods sections only.",
         extra={"error": "part must be md or methods"},
     )] = "md"
+    format: Annotated[Literal["md", "html"], QUERY, Meta(
+        description="md (default): Markdown as plain text. html: a reading view for a browser, with a contents list.",
+        extra={"error": "format must be md or html"},
+    )] = "md"
 
 
 @route(
@@ -103,17 +107,25 @@ class PaperText(RequestType):
     tag=TAG, errors=(404,), reply_type="text/plain",
     description=(
         "The paper's text as the methods stage split it, as Markdown (a heading per section), to read in the browser: "
-        "the whole text (part=md) or only its methods (part=methods). 404 until that stage has read it."
+        "the whole text (part=md) or only its methods (part=methods). format=html returns the same text as a web page "
+        "to read (a contents list and a heading per section) instead of Markdown. 404 until that stage has read it."
     ),
-    mcp_http="Plain text, for a browser to show.",
+    mcp_http="Plain text, for a browser to show (HTML with format=html).",
 )
 def paper_text(request: Request, body: PaperText) -> Response:
     paper = find_paper(request, body.key)[0]
     if paper is None:
         raise Refused(404, "no such paper in the library")
-    text = get_content(request).text_of(paper.key, body.part, paper.record.get("title") or "")
+    content = get_content(request)
+    title = paper.record.get("title") or ""
+    text = content.text_of(paper.key, body.part, title)
     if not text:
         raise Refused(404, "no methods section found yet" if body.part == "methods" else "this paper's text has not been read yet")
+    if body.format == "html":
+        page = reader_page.render(
+            request.app.state.language, title=title, meta=reader_page.meta_line(paper.record), key=paper.key, part=body.part,
+            sections=content.sections_of(paper.key, body.part), has_methods=bool(content.sections_of(paper.key, "methods")))
+        return Response(page.encode("utf-8"), media_type="text/html; charset=utf-8")
     # text/plain, inline: every browser shows it (text/markdown is often saved instead).
     name = "".join(c if c.isalnum() or c in "-_." else "_" for c in paper.key)[:80] + ("-methods" if body.part == "methods" else "") + ".md"
     return Response(text.encode("utf-8"), media_type="text/plain; charset=utf-8",

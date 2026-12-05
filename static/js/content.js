@@ -184,7 +184,7 @@ const Content = {
     const k = encodeURIComponent( key );
     if ( what === "montage" ) return "/api/figures/image?n=0&key=" + k;
     if ( what === "figures" ) return "/figures/" + k;
-    if ( what === "md" || what === "methods" ) return "/api/paper/text?part=" + what + "&key=" + k;
+    if ( what === "md" || what === "methods" ) return "/api/paper/text?part=" + what + "&format=html&key=" + k;
     return "/paper/" + k + "/" + what;
   },
 

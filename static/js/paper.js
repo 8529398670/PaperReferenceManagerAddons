@@ -59,10 +59,17 @@ const PaperView = {
     }
   },
 
+  // /paper/<key>/methods lands on its first methods section; /stages opens
+  // the folded processing card first.
   revealCard() {
     const name = this.cardOfHash();
-    const card = /^[a-z]+$/.test( name ) ? Dom.get( "paper-" + name + "-card" ) : null;
-    if ( card && !card.hidden ) Dom.reveal( card , "start" );
+    if ( !/^[a-z]+$/.test( name ) ) return;
+    const card = name === "methods"
+      ? document.querySelector( "#paper-sections [data-section-kind=methods]" ) || Dom.get( "paper-sections-card" )
+      : Dom.get( "paper-" + name + "-card" );
+    if ( !card || card.hidden ) return;
+    if ( card.tagName === "DETAILS" ) card.open = true;
+    Dom.reveal( card , "start" );
   },
 
   async load( fresh ) {
@@ -71,6 +78,7 @@ const PaperView = {
     if ( fresh ) {
       Dom.text( Dom.get( "paper-title" ) , I18n.get( "paper.loading" ) );
       Dom.show( Dom.get( "paper-body" ) , false );
+      Dom.show( Dom.get( "paper-head-details" ) , false );
       Dom.show( Dom.get( "paper-missing" ) , false );
     }
     let paper;
@@ -83,6 +91,8 @@ const PaperView = {
     } catch ( error ) {
       if ( ticket !== this.ticket ) return;
       Dom.text( Dom.get( "paper-title" ) , I18n.get( "paper.heading" ) );
+      Dom.show( Dom.get( "paper-head-details" ) , false );
+      Dom.show( Dom.get( "paper-body" ) , false );
       Dom.text( Dom.get( "paper-missing" ) , error.status === 404 ? I18n.get( "paper.not_found" ) : error.message );
       Dom.show( Dom.get( "paper-missing" ) , true );
       return;
@@ -90,6 +100,7 @@ const PaperView = {
     if ( ticket !== this.ticket ) return;
     await PaperLinks.init();
     this.draw( paper.paper , content );
+    Dom.show( Dom.get( "paper-head-details" ) , true );
     Dom.show( Dom.get( "paper-body" ) , true );
     if ( fresh ) {
       Nav.announce( "paper" );
@@ -100,7 +111,7 @@ const PaperView = {
   draw( paper , answer ) {
     const content = answer.content;
     Dom.text( Dom.get( "paper-title" ) , paper.title || paper.key );
-    Dom.text( Dom.get( "paper-meta" ) , [ ( paper.authors || [] ).join( ", " ) , paper.year || "" , paper.journal || "" ].filter( Boolean ).join( " · " ) );
+    this.drawByline( paper );
     const badge = this.badgeOf( content );
     const links = PaperLinks.strip( paper , badge );
     if ( content.openalex_url ) {
@@ -110,12 +121,62 @@ const PaperView = {
     this.drawTags( paper , answer.lists );
     this.drawNav();
     this.drawStages( content.stages , content.worker );
+    this.drawStatus( content.stages , content.worker );
     this.drawFigures( paper , content );
     this.drawAbstract( paper , content );
     this.drawNetwork( paper , content );
     this.drawLinks( content );
     this.drawSections( content.sections || [] );
     SummariesView.showPaper( paper.key );
+  },
+
+  // Authors in full, then year and journal, quieter.
+  drawByline( paper ) {
+    const holder = Dom.get( "paper-meta" );
+    Dom.clear( holder );
+    const authors = ( paper.authors || [] ).join( ", " );
+    if ( authors ) holder.appendChild( Dom.el( "span" , { class: "paper-authors" , text: authors } ) );
+    const where = [ paper.year || "" , paper.journal || "" ].filter( Boolean ).join( " · " );
+    if ( where ) holder.appendChild( Dom.el( "span" , { class: "paper-where" , text: where } ) );
+  },
+
+  // The stages that apply to this paper (OCR only once it was queued).
+  shownStages( stages ) {
+    return this.stages.filter( ( stage ) => stage !== "ocr" || ( stages[ stage ] || {} ).state !== "none" );
+  },
+
+  // One pill in the header saying how far processing is ("5 of 7 ready",
+  // red with a failure); it opens the folded processing card. The card opens
+  // by itself when a stage failed.
+  drawStatus( stages , worker ) {
+    const shown = this.shownStages( stages );
+    const state = ( stage ) => ( stages[ stage ] || {} ).state || "none";
+    const done = shown.filter( ( stage ) => state( stage ) === "done" ).length;
+    const failed = shown.filter( ( stage ) => state( stage ) === "failed" ).length;
+    const busy = shown.some( ( stage ) => ( state( stage ) === "pending" || state( stage ) === "running" ) && ( worker || !this.heavy.includes( stage ) ) );
+    const text = failed
+      ? I18n.get( "paper.status_failed" ).replace( "{n}" , failed )
+      : I18n.get( "paper.status_ready" ).replace( "{done}" , done ).replace( "{total}" , shown.length );
+    const pill = Dom.get( "paper-status" );
+    pill.className = "badge content-badge content-badge-link ms-auto " + ( failed
+      ? "bg-danger-subtle text-danger-emphasis border border-danger-subtle"
+      : done === shown.length ? "bg-success-subtle text-success-emphasis border border-success-subtle" : "text-bg-light border" );
+    const icon = busy ? Dom.el( "span" , { class: "spinner-border spinner-border-sm content-spin" , attrs: { "aria-hidden": "true" } } )
+      : Dom.el( "i" , { class: "bi bi-" + ( failed ? "exclamation-triangle" : "gear" ) , attrs: { "aria-hidden": "true" } } );
+    pill.replaceChildren( icon , Dom.el( "span" , { text: text } ) );
+    pill.title = I18n.get( "paper.status_title" );
+    if ( !pill._wired ) {
+      pill._wired = true;
+      pill.addEventListener( "click" , ( event ) => {
+        event.preventDefault();
+        const card = Dom.get( "paper-stages-card" );
+        card.open = true;
+        Dom.reveal( card , "start" );
+      } );
+    }
+    Dom.show( pill , true );
+    Dom.text( Dom.get( "paper-stages-summary" ) , text );
+    if ( failed ) Dom.get( "paper-stages-card" ).open = true;
   },
 
   // The badge summary, from the full content (the same shape the rows get).
@@ -185,10 +246,9 @@ const PaperView = {
   drawStages( stages , worker ) {
     const body = Dom.get( "paper-stages" );
     Dom.clear( body );
-    this.stages.forEach( ( stage ) => {
+    // OCR is only ever queued for a scanned PDF; otherwise it has no row.
+    this.shownStages( stages ).forEach( ( stage ) => {
       const task = stages[ stage ] || { state: "none" };
-      // OCR is only ever queued for a scanned PDF; otherwise it has no row.
-      if ( stage === "ocr" && task.state === "none" ) return;
       const waiting = this.heavy.includes( stage ) && !worker && ( task.state === "pending" || task.state === "running" );
       const state = Dom.el( "td" , { children: [ waiting
         ? Content.chip( I18n.get( "content.not_available" ) , "text-bg-light border" , "pause-circle" , I18n.get( "content.not_available_title" ) )
@@ -306,8 +366,8 @@ const PaperView = {
       holder.appendChild( Dom.el( "ul" , { class: "list-unstyled mb-2 paper-found-list" , children: items.map( make ) } ) );
     };
     const link = ( entry ) => Dom.el( "li" , { children: [
-      Dom.el( "a" , { text: entry.url , attrs: { href: entry.url , target: "_blank" , rel: "noopener" } } ),
-      Dom.el( "span" , { class: "text-body-secondary small" , text: " · " + [ entry.host , entry.where ].filter( Boolean ).join( " · " ) } ),
+      Dom.el( "a" , { class: "paper-found-link" , text: entry.url.replace( /^https?:\/\/(www\.)?/ , "" ) , attrs: { href: entry.url , title: entry.url , target: "_blank" , rel: "noopener" } } ),
+      Dom.el( "span" , { class: "text-body-secondary small" , text: [ entry.host , entry.where ].filter( Boolean ).join( " · " ) } ),
     ] } );
     group( "paper.code_heading" , content.code || [] , link );
     group( "paper.data_heading" , content.data || [] , link );
@@ -321,41 +381,52 @@ const PaperView = {
     }
   },
 
+  // The text as one article: every section open, a heading each, and the
+  // contents list beside it, the section in view marked as it scrolls.
   drawSections( sections ) {
     const toc = Dom.get( "paper-toc" );
-    const accordion = Dom.get( "paper-sections" );
+    const article = Dom.get( "paper-sections" );
     Dom.clear( toc );
-    Dom.clear( accordion );
+    Dom.clear( article );
+    if ( this.observer ) this.observer.disconnect();
     const shown = sections.filter( ( section ) => ( section.text || "" ).trim() );
     Dom.show( Dom.get( "paper-sections-empty" ) , shown.length === 0 );
+    Dom.show( Dom.get( "paper-toc-card" ) , shown.length > 0 );
+    const entries = new Map();
     shown.forEach( ( section , index ) => {
       const id = "paper-section-" + index;
-      const label = section.heading || I18n.get( "paper.section_" + section.key ) || section.key;
-      const isMethods = section.key === "methods";
       const kind = I18n.get( "paper.section_" + section.key ) || section.key;
-      toc.appendChild( Dom.el( "li" , { children: [ Dom.el( "a" , {
+      const label = section.heading || kind;
+      const link = Dom.el( "a" , {
+        class: "paper-toc-link",
         text: label,
         attrs: { href: "#" + id },
         on: { click: ( event ) => {
           event.preventDefault();
-          const panel = Dom.get( id + "-body" );
-          if ( window.bootstrap ) bootstrap.Collapse.getOrCreateInstance( panel , { toggle: false } ).show();
           Dom.reveal( Dom.get( id ) , "start" );
         } },
-      } ) ] } ) );
-      const button = Dom.el( "button" , {
-        class: "accordion-button" + ( isMethods ? "" : " collapsed" ),
-        attrs: { type: "button" , "data-bs-toggle": "collapse" , "data-bs-target": "#" + id + "-body" , "aria-expanded": String( isMethods ) , "aria-controls": id + "-body" },
-        children: [ Dom.el( "span" , { text: label } ) , kind.toLowerCase() === label.toLowerCase() ? null : Dom.el( "span" , { class: "badge text-bg-light border ms-2" , text: kind } ) ].filter( Boolean ),
       } );
-      const body = Dom.el( "div" , { class: "accordion-body paper-section-text" } );
+      toc.appendChild( Dom.el( "li" , { children: [ link ] } ) );
+      const heading = Dom.el( "h4" , { class: "paper-section-heading" , children: [
+        Dom.el( "span" , { text: label } ),
+        label.toLowerCase().includes( kind.toLowerCase() ) ? null : Dom.el( "span" , { class: "paper-section-kind" , text: kind } ),
+      ].filter( Boolean ) } );
+      const block = Dom.el( "section" , { class: "paper-section" , attrs: { id: id , "data-section-kind": section.key } , children: [ heading ] } );
       ( section.text || "" ).split( /\n{2,}/ ).forEach( ( para ) => {
-        if ( para.trim() ) body.appendChild( Dom.el( "p" , { text: para.trim() } ) );
+        const text = para.trim().replace( /\s*\n\s*/g , " " );
+        if ( text ) block.appendChild( Dom.el( "p" , { class: "paper-prose" , text: text } ) );
       } );
-      accordion.appendChild( Dom.el( "div" , { class: "accordion-item" , attrs: { id: id } , children: [
-        Dom.el( "h3" , { class: "accordion-header" , children: [ button ] } ),
-        Dom.el( "div" , { class: "accordion-collapse collapse" + ( isMethods ? " show" : "" ) , attrs: { id: id + "-body" } , children: [ body ] } ),
-      ] } ) );
+      article.appendChild( block );
+      entries.set( block , link );
     } );
+    if ( !entries.size || typeof IntersectionObserver === "undefined" ) return;
+    this.observer = new IntersectionObserver( ( seen ) => {
+      seen.forEach( ( entry ) => {
+        if ( !entry.isIntersecting ) return;
+        entries.forEach( ( link ) => link.classList.remove( "is-current" ) );
+        entries.get( entry.target ).classList.add( "is-current" );
+      } );
+    } , { rootMargin: "-20% 0px -70% 0px" } );
+    entries.forEach( ( link , block ) => this.observer.observe( block ) );
   },
 };

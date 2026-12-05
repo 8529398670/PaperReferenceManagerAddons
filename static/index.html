@@ -231,111 +231,99 @@
             <button id="paper-next" type="button" class="btn btn-outline-secondary btn-sm"><span data-i18n="paper.next"></span> <i class="bi bi-chevron-right" aria-hidden="true"></i></button>
             <a id="paper-back" class="small" href="/lists"></a>
           </div>
-          <h2 class="view-title paper-heading" id="paper-title" data-i18n="paper.heading"></h2>
+          <header class="paper-header">
+            <h2 class="paper-heading" id="paper-title" data-i18n="paper.heading"></h2>
+            <div id="paper-head-details" hidden>
+            <p id="paper-meta" class="paper-byline"></p>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <div id="paper-links" class="paper-foot m-0"></div>
+              <a id="paper-status" class="badge content-badge content-badge-link ms-auto" href="#paper-stages-card" hidden></a>
+            </div>
+            <div id="paper-tags" class="d-flex flex-wrap gap-1 mt-2"></div>
+            <p id="paper-lists" class="small mt-2 mb-0" hidden></p>
+            </div>
+          </header>
           <p id="paper-missing" class="alert alert-warning" role="status" hidden></p>
-          <div id="paper-body" class="d-flex flex-column gap-3" hidden>
-            <section class="card">
-              <div class="card-body">
-                <p id="paper-meta" class="paper-meta mb-2"></p>
-                <div id="paper-links" class="paper-foot mb-2"></div>
-                <div id="paper-tags" class="d-flex flex-wrap gap-1 mb-2"></div>
-                <p id="paper-lists" class="small mb-0" hidden></p>
-              </div>
-            </section>
+          <div id="paper-body" class="row g-4 paper-reader" hidden>
+            <div class="col-12 col-xl">
+              <article class="paper-article">
+                <section class="paper-block" id="paper-abstract-card">
+                  <h3 class="paper-block-title" data-i18n="paper.abstract_heading"></h3>
+                  <p id="paper-abstract" class="paper-prose mb-1"></p>
+                  <p id="paper-abstract-source" class="small text-body-secondary mb-0" data-i18n="paper.abstract_from_openalex" hidden></p>
+                </section>
 
-            <div class="row g-3">
-              <div class="col-12 col-xl-7">
-                <section class="card h-100">
-                  <div class="card-body">
-                    <h3 class="card-title h5" data-i18n="paper.abstract_heading"></h3>
-                    <p id="paper-abstract" class="mb-1 paper-section-text"></p>
-                    <p id="paper-abstract-source" class="small text-body-secondary mb-0" data-i18n="paper.abstract_from_openalex" hidden></p>
-                  </div>
+                <section class="paper-block" id="paper-figures-card" hidden>
+                  <h3 class="paper-block-title" data-i18n="paper.figures_heading"></h3>
+                  <div id="paper-figures" class="row row-cols-2 row-cols-md-3 row-cols-xxl-4 g-2"></div>
                 </section>
-              </div>
-              <div class="col-12 col-xl-5">
-                <section class="card h-100" id="paper-network-card">
-                  <div class="card-body">
-                    <h3 class="card-title h5" data-i18n="paper.network_heading"></h3>
-                    <div id="paper-network"></div>
-                  </div>
+
+                <section class="paper-block" id="paper-sections-card">
+                  <h3 class="paper-block-title" data-i18n="paper.sections_heading"></h3>
+                  <p id="paper-sections-empty" class="text-body-secondary mb-0" data-i18n="paper.no_sections" hidden></p>
+                  <div id="paper-sections"></div>
                 </section>
-              </div>
+              </article>
+
+              <details class="card card-collapse mt-4" id="paper-stages-card">
+                <summary class="card-header"><h3 class="card-title h6" data-i18n="paper.content_heading"></h3><span id="paper-stages-summary" class="small text-body-secondary"></span></summary>
+                <div class="card-body pt-0">
+                  <p class="small text-body-secondary" data-i18n="paper.content_help"></p>
+                  <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                      <thead>
+                        <tr>
+                          <th scope="col" data-i18n="paper.col_stage"></th>
+                          <th scope="col" data-i18n="paper.col_state"></th>
+                          <th scope="col" data-i18n="paper.col_detail"></th>
+                          <th scope="col"><span class="visually-hidden" data-i18n="paper.col_actions"></span></th>
+                        </tr>
+                      </thead>
+                      <tbody id="paper-stages"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </details>
             </div>
 
-            <section class="card" id="paper-stages-card">
-              <div class="card-body">
-                <h3 class="card-title h5" data-i18n="paper.content_heading"></h3>
-                <p class="small text-body-secondary" data-i18n="paper.content_help"></p>
-                <div class="table-responsive">
-                  <table class="table table-sm align-middle mb-0">
-                    <thead>
-                      <tr>
-                        <th scope="col" data-i18n="paper.col_stage"></th>
-                        <th scope="col" data-i18n="paper.col_state"></th>
-                        <th scope="col" data-i18n="paper.col_detail"></th>
-                        <th scope="col"><span class="visually-hidden" data-i18n="paper.col_actions"></span></th>
-                      </tr>
-                    </thead>
-                    <tbody id="paper-stages"></tbody>
-                  </table>
-                </div>
-              </div>
-            </section>
-
-            <!-- LLM summaries, made on request (static/js/summaries.js). -->
-            <section class="card" id="paper-summaries-card">
-              <div class="card-body">
-                <div class="row g-2 align-items-center mb-2">
-                  <div class="col-12 col-md"><h3 class="card-title h5 mb-0" data-i18n="summaries.paper_heading"></h3></div>
-                  <div class="col-auto">
-                    <label for="paper-summary-section" class="visually-hidden" data-i18n="summaries.section"></label>
-                    <select id="paper-summary-section" class="form-select form-select-sm"></select>
-                  </div>
-                  <div class="col-auto">
-                    <button id="paper-summarize" type="button" class="btn btn-outline-primary btn-sm"><i class="bi bi-stars" aria-hidden="true"></i> <span data-i18n="summaries.summarize"></span></button>
-                  </div>
-                </div>
-                <p id="paper-summaries-note" class="small text-body-secondary mb-2" hidden></p>
-                <div id="paper-summaries" class="accordion"></div>
-              </div>
-            </section>
-
-            <section class="card" id="paper-figures-card" hidden>
-              <div class="card-body">
-                <h3 class="card-title h5" data-i18n="paper.figures_heading"></h3>
-                <p class="small text-body-secondary" data-i18n="paper.figures_help"></p>
-                <div id="paper-figures" class="row row-cols-2 row-cols-md-3 row-cols-xl-4 row-cols-xxl-6 g-2"></div>
-              </div>
-            </section>
-
-            <div class="row g-3 align-items-start">
-              <div class="col-12 col-xxl-8">
-                <section class="card" id="paper-sections-card">
+            <aside class="col-12 col-xl-auto paper-aside">
+              <div class="paper-side d-flex flex-column gap-3">
+                <nav class="card" id="paper-toc-card" data-i18n-attr="aria-label:paper.toc_label" hidden>
                   <div class="card-body">
-                    <h3 class="card-title h5" data-i18n="paper.sections_heading"></h3>
-                    <p class="small text-body-secondary" data-i18n="paper.sections_help"></p>
-                    <p id="paper-sections-empty" class="text-body-secondary" data-i18n="paper.no_sections" hidden></p>
-                    <div class="row g-3">
-                      <div class="col-12 col-xl-4 col-xxl-3">
-                        <nav class="aside-sticky" data-i18n-attr="aria-label:paper.toc_label"><ol id="paper-toc" class="paper-toc small"></ol></nav>
-                      </div>
-                      <div class="col-12 col-xl-8 col-xxl-9">
-                        <div id="paper-sections" class="accordion"></div>
-                      </div>
-                    </div>
+                    <h3 class="paper-side-title" data-i18n="paper.toc_label"></h3>
+                    <ol id="paper-toc" class="paper-toc"></ol>
                   </div>
-                </section>
-              </div>
-              <div class="col-12 col-xxl-4">
+                </nav>
+
                 <section class="card" id="paper-found-card">
                   <div class="card-body">
-                    <h3 class="card-title h5" data-i18n="paper.found_heading"></h3>
+                    <h3 class="paper-side-title" data-i18n="paper.found_heading"></h3>
                     <div id="paper-found"></div>
                   </div>
                 </section>
+
+                <section class="card" id="paper-network-card">
+                  <div class="card-body">
+                    <h3 class="paper-side-title" data-i18n="paper.network_heading"></h3>
+                    <div id="paper-network"></div>
+                  </div>
+                </section>
+
+                <!-- LLM summaries, made on request (static/js/summaries.js). -->
+                <section class="card" id="paper-summaries-card">
+                  <div class="card-body">
+                    <h3 class="paper-side-title" data-i18n="summaries.paper_heading"></h3>
+                    <div class="d-flex gap-2 mb-2">
+                      <label for="paper-summary-section" class="visually-hidden" data-i18n="summaries.section"></label>
+                      <select id="paper-summary-section" class="form-select form-select-sm"></select>
+                      <button id="paper-summarize" type="button" class="btn btn-outline-primary btn-sm text-nowrap"><i class="bi bi-stars" aria-hidden="true"></i> <span data-i18n="summaries.summarize"></span></button>
+                    </div>
+                    <p id="paper-summaries-note" class="small text-body-secondary mb-2" hidden></p>
+                    <div id="paper-summaries" class="accordion"></div>
+                  </div>
+                </section>
               </div>
-            </div>
+            </aside>
           </div>
         </section>
 

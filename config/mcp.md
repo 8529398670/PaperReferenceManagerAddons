@@ -2381,7 +2381,7 @@ Routes an API key may call that have no tool, and why.
 | [`GET /api/mcp.md`](api.md#get-apimcpmd) | The MCP reference itself, for people; tools/list gives the same list. |
 | [`GET /api/missing/export.xlsx`](api.md#get-apimissingexportxlsx) | A file to download. |
 | [`GET /api/paper/pdf`](api.md#get-apipaperpdf) | The file itself, for a browser to show. |
-| [`GET /api/paper/text`](api.md#get-apipapertext) | Plain text, for a browser to show. |
+| [`GET /api/paper/text`](api.md#get-apipapertext) | Plain text, for a browser to show (HTML with format=html). |
 | [`GET /api/review/setups/{setup}/export`](api.md#get-apireviewsetupssetupexport) | A file to download; get_screener_setup gives the same rules as JSON. |
 | [`GET /api/searches/{search}/export`](api.md#get-apisearchessearchexport) | A file to download. |
 | [`GET /api/summaries/rollup.xlsx`](api.md#get-apisummariesrollupxlsx) | A file to download. |

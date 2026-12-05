@@ -92,7 +92,7 @@
       "route": "GET /api/paper/pdf"
     },
     {
-      "reason": "Plain text, for a browser to show.",
+      "reason": "Plain text, for a browser to show (HTML with format=html).",
       "route": "GET /api/paper/text"
     },
     {
