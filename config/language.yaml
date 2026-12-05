@@ -167,7 +167,23 @@ paper:
   status_ready: "{done} of {total} ready"
   # {n} stages failed.
   status_failed: "{n} failed"
-  status_title: "How far processing has got; opens the details at the bottom"
+  tab_overview: "Overview"
+  tab_text: "Full text"
+  tab_figures: "Figures"
+  tab_network: "Citations"
+  tab_found: "Code & data"
+  tab_stages: "Processing"
+  glance_heading: "At a glance"
+  glance_none: "Not yet"
+  # {n} sections of text.
+  glance_sections: "{n} sections"
+  # {n} figures.
+  glance_figures: "{n} figures"
+  # {refs} references, {citers} citing works.
+  glance_network: "{refs} cited, {citers} citing"
+  # {n} code and dataset links.
+  glance_links: "{n} links"
+  figures_pending: "Figures show here once the worker has cropped them."
   content_help: "Each part fills in by itself. Opening this page moves what it is waiting on to the front of the queue."
   col_stage: "Part"
   col_state: "State"

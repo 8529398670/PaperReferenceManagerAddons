@@ -2,16 +2,16 @@
    come from Bootstrap's variables, so the theme js/theme.js sets (light
    unless someone chose dark) carries over. */
 .reader-bar { background: var(--bs-body-bg); position: sticky; top: 0; z-index: 10; }
-.reader-wrap { max-width: 1400px; padding-top: 1.5rem; padding-bottom: 4rem; }
-.reader-title { font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2rem); font-weight: 600; line-height: 1.25; max-width: 75ch; margin-bottom: .35rem; }
-.reader-meta { max-width: 75ch; margin-bottom: 1.5rem; }
+.reader-wrap { max-width: calc(17rem + 3rem + 92ch + 3rem); padding-top: 1.5rem; padding-bottom: 4rem; }
+.reader-title { font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2rem); font-weight: 600; line-height: 1.25; margin-bottom: .35rem; }
+.reader-meta { margin-bottom: 1.5rem; }
 .reader-layout { display: block; }
 .reader-contents { margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--bs-border-color); }
 .reader-contents-title { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--bs-secondary-color); margin-bottom: .5rem; }
 .reader-contents li { margin: .25rem 0; font-size: .9rem; }
 .reader-contents a { color: var(--app-link); text-decoration: none; }
 .reader-contents a:hover { text-decoration: underline; }
-.reader-article { max-width: 75ch; font-size: 1.05rem; line-height: 1.65; }
+.reader-article { max-width: 92ch; font-size: 1.05rem; line-height: 1.65; }
 .reader-section { scroll-margin-top: 4.5rem; margin-bottom: 2.25rem; }
 .reader-section h2 { font-size: 1.25rem; font-weight: 600; margin: 0 0 .75rem; }
 .reader-section p { margin: 0 0 1rem; overflow-wrap: anywhere; }
