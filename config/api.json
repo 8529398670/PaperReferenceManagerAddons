@@ -12066,7 +12066,7 @@
     },
     "/api/ingest/items": {
       "post": {
-        "description": "Stores items and collections, as Zotero's JSON and with their Zotero keys, in the library GET /api/ingest/target names. Collections go first, then each item after its parent. Sending the same again changes nothing. At most 200 items and 200 collections. Then send each attachment's file to POST /api/ingest/file. The paper shows up in the library seconds later.",
+        "description": "Stores items and collections, as Zotero's JSON and with their Zotero keys, in the library GET /api/ingest/target names. Collections go first, then each item after its parent. Sending the same again changes nothing. A paper the library already has (the same DOI, or the same title once a site's name is cut off it) is not stored again: its attachments and notes, sent now or later, go under the paper already there, and a web page saved earlier for the paper is merged into it. At most 200 items and 200 collections. Then send each attachment's file to POST /api/ingest/file. The paper shows up in the library seconds later.",
         "operationId": "post_api_ingest_items",
         "requestBody": {
           "content": {
@@ -13996,6 +13996,117 @@
           "Library"
         ],
         "x-mcp-http": "Settings for drawing the page's links, not something an agent acts on."
+      }
+    },
+    "/api/library/merge": {
+      "post": {
+        "description": "One paper out of several copies: the others' attachments (their PDFs too) and notes move under the one kept, its empty fields are filled from them, their tags and collections are added to it, and their rows on every list become its row. The others go to the trash, where they can be put back; their attachments stay with the kept paper.",
+        "operationId": "post_api_library_merge",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "keep": {
+                    "description": "The paper to keep. Empty: the one with a DOI, a PDF and authors, else the first added.",
+                    "type": "string"
+                  },
+                  "keys": {
+                    "description": "The papers to merge into one, as search_library gives their keys: at least two.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "kept": {
+                      "description": "The paper kept.",
+                      "type": "string"
+                    },
+                    "lists": {
+                      "description": "How many lists had a merged paper's row turned into the kept paper's.",
+                      "type": "integer"
+                    },
+                    "merged": {
+                      "description": "The papers merged into it, now in the trash.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "moved": {
+                      "description": "How many attachments and notes moved to the kept paper.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "kept",
+                    "lists",
+                    "merged",
+                    "moved"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "424": {
+            "$ref": "#/components/responses/E424"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Merge papers saved twice",
+        "tags": [
+          "Library"
+        ],
+        "x-mcp-http": "Which papers a library keeps is a person's decision."
       }
     },
     "/api/library/status": {

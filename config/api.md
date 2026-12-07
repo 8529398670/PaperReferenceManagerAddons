@@ -3950,7 +3950,7 @@ Raw bytes, as `application/octet-stream`.
 
 Add papers to your library
 
-Stores items and collections, as Zotero's JSON and with their Zotero keys, in the library GET /api/ingest/target names. Collections go first, then each item after its parent. Sending the same again changes nothing. At most 200 items and 200 collections. Then send each attachment's file to POST /api/ingest/file. The paper shows up in the library seconds later.
+Stores items and collections, as Zotero's JSON and with their Zotero keys, in the library GET /api/ingest/target names. Collections go first, then each item after its parent. Sending the same again changes nothing. A paper the library already has (the same DOI, or the same title once a site's name is cut off it) is not stored again: its attachments and notes, sent now or later, go under the paper already there, and a web page saved earlier for the paper is merged into it. At most 200 items and 200 collections. Then send each attachment's file to POST /api/ingest/file. The paper shows up in the library seconds later.
 
 |  |  |
 |---|---|
@@ -3999,6 +3999,7 @@ Your own library if you connected one on the Account screen, else the server's l
 | POST | [`/api/library/import/file`](#post-apilibraryimportfile) | Upload a piece of a Zotero export | browser session or API key, anyone signed in |
 | POST | [`/api/library/import/run`](#post-apilibraryimportrun) | Check or import an uploaded Zotero export | browser session or API key, anyone signed in |
 | GET | [`/api/library/links`](#get-apilibrarylinks) | What a paper's links need | browser session or API key, anyone signed in |
+| POST | [`/api/library/merge`](#post-apilibrarymerge) | Merge papers saved twice | browser session or API key, anyone signed in |
 | GET | [`/api/library/status`](#get-apilibrarystatus) | How the library is doing | browser session or API key, anyone signed in |
 | GET | [`/api/library/stream`](#get-apilibrarystream) | When the library moves | browser session or API key, anyone signed in |
 | GET | [`/api/library/transfer`](#get-apilibrarytransfer) | Moving your library to and from Zotero | browser session or API key, anyone signed in |
@@ -4212,6 +4213,35 @@ What the page needs to build a paper's links.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `proxy_url` | string | yes |  | library.proxy_url: the prefix a paper's publisher link goes through. Empty for none. |
+
+### POST /api/library/merge
+
+Merge papers saved twice
+
+One paper out of several copies: the others' attachments (their PDFs too) and notes move under the one kept, its empty fields are filled from them, their tags and collections are added to it, and their rows on every list become its row. The others go to the trash, where they can be put back; their attachments stay with the kept paper.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: Which papers a library keeps is a person's decision. |
+| Errors | 400, 401, 403, 404, 409, 424, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `keep` | string | no |  | The paper to keep. Empty: the one with a DOI, a PDF and authors, else the first added. |
+| `keys` | array of string | no |  | The papers to merge into one, as search_library gives their keys: at least two. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `kept` | string | yes |  | The paper kept. |
+| `lists` | integer | yes |  | How many lists had a merged paper's row turned into the kept paper's. |
+| `merged` | array of string | yes |  | The papers merged into it, now in the trash. |
+| `moved` | integer | yes |  | How many attachments and notes moved to the kept paper. |
 
 ### GET /api/library/status
 

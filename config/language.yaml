@@ -766,6 +766,17 @@ lists:
   menu_remove: "Remove from this list"
   menu_trash: "Move to trash"
   menu_trash_many: "Move {count} to trash"
+  # Its PDF items (static/js/pdf_upload.js). A PDF file can also be dropped on a row.
+  menu_upload_pdf: "Upload PDF…"
+  pdf_sending: "Uploading the PDF for {title}…"
+  pdf_sent: "PDF added to {title}. It shows on the row once the library has it."
+  pdf_busy: "Another PDF is still uploading."
+  pdf_not_pdf: "{name} is not a PDF."
+  pdf_no_zkey: "This paper is not in the library's records yet: try again in a minute."
+  # Several selected rows that are one paper saved twice.
+  menu_merge: "Merge {count} into one"
+  merge_confirm: "Merge these {count} papers into one? The one with a DOI and a PDF is kept; the others' PDFs, notes, tags and list rows move to it, and they go to the trash."
+  merge_done: "Merged {count} papers into {title}."
   # The Copy to list dialog's button.
   add_go: "Add"
   quick_added: "Added to {list} at #{at}."

@@ -471,3 +471,59 @@ def empty_trash(request: Request, body: TrashEmpty) -> TrashChanged:
     done = service.empty_trash([str(key) for key in body.keys] if body.keys else None)
     _trash_moved(request)
     return _trash_reply(service, done)
+
+
+# -- merging papers saved twice ----------------------------------------------
+
+MAX_MERGE_KEYS = 50
+
+
+class MergeKeys(RequestType):
+    keys: Annotated[list[str], Meta(description="The papers to merge into one, as search_library gives their keys: at least two.",
+                                    max_length=MAX_MERGE_KEYS)] = []
+    keep: Annotated[str, Meta(description="The paper to keep. Empty: the one with a DOI, a PDF and authors, else the first added.")] = ""
+
+
+class MergeReply(Reply):
+    kept: Annotated[str, Meta(description="The paper kept.")]
+    merged: Annotated[list[str], Meta(description="The papers merged into it, now in the trash.")]
+    moved: Annotated[int, Meta(description="How many attachments and notes moved to the kept paper.")]
+    lists: Annotated[int, Meta(description="How many lists had a merged paper's row turned into the kept paper's.")]
+
+
+@route(
+    "POST /api/library/merge", summary="Merge papers saved twice",
+    tag=TAG, errors=(400, 403, 404, 409, 424),
+    description=(
+        "One paper out of several copies: the others' attachments (their PDFs too) and notes move under the one "
+        "kept, its empty fields are filled from them, their tags and collections are added to it, and their rows "
+        "on every list become its row. The others go to the trash, where they can be put back; their attachments "
+        "stay with the kept paper."
+    ),
+    mcp_http="Which papers a library keeps is a person's decision.",
+)
+def merge_papers(request: Request, body: MergeKeys) -> MergeReply:
+    from app.core.security import actor_from
+    from app.library import ingest, merge
+    from app.routes.boards import actor_name
+
+    service = _trash_service(request, write=True)
+    cfg, actor = get_config(request), actor_from(request)
+    libraries = getattr(request.app.state, "libraries", None)
+    if libraries is None or actor is None:
+        raise Refused(409, "this server has no library registry")
+    try:
+        target = ingest.target_for(libraries, actor.user, actor.is_admin, cfg.secret_key, cfg.library.source)
+    except ingest.IngestError as refused:
+        raise Refused(refused.status, str(refused)) from None
+    if target.kind == "own" and target.service is not service:
+        raise Refused(409, "papers are merged in the library you are reading: your own, else the server's")
+    try:
+        done = merge.merge(service, target, [str(key) for key in body.keys], str(body.keep or ""),
+                           getattr(request.app.state, "boards", None), actor_name(request))
+    except merge.MergeError as refused:
+        raise Refused(refused.status, str(refused)) from None
+    except ingest.IngestError as refused:
+        raise Refused(refused.status, str(refused)) from None
+    _trash_moved(request)
+    return MergeReply(**done)

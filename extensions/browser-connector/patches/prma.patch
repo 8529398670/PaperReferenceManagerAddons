@@ -1,5 +1,5 @@
 diff --git a/gulpfile.js b/gulpfile.js
-index 5529e08..5a2fdb4 100644
+index 5529e08..94703c2 100644
 --- a/gulpfile.js
 +++ b/gulpfile.js
 @@ -87,7 +87,7 @@ if (argv.p) {
@@ -21,7 +21,7 @@ index 5529e08..5a2fdb4 100644
  	injectIncludeLast);
  
 diff --git a/src/browserExt/manifest-v3.json b/src/browserExt/manifest-v3.json
-index a86bcf5..802afb5 100644
+index a86bcf5..6f58b1b 100644
 --- a/src/browserExt/manifest-v3.json
 +++ b/src/browserExt/manifest-v3.json
 @@ -1,5 +1,5 @@
@@ -74,7 +74,7 @@ index a86bcf5..802afb5 100644
  		"16": "Icon-16.png",
  		"32": "Icon-32.png",
 diff --git a/src/browserExt/manifest.json b/src/browserExt/manifest.json
-index dd291db..fd75bf1 100644
+index dd291db..2e1acd8 100644
 --- a/src/browserExt/manifest.json
 +++ b/src/browserExt/manifest.json
 @@ -1,5 +1,5 @@
@@ -142,7 +142,7 @@ index dd291db..fd75bf1 100644
  	}
  }
 diff --git a/src/common/api.js b/src/common/api.js
-index a2deb7e..a560453 100644
+index a2deb7e..6fb6a3c 100644
 --- a/src/common/api.js
 +++ b/src/common/api.js
 @@ -1,406 +1,209 @@
@@ -702,7 +702,7 @@ index a2deb7e..a560453 100644
 \ No newline at end of file
 +}
 diff --git a/src/common/connector.js b/src/common/connector.js
-index 84f1ddb..678f2f5 100644
+index 84f1ddb..4d1b112 100644
 --- a/src/common/connector.js
 +++ b/src/common/connector.js
 @@ -28,7 +28,7 @@ Zotero.Connector = new function() {
@@ -732,7 +732,7 @@ index 84f1ddb..678f2f5 100644
  			options = {method: options};
  		}
 diff --git a/src/common/itemSaver.js b/src/common/itemSaver.js
-index f20b72d..aeac5c4 100644
+index f20b72d..1db4e93 100644
 --- a/src/common/itemSaver.js
 +++ b/src/common/itemSaver.js
 @@ -92,15 +92,8 @@ ItemSaver.prototype = {
@@ -753,6 +753,72 @@ index f20b72d..aeac5c4 100644
  	},
  	
  	_saveToZotero: async function (items, attachmentCallback, itemsDoneCallback=()=>0) {
+@@ -495,6 +488,7 @@ ItemSaver.prototype = {
+ 					attachment.linkMode = attachment.snapshot === false ? "linked_url" : "imported_url";
+ 
+ 					await ItemSaver.fetchAttachmentSafari(attachment);
++					await ItemSaver.fetchAttachmentInPage(attachment);
+ 					await Zotero.ItemSaver.saveAttachmentToServer(attachment);
+ 					attachmentCallback(attachment, 100);
+ 				}
+@@ -579,4 +573,57 @@ ItemSaver.fetchAttachmentSafari = async function(attachment) {
+ 	}
+ }
+ 
++/**
++ * PRMA References: fetch a file attachment (a PDF) from the page itself, with the
++ * page's own cookies and origin, before the background script tries. Publishers
++ * behind bot checks and library proxies (Wiley through EZproxy, for one) answer
++ * the page but not the extension's background request. The translator's URL may
++ * name another host of the same site (EZproxy serves Wiley under several), so the
++ * same path on the page's own origin is tried as well. Leaves attachment.data as
++ * base64 when it got the file; otherwise the background download runs as before.
++ */
++ItemSaver.fetchAttachmentInPage = async function(attachment) {
++	if (Zotero.isSafari || attachment.data || attachment.linkMode !== "imported_url") return;
++	const mimeType = (attachment.mimeType || "").toLowerCase();
++	if (mimeType !== "application/pdf") return;
++	let candidates = [];
++	try {
++		const url = new URL(attachment.url, document.location.href);
++		if (url.protocol !== "https:" && url.protocol !== "http:") return;
++		candidates.push(url.href);
++		if (url.origin !== document.location.origin) {
++			candidates.push(document.location.origin + url.pathname + url.search);
++		}
++	}
++	catch (e) {
++		return;
++	}
++	for (const candidate of candidates) {
++		try {
++			const controller = new AbortController();
++			const timer = setTimeout(() => controller.abort(), 60000);
++			let response;
++			try {
++				response = await fetch(candidate, { credentials: "include", signal: controller.signal });
++				if (!response.ok) continue;
++				const buffer = await response.arrayBuffer();
++				const head = new Uint8Array(buffer.slice(0, 1024));
++				const text = String.fromCharCode.apply(null, head);
++				if (!text.trimStart().startsWith("%PDF-")) continue;
++				Zotero.debug(`ItemSaver.fetchAttachmentInPage: fetched ${candidate} in the page`);
++				attachment.data = Zotero.Utilities.Connector.arrayBufferToBase64(buffer);
++				attachment.dataEncoding = "base64";
++				return;
++			}
++			finally {
++				clearTimeout(timer);
++			}
++		}
++		catch (e) {
++			// Cross-origin without CORS, or the network: the background tries next.
++			Zotero.debug(`ItemSaver.fetchAttachmentInPage: ${candidate} failed in the page: ${e}`);
++		}
++	}
++};
++
+ Zotero.ItemSaver = ItemSaver;
 diff --git a/src/common/itemSaver_background.js b/src/common/itemSaver_background.js
 index 015205b..d760023 100644
 --- a/src/common/itemSaver_background.js
@@ -767,10 +833,39 @@ index 015205b..d760023 100644
  		item[0].parentItem = attachment.parentKey;
  	}
 diff --git a/src/common/messages.js b/src/common/messages.js
-index 85c0a6e..e1ff769 100644
+index 85c0a6e..2a596b9 100644
 --- a/src/common/messages.js
 +++ b/src/common/messages.js
-@@ -261,6 +261,8 @@ var MESSAGES = {
+@@ -206,7 +206,7 @@ var MESSAGES = {
+ 				preSend: async function(args) {
+ 					if (Zotero.isChromium) {
+ 						let attachment = args[0];
+-						if (typeof attachment.data === 'string' && attachment.mimeType === 'text/html') {
++						if (typeof attachment.data === 'string' && (attachment.mimeType === 'text/html' || attachment.dataEncoding === 'base64')) {
+ 							attachment.data = await Zotero.Messaging.sendAsChunks(attachment.data);
+ 						}
+ 					}
+@@ -215,12 +215,17 @@ var MESSAGES = {
+ 			},
+ 			background: {
+ 				postReceive: async function(args, tab) {
++					let attachment = args[0];
+ 					if (Zotero.isChromium) {
+-						let attachment = args[0];
+-						if (typeof attachment.data === 'string' && attachment.mimeType === 'text/html') {
++						if (typeof attachment.data === 'string' && (attachment.mimeType === 'text/html' || attachment.dataEncoding === 'base64')) {
+ 							attachment.data = Zotero.Messaging.getChunkedPayload(attachment.data);
+ 						}
+ 					}
++					// PRMA References: a file fetched in the page arrives as base64.
++					if (attachment.dataEncoding === 'base64' && typeof attachment.data === 'string') {
++						attachment.data = new Uint8Array(Zotero.Utilities.Connector.base64ToArrayBuffer(attachment.data));
++						delete attachment.dataEncoding;
++					}
+ 					args.push(tab);
+ 					return args;
+ 				}
+@@ -261,6 +266,8 @@ var MESSAGES = {
  	},
  	API: {
  		authorize: true,
@@ -780,7 +875,7 @@ index 85c0a6e..e1ff769 100644
  		clearCredentials: false,
  		getUserInfo: true,
 diff --git a/src/common/preferences/preferences.html b/src/common/preferences/preferences.html
-index 1bbdb9d..5ce91eb 100644
+index 1bbdb9d..ff4cd92 100644
 --- a/src/common/preferences/preferences.html
 +++ b/src/common/preferences/preferences.html
 @@ -39,26 +39,26 @@
@@ -874,7 +969,7 @@ index 1bbdb9d..5ce91eb 100644
  				<div class="group-content">
  					<div id="google-docs-pref">
 diff --git a/src/common/preferences/preferences.jsx b/src/common/preferences/preferences.jsx
-index 34f949b..126280b 100644
+index 34f949b..cf56564 100644
 --- a/src/common/preferences/preferences.jsx
 +++ b/src/common/preferences/preferences.jsx
 @@ -164,17 +164,93 @@ var Zotero_Preferences = {
@@ -1042,7 +1137,7 @@ index 8855329..6a69214 100644
  
  		return (
 diff --git a/src/common/zotero.js b/src/common/zotero.js
-index 30fea4a..852cfc5 100644
+index 30fea4a..1ec438c 100644
 --- a/src/common/zotero.js
 +++ b/src/common/zotero.js
 @@ -344,10 +344,17 @@ Zotero.Prefs = new function() {
@@ -1089,7 +1184,7 @@ index cf3b634..57b4a67 100644
  	SETTINGS_URL: 'https://repo.zotero.org/settings',
  	REPOSITORY_URL: 'https://repo.zotero.org/repo/',
 diff --git a/src/messages.json b/src/messages.json
-index 5fead43..e56540e 100644
+index 5fead43..bec429e 100644
 --- a/src/messages.json
 +++ b/src/messages.json
 @@ -61,17 +61,17 @@

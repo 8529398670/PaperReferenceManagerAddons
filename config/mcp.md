@@ -2397,6 +2397,7 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/library/import/cancel`](api.md#post-apilibraryimportcancel) | A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
 | [`POST /api/library/import/file`](api.md#post-apilibraryimportfile) | A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
 | [`POST /api/library/import/run`](api.md#post-apilibraryimportrun) | A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
+| [`POST /api/library/merge`](api.md#post-apilibrarymerge) | Which papers a library keeps is a person's decision. |
 | [`POST /api/library/trash`](api.md#post-apilibrarytrash) | Which papers a library keeps is a person's decision. |
 | [`POST /api/library/trash/empty`](api.md#post-apilibrarytrashempty) | Deleting papers for good is a person's decision. |
 | [`POST /api/library/trash/restore`](api.md#post-apilibrarytrashrestore) | Which papers a library keeps is a person's decision. |

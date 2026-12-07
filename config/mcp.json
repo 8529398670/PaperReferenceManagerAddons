@@ -157,6 +157,10 @@
     },
     {
       "reason": "Which papers a library keeps is a person's decision.",
+      "route": "POST /api/library/merge"
+    },
+    {
+      "reason": "Which papers a library keeps is a person's decision.",
       "route": "POST /api/library/trash"
     },
     {

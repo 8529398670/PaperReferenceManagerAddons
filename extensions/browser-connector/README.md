@@ -26,7 +26,7 @@ Each person uses their own address and key. Nothing is built into the extension.
 
 ## Saving
 
-Click the toolbar button, or press Ctrl+Shift+S, on an article page. Hover over the button to see what Zotero found (the translator it will use, or a plain web page). The paper, its notes, its PDF and a snapshot of the page go to PRMA, under one Zotero key each. The paper is searchable in PRMA seconds later. The options under **Test connection** turn the PDF download, the snapshot, and the automatic keyword tags on or off.
+Click the toolbar button, or press Ctrl+Shift+S, on an article page. Hover over the button to see what Zotero found (the translator it will use, or a plain web page). The paper, its notes, its PDF and a snapshot of the page go to PRMA, under one Zotero key each. The paper is searchable in PRMA seconds later. Saving a paper your library already has (the same DOI, or the same title once the site's name is cut off) makes no second copy: its PDF, snapshot and notes go to the paper already there, so saving again fetches a PDF the first save missed. The options under **Test connection** turn the PDF download, the snapshot, and the automatic keyword tags on or off.
 
 Which library it goes to is decided by PRMA, the same way as for the Zotero plugin (`extensions/zotero/README.md`):
 - your own ZoteroWebDAV library, if you connected one on PRMA's **Account** screen;
@@ -98,6 +98,7 @@ All of it is in `patches/prma.patch`:
 
 - `src/common/api.js` is rewritten. `createItem` posts to `POST /api/ingest/items`, `uploadAttachment` sends the file in 4 MiB pieces to `POST /api/ingest/file`, and `testConnection` asks `GET /api/ingest/target`. The key is sent as `Authorization: Bearer` from the background script and is never logged.
 - `itemSaver.js` and `connector.js` always take the connector's "save to server" path and never call desktop Zotero on `127.0.0.1:23119`.
+- `itemSaver.js` (`fetchAttachmentInPage`) and `messages.js` download a PDF from the page first, with the page's own cookies and origin, and fall back to the background download. Some publishers answer the page but refuse the extension's background request: their bot check sees a different request, or the translator's PDF link names another host of the same site behind the library proxy. Wiley through EZproxy is one example. The same path on the page's own host is tried too.
 - `messages.js` and `gulpfile.js` make pages ask the background script for every save. Pages never get the key.
 - The settings page has the PRMA address, key and Test connection in place of the zotero.org sign-in. Zotero-desktop-only options are hidden.
 - The manifests and English strings say PRMA References, with its own Firefox id. The Google Docs integration is removed (PRMA has its own Google Docs add-on).

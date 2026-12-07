@@ -98,6 +98,7 @@ const Lists = {
     ListPanels.init( this );
     TagMenu.init( this );
     PaperMenu.init( this );
+    PdfUpload.init( this );
     BoardColumns.init( this );
     ListManage.init( this );
     ListSheet.init( this );

@@ -5,8 +5,10 @@
 //
 // What it offers: add the paper to one of the lists last added to, or to any
 // list (the Copy to list dialog); copy its reference or its DOI; take it off this list;
-// move it to the trash (trash.js). Adding and trashing act on every selected
-// row when the row is one of them (ListManage.rowsFor); removing, on the row.
+// move it to the trash (trash.js); upload its PDF, or merge selected rows that
+// are one paper saved twice (pdf_upload.js). Adding, merging and trashing act
+// on every selected row when the row is one of them (ListManage.rowsFor);
+// removing and uploading, on the row.
 const PaperMenu = {
   lists: null,
   float: null,
@@ -71,8 +73,17 @@ const PaperMenu = {
     if ( !lists.builtin() && !view.locked ) {
       parts.push( menu.item( "bi-x-lg" , I18n.get( "lists.menu_remove" ) , () => lists.remove( key ) ) );
     }
-    const trashable = keys.filter( ( one ) => this.inLibrary( one ) );
-    if ( trashable.length && !document.documentElement.hasAttribute( "data-view-only" ) ) {
+    const writable = !document.documentElement.hasAttribute( "data-view-only" );
+    const held = keys.filter( ( one ) => this.inLibrary( one ) );
+    if ( writable && !many && held.length ) {
+      parts.push( menu.item( "bi-file-earmark-arrow-up" , I18n.get( "lists.menu_upload_pdf" ) , () => PdfUpload.pick( key ) ) );
+    }
+    if ( writable && held.length > 1 ) {
+      parts.push( menu.item( "bi-union" , count( I18n.get( "lists.menu_merge" ) ).replace( "{count}" , held.length.toLocaleString() ) ,
+        () => PdfUpload.merge( held ) ) );
+    }
+    const trashable = held;
+    if ( trashable.length && writable ) {
       parts.push(
         Dom.el( "hr" , { class: "dropdown-divider" } ),
         menu.item( "bi-trash" , count( I18n.get( trashable.length > 1 ? "lists.menu_trash_many" : "lists.menu_trash" ) ).replace( "{count}" , trashable.length.toLocaleString() ) ,

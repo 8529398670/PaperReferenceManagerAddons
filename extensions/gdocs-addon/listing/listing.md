@@ -48,8 +48,8 @@ A Paper Reference Manager server that is reachable over https from your browser,
 Support
 
 Questions and bug reports: https://github.com/8529398670/PaperReferenceManagerAddons/issues
-Privacy policy: https://prma-references.web.app/privacy.html
-Terms of service: https://prma-references.web.app/terms.html
+Privacy policy: https://prma-references.5404097.org/privacy.html
+Terms of service: https://prma-references.5404097.org/terms.html
 ```
 
 ## Category
@@ -64,10 +64,10 @@ Free.
 
 | Field | Value |
 | --- | --- |
-| Terms of Service URL | https://prma-references.web.app/terms.html |
-| Privacy Policy URL | https://prma-references.web.app/privacy.html |
+| Terms of Service URL | https://prma-references.5404097.org/terms.html |
+| Privacy Policy URL | https://prma-references.5404097.org/privacy.html |
 | Support URL | https://github.com/8529398670/PaperReferenceManagerAddons/issues |
-| Developer website | https://prma-references.web.app/ |
+| Developer website | https://prma-references.5404097.org/ |
 | Developer name | PRMA References |
 | Developer email | banjo.kazooie.2955@gmail.com |
 

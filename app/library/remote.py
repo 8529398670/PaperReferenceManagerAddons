@@ -325,6 +325,26 @@ class JsonLibrary:
                         files[key] = path
         return items, collections, files
 
+    def item_data(self, zkey: str) -> dict[str, Any] | None:
+        """One item's Zotero JSON (a copy), or None when the library has no
+        such item or it is deleted. For merging papers (app/library/merge.py)."""
+        with self._lock:
+            if not self._loaded:
+                self._load_mirror()
+            data = (self._items.get(zkey) or {}).get("data")
+            return dict(data) if isinstance(data, dict) and not data.get("deleted") else None
+
+    def children_of(self, zkey: str) -> list[tuple[str, dict[str, Any]]]:
+        """The attachments and notes under an item, as (key, Zotero JSON)."""
+        if not zkey:
+            return []
+        with self._lock:
+            if not self._loaded:
+                self._load_mirror()
+            return [(key, dict(entry["data"])) for key, entry in self._items.items()
+                    if isinstance(entry.get("data"), dict) and entry["data"].get("parentItem") == zkey
+                    and not entry["data"].get("deleted")]
+
     def _file_of(self, attach_key: str, data: dict[str, Any]) -> str | None:
         """Where an attachment's file is, when the library holds one: an
         imported file only, as Zotero's WebDAV sync carries no other."""

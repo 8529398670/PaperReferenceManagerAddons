@@ -8,6 +8,7 @@ app/library/ingest.py. Nothing names the library's address or key.
 """
 from __future__ import annotations
 
+import threading
 from typing import Annotated, Any, ClassVar
 
 from msgspec import Meta
@@ -17,7 +18,8 @@ from starlette.requests import Request
 from app.apidocs import QUERY, Reply, route
 from app.apidocs import Request as RequestType
 from app.core.security import actor_from
-from app.library import ingest
+from app.library import ingest, merge
+from app.routes.boards import actor_name
 from app.routes.helpers import Refused, get_config
 
 TAG = "Ingest"
@@ -93,22 +95,38 @@ class IngestItemsReply(Reply, kw_only=True):
     tag=TAG, mcp_http=WHY_NO_TOOL, errors=(400, 403, 409, 424),
     description="Stores items and collections, as Zotero's JSON and with their Zotero keys, in the library GET "
     "/api/ingest/target names. Collections go first, then each item after its parent. Sending the same again "
-    "changes nothing. At most 200 items and 200 collections. Then send each attachment's file to POST "
+    "changes nothing. A paper the library already has (the same DOI, or the same title once a site's name is cut "
+    "off it) is not stored again: its attachments and notes, sent now or later, go under the paper already "
+    "there, and a web page saved earlier for the paper is merged into it. At most 200 items and 200 collections. Then send each attachment's file to POST "
     "/api/ingest/file. The paper shows up in the library seconds later.",
 )
 def ingest_items(request: Request, body: IngestItems) -> IngestItemsReply:
     target = _target(request)
-    try:
-        stored = ingest.store(target, body.items, body.collections)
-    except ingest.IngestError as refused:
-        raise Refused(refused.status, str(refused)) from None
+    items: list[Any] = list(body.items or [])
+    folded: list[dict[str, Any]] = []
+    into: list[str] = []
+    catalogue = getattr(target.service, "catalogue", None)
+    if catalogue is not None and items:
+        # A paper the library already has: its attachments go to that one.
+        library_id = str(getattr(target.service, "source_id", "") or target.kind)
+        items, folded, into = merge.redirect(catalogue, library_id, merge.aliases_on(request.app.state), items)
+    if items or body.collections or not folded:
+        try:
+            stored = ingest.store(target, items, body.collections)
+        except ingest.IngestError as refused:
+            raise Refused(refused.status, str(refused)) from None
+    else:
+        stored = {"results": [], "stored": 0, "failed": 0}
     saved = [r["key"] for r in stored["results"] if r.get("kind") == "item" and r.get("ok")]
-    if saved and target.service is not None and hasattr(target.service, "restore_saved"):
-        target.service.restore_saved(saved)
-    return IngestItemsReply(
-        results=[IngestResult(**r) for r in stored["results"]],
-        stored=stored["stored"], failed=stored["failed"],
-    )
+    if (saved or into) and target.service is not None and hasattr(target.service, "restore_saved"):
+        target.service.restore_saved(saved + into)
+    if saved and catalogue is not None and hasattr(target.service, "trash_papers"):
+        # A web-page copy saved earlier is folded into the real paper once it arrives.
+        boards, by = getattr(request.app.state, "boards", None), actor_name(request)
+        threading.Thread(target=merge.fold_weak, args=(target.service, target, items, boards, by), daemon=True,
+                         name="ingest-fold-weak").start()
+    results = [IngestResult(**r) for r in stored["results"]] + [IngestResult(**r) for r in folded]
+    return IngestItemsReply(results=results, stored=stored["stored"] + len(folded), failed=stored["failed"])
 
 
 class IngestFile(RequestType):

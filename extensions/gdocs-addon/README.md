@@ -79,7 +79,7 @@ A publisher with a consumer @gmail.com account can only publish with **Public** 
 The publishing account is banjo.kazooie.2955@gmail.com, and the Cloud project is `prma-citations`.
 
 1. **Cloud project.** In the Apps Script editor, go to **Project Settings → Google Cloud Platform project** and switch the script to the `prma-citations` project's number.
-2. **Website.** The home page, privacy policy and terms are in `extensions/gdocs-addon/site/` and are hosted by Firebase Hosting at https://prma-references.web.app/. To publish a change, run this from `extensions/gdocs-addon/`:
+2. **Website.** The home page, privacy policy and terms are in `extensions/gdocs-addon/site/` and are hosted by Firebase Hosting at https://prma-references.5404097.org/ (a custom domain on the Firebase site `prma-references`; the same files are also at https://prma-references.web.app/, which the Microsoft store add-in uses). Google's OAuth review rejects a homepage on a shared host such as `web.app`, so the Docs add-on's links must use the custom domain, which is verified as a Search Console Domain property for `5404097.org` (DNS records in Cloudflare: a DNS-only CNAME to `prma-references.web.app`, Firebase's `_acme-challenge` TXT, and the `google-site-verification` TXT on the apex). To publish a change, run this from `extensions/gdocs-addon/`:
 
    ```bash
    npx firebase-tools deploy --only hosting --project prma-citations
@@ -87,8 +87,8 @@ The publishing account is banjo.kazooie.2955@gmail.com, and the Cloud project is
 
 3. **Google Auth Platform.** In the Cloud project, set up the branding and audience:
    - User type **External**.
-   - App home page https://prma-references.web.app/, privacy policy https://prma-references.web.app/privacy.html, terms https://prma-references.web.app/terms.html.
-   - Authorized domain `prma-references.web.app`.
+   - App home page https://prma-references.5404097.org/, privacy policy https://prma-references.5404097.org/privacy.html, terms https://prma-references.5404097.org/terms.html.
+   - Authorized domain `5404097.org`.
    - Add the two scopes from `src/appsscript.json`: `documents` and `script.container.ui`.
 4. **OAuth verification.** The `documents` scope is sensitive, so the app must be verified before the listing can be approved. Google checks the brand (name, logo, domains) and then reviews the sensitive scope. The review needs a demo video and a justification for each scope. Both are in `extensions/gdocs-addon/listing/listing.md` (sections "OAuth verification justification" and "Demo video script"). While it is unverified, people see an "unverified app" warning when they authorise it.
 5. **Marketplace SDK app configuration.** Enable the **Google Workspace Marketplace SDK**. Under **App Configuration**, choose **Editor add-on → Docs add-on**, and give it the script ID and the version number of a deployment. Make the deployment with **Deploy → New deployment → Add-on** in the Apps Script editor.
