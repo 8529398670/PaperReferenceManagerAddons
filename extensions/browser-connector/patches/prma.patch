@@ -74,7 +74,7 @@ index a86bcf5..6f58b1b 100644
  		"16": "Icon-16.png",
  		"32": "Icon-32.png",
 diff --git a/src/browserExt/manifest.json b/src/browserExt/manifest.json
-index dd291db..47da8e1 100644
+index dd291db..3328ef7 100644
 --- a/src/browserExt/manifest.json
 +++ b/src/browserExt/manifest.json
 @@ -1,5 +1,5 @@
@@ -126,7 +126,7 @@ index dd291db..47da8e1 100644
  	"icons": {
  		"16": "Icon-16.png",
  		"32": "Icon-32.png",
-@@ -79,11 +62,13 @@
+@@ -79,11 +62,16 @@
  		}
  	},
  	"minimum_chrome_version": "55",
@@ -137,10 +137,13 @@ index dd291db..47da8e1 100644
 -			"update_url": "https://zotero.org/AUTOFILLED",
 -			"strict_min_version": "58.0"
 +			"id": "prma-connector@paperreferencemanager",
-+			"strict_min_version": "115.0",
++			"strict_min_version": "140.0",
 +			"data_collection_permissions": {
 +				"required": ["none"]
 +			}
++		},
++		"gecko_android": {
++			"strict_min_version": "142.0"
  		}
  	}
  }
@@ -1074,6 +1077,20 @@ index 34f949b..cf56564 100644
  	},
  
  	/**
+diff --git a/src/common/ui/Notification.js b/src/common/ui/Notification.js
+index 9651db5..67a974c 100644
+--- a/src/common/ui/Notification.js
++++ b/src/common/ui/Notification.js
+@@ -117,7 +117,8 @@ Zotero.UI.Notification.prototype = {
+ 		elem.classList.add('zotero-notification');
+ 
+ 		elem = doc.createElement('span');
+-		elem.innerHTML = this.text;
++		// Parsed in an inert document, then moved in: same markup, no innerHTML.
++		elem.append(...new DOMParser().parseFromString(this.text, 'text/html').body.childNodes);
+ 		elem.style.flexGrow = 1;
+ 		this.elems.text = elem;
+ 		this.elems.root.appendChild(elem);
 diff --git a/src/common/ui/ProgressWindow.jsx b/src/common/ui/ProgressWindow.jsx
 index 8855329..6a69214 100644
 --- a/src/common/ui/ProgressWindow.jsx
@@ -1140,7 +1157,7 @@ index 8855329..6a69214 100644
  
  		return (
 diff --git a/src/common/zotero.js b/src/common/zotero.js
-index 30fea4a..1ec438c 100644
+index 30fea4a..eab03f7 100644
 --- a/src/common/zotero.js
 +++ b/src/common/zotero.js
 @@ -344,10 +344,17 @@ Zotero.Prefs = new function() {
@@ -1173,6 +1190,15 @@ index 30fea4a..1ec438c 100644
  		"integration.googleDocs.useV2API": false,
  		
  		"shortcuts.cite": {ctrlKey: true, altKey: true, key: 'c'}
+@@ -383,7 +390,7 @@ Zotero.Prefs = new function() {
+ 		} catch (e) {
+ 			if (DEFAULTS.hasOwnProperty(pref)) {
+ 				if (Zotero.isInject) {
+-					Zotero.logError(new Error(`Prefs.get(${pref}) in injected script is getting a default value. `
++					Zotero.logError(new Error(`Prefs.get(${pref}) in injected script is getting a default value. ` +
+ 						`This may be a bug. Either preload prefs or use getAsync()`));
+ 				}
+ 				return DEFAULTS[pref];
 diff --git a/src/common/zotero_config.js b/src/common/zotero_config.js
 index cf3b634..57b4a67 100644
 --- a/src/common/zotero_config.js

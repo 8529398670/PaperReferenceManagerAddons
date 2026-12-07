@@ -150,6 +150,25 @@ for dir in build/manifestv3 build/firefox; do
     jq --arg u "$updates_url" '.background.scripts += ["prma-gm-background.js"] | .browser_specific_settings.gecko.update_url = $u' \
       "$dir/manifest.json" > "$dir/manifest.json.new"
     mv "$dir/manifest.json.new" "$dir/manifest.json"
+    # Clean-ups for AMO's validator, Firefox (MV2) only:
+    # - upstream aliases browser.action to browserAction at runtime, which the
+    #   validator cannot follow; name browserAction directly.
+    perl -pi -e 's/\bbrowser\.action\./browser.browserAction./g' \
+      "$dir/background.js" "$dir/saveWithoutProgressWindow.js"
+    ! grep -q 'browser\.action\.' "$dir/background.js" "$dir/saveWithoutProgressWindow.js" \
+      || { echo "browser.action. still used in $dir" >&2; exit 1; }
+    # - the Google Docs content scripts are no longer injected (the patch
+    #   removes them from the manifest); only the background api.js is loaded.
+    rm -f "$dir"/zotero-google-docs-integration/{client,clientAppsScript,document,googleDocs,kixAddZoteroMenu,ui}.js
+    # - the offscreen-document manager is Chrome MV3 only; nothing loads it here.
+    grep -rq "offscreenManager" "$dir/manifest.json" "$dir"/*.html 2>/dev/null \
+      || rm -f "$dir/background/offscreenManager.js"
+    # - utilities (a submodule the patch does not cover) unescapes HTML via
+    #   innerHTML; an inert DOMParser document gives the same text.
+    perl -0pi -e 's/node\.innerHTML = str;\n(\s*)return node\.textContent/node = new DOMParser().parseFromString(str, "text\/html").body;\n$1return node.textContent/; s/node\.innerHTML = str;\n(\s*)return \("textContent" in node/node = new DOMParser().parseFromString(str, "text\/html").body;\n$1return ("textContent" in node/' \
+      "$dir/utilities/utilities.js"
+    ! grep -q 'node\.innerHTML = str' "$dir/utilities/utilities.js" \
+      || { echo "could not replace innerHTML in $dir/utilities/utilities.js" >&2; exit 1; }
   fi
 done
 
@@ -176,9 +195,12 @@ if [ "$sign" = 1 ]; then
   cp "$signed" "$dist/prma-connector-firefox-signed.xpi"
   # For the release: Firefox fetches this from the latest release and installs
   # the newer signed .xpi it names.
+  # strict_min_version lets older Firefox skip an update it could not install.
   id=$( jq -r '.browser_specific_settings.gecko.id' build/firefox/manifest.json )
-  jq -n --arg id "$id" --arg v "$version" \
+  min=$( jq -r '.browser_specific_settings.gecko.strict_min_version' build/firefox/manifest.json )
+  jq -n --arg id "$id" --arg v "$version" --arg min "$min" \
     --arg link "$releases/download/prma-connector-$version/prma-connector-firefox-signed.xpi" \
-    '{ addons: { ($id): { updates: [ { version: $v, update_link: $link } ] } } }' > "$dist/updates.json"
+    '{ addons: { ($id): { updates: [ { version: $v, update_link: $link,
+       browser_specific_settings: { gecko: { strict_min_version: $min } } } ] } } }' > "$dist/updates.json"
   echo "wrote dist/prma-connector-firefox-signed.xpi and dist/updates.json (release tag prma-connector-$version)"
 fi

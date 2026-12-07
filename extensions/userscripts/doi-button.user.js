@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PRMA DOI Button
 // @namespace    prma
-// @version      1.1.3
+// @version      1.1.4
 // @description  Sci-Hub and library-proxy buttons for every DOI on paper and search pages, and green/orange highlighting for papers already in your PRMA library. Set your PRMA address and API key from the userscript menu: "PRMA settings".
 // @match        *://*/*
 // @grant        GM.xmlHttpRequest
@@ -917,12 +917,12 @@
           <label for="key">API key</label>
           <input id="key" name="key" type="password" autocomplete="off" spellcheck="false">
           <small>Make one on PRMA's API keys screen; a user key is enough. Both are kept only in
-            ${ IN_EXTENSION ? "PRMA References' settings (the same as on its Options page)" : "this browser's userscript storage" }.</small>
+            <span class="store">this browser's userscript storage</span>.</small>
           <label for="proxy">Library proxy</label>
           <input id="proxy" name="proxy" autocomplete="off" spellcheck="false">
           <small>Your library's EZproxy <code>login?url=</code> prefix. Leave blank for no library button.</small>
-          ${ IN_EXTENSION ? "" : `<p class="tip">After you click Test, your userscript manager may ask whether this script
-            can reach your PRMA server. Choose <b>Always allow domain</b>.</p>` }
+          <p class="tip">After you click Test, your userscript manager may ask whether this script
+            can reach your PRMA server. Choose <b>Always allow domain</b>.</p>
           <div class="status" role="status"></div>
           <div class="row">
             <button type="button" data-act="test">Test</button>
@@ -932,6 +932,12 @@
           </div>
         </form>
       </div>`;
+    // The template stays static (no interpolation); the extension build
+    // swaps in its own wording here.
+    if ( IN_EXTENSION ) {
+      root.querySelector( ".store" ).textContent = "PRMA References' settings (the same as on its Options page)";
+      root.querySelector( ".tip" ).remove();
+    }
 
     const form = root.querySelector( "form" );
     const status = root.querySelector( ".status" );
