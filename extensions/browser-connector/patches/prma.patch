@@ -74,7 +74,7 @@ index a86bcf5..6f58b1b 100644
  		"16": "Icon-16.png",
  		"32": "Icon-32.png",
 diff --git a/src/browserExt/manifest.json b/src/browserExt/manifest.json
-index dd291db..2e1acd8 100644
+index dd291db..47da8e1 100644
 --- a/src/browserExt/manifest.json
 +++ b/src/browserExt/manifest.json
 @@ -1,5 +1,5 @@
@@ -126,9 +126,12 @@ index dd291db..2e1acd8 100644
  	"icons": {
  		"16": "Icon-16.png",
  		"32": "Icon-32.png",
-@@ -81,9 +64,11 @@
+@@ -79,11 +62,13 @@
+ 		}
+ 	},
  	"minimum_chrome_version": "55",
- 	"applications": {
+-	"applications": {
++	"browser_specific_settings": {
  		"gecko": {
 -			"id": "zotero@chnm.gmu.edu",
 -			"update_url": "https://zotero.org/AUTOFILLED",

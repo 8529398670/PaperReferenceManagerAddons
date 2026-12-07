@@ -147,7 +147,7 @@ for dir in build/manifestv3 build/firefox; do
     # Firefox (MV2): background scripts are listed in the manifest. The
     # update_url makes installed copies update themselves from the latest
     # GitHub release's updates.json (written by --sign below).
-    jq --arg u "$updates_url" '.background.scripts += ["prma-gm-background.js"] | .applications.gecko.update_url = $u' \
+    jq --arg u "$updates_url" '.background.scripts += ["prma-gm-background.js"] | .browser_specific_settings.gecko.update_url = $u' \
       "$dir/manifest.json" > "$dir/manifest.json.new"
     mv "$dir/manifest.json.new" "$dir/manifest.json"
   fi
@@ -176,7 +176,7 @@ if [ "$sign" = 1 ]; then
   cp "$signed" "$dist/prma-connector-firefox-signed.xpi"
   # For the release: Firefox fetches this from the latest release and installs
   # the newer signed .xpi it names.
-  id=$( jq -r '.applications.gecko.id' build/firefox/manifest.json )
+  id=$( jq -r '.browser_specific_settings.gecko.id' build/firefox/manifest.json )
   jq -n --arg id "$id" --arg v "$version" \
     --arg link "$releases/download/prma-connector-$version/prma-connector-firefox-signed.xpi" \
     '{ addons: { ($id): { updates: [ { version: $v, update_link: $link } ] } } }' > "$dist/updates.json"
