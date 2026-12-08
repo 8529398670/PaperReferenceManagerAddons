@@ -655,7 +655,7 @@ reader:
 
 # The Lists screen, called Library in the sidebar (static/js/lists.js, board_view.js).
 zotero:
-  description: "Moving the library to and from Zotero, on the Export and Import screens: Zotero RDF with files, BibTeX or CSL JSON out; a Zotero RDF export in."
+  description: "Moving the library to and from Zotero and Mendeley, on the Export and Import screens: Zotero RDF with files, BibTeX, RIS or CSL JSON out; a Zotero RDF, BibTeX or RIS export in."
   export_heading: "Export"
   export_off: "Only a library kept on this server can be exported (Account > Your library)."
   scope: "What"
@@ -667,10 +667,12 @@ zotero:
   format: "As"
   format_zip: "Zotero (RDF and files, .zip)"
   format_bib: "BibTeX (.bib, details only)"
+  format_ris: "Mendeley (.ris, details and notes)"
   format_json: "CSL JSON (.json, details only)"
   download: "Download"
   help_zip: "Unzip it, then in Zotero use File > Import… and pick the .rdf. Each paper's Extra gets a PRMA-Key line: leave it, so importing back here updates the same papers."
   help_bib: "For LaTeX and other reference managers. Notes and files are not included."
+  help_ris: "In Mendeley: File > Import > RIS and pick this file. Details, tags and each paper's notes come along; files and collections (Mendeley's folders) do not. It is a standard RIS file, so EndNote and other reference managers read it too."
   help_json: "For citation tools (CSL). Notes and files are not included."
   import_heading: "Import"
   import_help: "In Zotero: File > Export Library… (or right-click a collection > Export Collection…), choose Zotero RDF and tick Export Files. Zip the folder it makes and pick the .zip here. Papers already here are updated, not added again."
@@ -679,7 +681,7 @@ zotero:
   apply: "Import"
   discard: "Discard upload"
   progress_label: "Import progress"
-  pick_file: "Pick a .zip or .rdf first."
+  pick_file: "Pick the export file first."
   # {done} and {total}: megabytes uploaded so far, and of the file.
   uploading: "Uploading… {done} of {total} MB"
   checking: "Checking what would change…"
@@ -696,7 +698,7 @@ zotero:
   report_files: "{n} files added ({mb} MB)"
   report_links: "{n} links added"
   report_collections: "{n} collections added"
-  report_missing: "{n} files named in the export were not in the .zip"
+  report_missing: "{n} files named in the export were not in the upload"
   report_skipped: "Skipped: {what}"
   # Shown after Import. {n} is the number of new papers.
   toast_done: "Imported: {n} new papers"
@@ -2492,12 +2494,20 @@ crawl:
   in_library: "now in library"
 
 # The Import screen (static/js/import_page.js): one pane per way in.
+# The Import screen's Mendeley pane: the same import as Zotero's (zotero: has its other strings).
+mendeley:
+  description: "Bringing a Mendeley library in, on the Import screen's Mendeley pane: a BibTeX or RIS export, alone or zipped with its PDFs."
+  import_heading: "Import"
+  import_help: "In Mendeley Reference Manager: select all (or a folder), then File > Export… as BibTeX (.bib) or RIS (.ris). To bring the PDFs too, zip the export together with the folder of PDFs and pick the .zip: each PDF is found by its file name. Papers already here are updated, not added again; Mendeley's tags, notes and (in BibTeX from Mendeley Desktop) folders come along."
+  file: "Mendeley export (.bib or .ris, or a .zip with the PDFs)"
+
 import_page:
   heading: "Import"
-  help: "Bring papers into the library: PDFs, a list of URLs, a Zotero export, or a research log checked against the library."
+  help: "Bring papers into the library: PDFs, a list of URLs, a Zotero or Mendeley export, or a research log checked against the library."
   pill_pdf: "PDFs"
   pill_urls: "URLs"
-  pill_zotero: "Zotero export"
+  pill_zotero: "Zotero"
+  pill_mendeley: "Mendeley"
   pill_research_log: "Research log"
 
 # The Import screen's PDFs and URLs panes (static/js/import_papers.js).

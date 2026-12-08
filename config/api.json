@@ -859,7 +859,7 @@
             "type": "integer"
           },
           "report": {
-            "description": "The check's or the import's counts: papers, new, updated, unchanged, matched_by {prma_key, doi, title}, notes_new, attachments_new, files_new, bytes_new, links_new, collections_new, missing_files, skipped, applied.",
+            "description": "The check's or the import's counts: format (rdf, bib or ris), papers, new, updated, unchanged, matched_by {prma_key, doi, title}, notes_new, attachments_new, files_new, bytes_new, links_new, collections_new, missing_files, skipped, applied.",
             "type": "object"
           },
           "size": {
@@ -13955,6 +13955,75 @@
         "x-mcp-http": "A file to download."
       }
     },
+    "/api/library/export.ris": {
+      "get": {
+        "description": "The papers of the library you read (or one collection, or one list) as RIS, with their notes, for Mendeley (File > Import > RIS), EndNote and other reference managers. No files; collections do not travel.",
+        "operationId": "get_api_library_export_ris",
+        "parameters": [
+          {
+            "description": "Only this collection (its key), its subcollections and the papers in them.",
+            "in": "query",
+            "name": "collection",
+            "schema": {
+              "maxLength": 8,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the papers on this list (its slug).",
+            "in": "query",
+            "name": "list",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-research-info-systems": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Your library as RIS",
+        "tags": [
+          "Library"
+        ],
+        "x-mcp-http": "A file to download."
+      }
+    },
     "/api/library/export.zip": {
       "get": {
         "description": "The library you read, one collection of it, or the papers on one list, as a .zip of Zotero RDF and the papers' files: every field, creators, tags, notes, collections, related links and attachments. Unzip it and use Zotero's File > Import. Each paper's Extra gets a line PRMA-Key: <key>, so importing it back here updates the same papers. Only a library kept on this server can be exported.",
@@ -14135,7 +14204,7 @@
     },
     "/api/library/import/file": {
       "post": {
-        "description": "One piece of the .zip, in order: chunk_bytes long, but the last. Zotero makes the folder with File > Export Library... > Zotero RDF, Export Files ticked; zip that folder. A lone .rdf (no files) works too.",
+        "description": "One piece of the .zip, in order: chunk_bytes long, but the last. Zotero makes the folder with File > Export Library... > Zotero RDF, Export Files ticked; zip that folder. A lone .rdf (no files) works too. From Mendeley (or another reference manager), send a BibTeX .bib or a .ris, alone or zipped with the PDFs it names: each file is found in the .zip by its name.",
         "operationId": "post_api_library_import_file",
         "parameters": [
           {
@@ -14219,7 +14288,7 @@
             "apiKey": []
           }
         ],
-        "summary": "Upload a piece of a Zotero export",
+        "summary": "Upload a piece of a Zotero or Mendeley export",
         "tags": [
           "Library"
         ],
@@ -14289,7 +14358,7 @@
             "apiKey": []
           }
         ],
-        "summary": "Check or import an uploaded Zotero export",
+        "summary": "Check or import an uploaded Zotero or Mendeley export",
         "tags": [
           "Library"
         ],

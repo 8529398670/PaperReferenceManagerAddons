@@ -7,7 +7,10 @@ it. It streams: a 12 GB library never sits in memory or in a temporary file.
 import_zip reads the same kind of .zip -- this module's, or the folder
 Zotero writes for Export Library... -> Zotero RDF with Export Files, zipped --
 into a library kept here (app/library/native.py). Nothing is written without
-apply; the report says what would be.
+apply; the report says what would be. It reads BibTeX and RIS the same way
+(app/library/bibris.py), as Mendeley and most other reference managers
+export them: a lone .bib or .ris, or one zipped with the PDFs it names, which
+are found in the .zip by their file names.
 
 A paper that is already in the library is updated, not added again. It is
 found by its PRMA-Key line (a paper exported from here), else its DOI, else
@@ -36,7 +39,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import IO, Any, Callable
 
-from app.library import zotero_rdf
+from app.library import bibris, zotero_rdf
 from app.library.native import NativeLibrary
 from app.library.remote import JsonLibrary, safe_name
 from app.library.zotero import normalize_doi, year_of
@@ -230,45 +233,81 @@ def _new_key(taken: set[str]) -> str:
             return key
 
 
+def _utf8_name(info: zipfile.ZipInfo) -> None:
+    """macOS's zip and Finder's Compress write UTF-8 names without the flag
+    that says so, and zipfile then reads them as cp437 ("M\u251c\u255dller"):
+    read such a name as UTF-8 when it is valid UTF-8. orig_filename stays,
+    so the entry still opens."""
+    if info.flag_bits & 0x800:
+        return
+    try:
+        fixed = info.filename.encode("cp437").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return
+    info.filename = unicodedata.normalize("NFC", fixed)
+
+
+EXPORT_EXTENSIONS = {".rdf": bibris.RDF, ".bib": bibris.BIB, ".bibtex": bibris.BIB, ".ris": bibris.RIS}
+
+
 class Archive:
-    """The uploaded .zip (or a lone .rdf): the parsed RDF and the files
-    beside it."""
+    """The uploaded .zip (or a lone .rdf, .bib or .ris): the parsed export
+    and the files beside it. In a .zip, a Zotero RDF comes first, then
+    BibTeX, then RIS."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
         self.zip: zipfile.ZipFile | None = None
         self.rdf_dir = ""
         self.names: dict[str, zipfile.ZipInfo] = {}
+        self.by_name: dict[str, list[zipfile.ZipInfo]] = {}
         if zipfile.is_zipfile(path):
             self.zip = zipfile.ZipFile(path)
+            for info in self.zip.infolist():
+                _utf8_name(info)
             self.names = {info.filename: info for info in self.zip.infolist() if not info.is_dir()}
-            rdfs = sorted((n for n in self.names if n.lower().endswith(".rdf") and "__MACOSX" not in n),
-                          key=lambda n: (n.count("/"), n))
-            if not rdfs:
-                raise TransferError("the .zip has no .rdf file: export from Zotero as Zotero RDF")
-            info = self.names[rdfs[0]]
+            order = list(dict.fromkeys(EXPORT_EXTENSIONS.values()))
+            exports = sorted(((n, EXPORT_EXTENSIONS[posixpath.splitext(n)[1].lower()]) for n in self.names
+                              if posixpath.splitext(n)[1].lower() in EXPORT_EXTENSIONS and "__MACOSX" not in n),
+                             key=lambda pair: (order.index(pair[1]), pair[0].count("/"), pair[0]))
+            if not exports:
+                raise TransferError("the .zip has no .rdf, .bib or .ris file: export from Zotero as Zotero RDF, "
+                                    "or from Mendeley as BibTeX or RIS")
+            name, self.format = exports[0]
+            info = self.names[name]
             if info.file_size > zotero_rdf.MAX_RDF_BYTES:
-                raise TransferError("the .rdf file is too large")
+                raise TransferError(f"the {posixpath.splitext(name)[1]} file is too large")
             with self.zip.open(info) as handle:
                 data = handle.read(zotero_rdf.MAX_RDF_BYTES + 1)
-            self.rdf_dir = posixpath.dirname(rdfs[0])
+            self.rdf_dir = posixpath.dirname(name)
+            for entry in self.names.values():
+                if "__MACOSX" not in entry.filename:
+                    own = unicodedata.normalize("NFC", posixpath.basename(entry.filename))
+                    self.by_name.setdefault(own, []).append(entry)
         else:
             if path.stat().st_size > zotero_rdf.MAX_RDF_BYTES:
-                raise TransferError("the file is too large to be a lone .rdf")
+                raise TransferError("the file is too large to be a lone .rdf, .bib or .ris")
             data = path.read_bytes()
+            self.format = bibris.sniff(data)
+            if not self.format:
+                raise TransferError("this is not a .zip, Zotero RDF, BibTeX or RIS file")
         try:
-            self.parsed = zotero_rdf.parse(data)
-        except zotero_rdf.RdfError as error:
+            if self.format == bibris.RDF:
+                self.parsed = zotero_rdf.parse(data)
+            else:
+                self.parsed = bibris.parse(data, self.format)
+        except (zotero_rdf.RdfError, bibris.BibError) as error:
             raise TransferError(str(error)) from None
 
     def member(self, relative: str) -> zipfile.ZipInfo | None:
-        """The zip entry an attachment's z:path names, or None. Never a
-        path outside the folder the .rdf is in."""
+        """The zip entry an attachment's path names, or None. Never a
+        path outside the folder the export is in, and only a file inside
+        the .zip."""
         if not self.zip or not relative:
             return None
         candidates = [relative, urllib.parse.unquote(relative)]
         if relative.startswith("file://"):
-            return None
+            candidates = []
         for candidate in candidates:
             if candidate.startswith("/") or "\\" in candidate:
                 continue
@@ -278,6 +317,12 @@ class Archive:
             info = self.names.get(name)
             if info is not None:
                 return info
+        if self.format != bibris.RDF:
+            # BibTeX and RIS name files where they were on someone's own
+            # computer: take the one file in the .zip with that name.
+            found = self.by_name.get(bibris.file_name(relative), [])
+            if len(found) == 1:
+                return found[0]
         return None
 
     def md5(self, info: zipfile.ZipInfo) -> str:
@@ -387,7 +432,7 @@ def _import(archive: Archive, native: NativeLibrary, apply: bool, log: Callable[
     lib = _Library(native)
     now = _now()
     report: dict[str, Any] = {
-        "applied": apply, "papers": 0, "new": 0, "updated": 0, "unchanged": 0,
+        "format": archive.format, "applied": apply, "papers": 0, "new": 0, "updated": 0, "unchanged": 0,
         "matched_by": {"prma_key": 0, "doi": 0, "title": 0},
         "notes_new": 0, "attachments_new": 0, "files_new": 0, "bytes_new": 0, "links_new": 0,
         "collections_new": 0, "missing_files": [], "skipped": [],

@@ -1,7 +1,8 @@
-"""A library's papers as CSL JSON or BibTeX, for tools other than Zotero.
+"""A library's papers as CSL JSON, BibTeX or RIS, for tools other than
+Zotero (Mendeley imports BibTeX and RIS).
 
-Details only: no notes, no files (the Zotero RDF .zip carries those, see
-app/library/transfer.py). CSL JSON follows Zotero's own mapping from its
+Details only, and no files (the Zotero RDF .zip carries those, see
+app/library/transfer.py); RIS also carries each paper's notes, as N1 lines. CSL JSON follows Zotero's own mapping from its
 schema (zotero_schema.json "csl"): the CSL type for each item type, the CSL
 variable for each base field, and the CSL role for each creator type. BibTeX
 covers the entry types and fields reference managers and LaTeX use.
@@ -12,6 +13,7 @@ word, as Zotero makes them.
 """
 from __future__ import annotations
 
+import html
 import re
 import unicodedata
 from typing import Any
@@ -199,3 +201,95 @@ def to_bibtex(items: list[tuple[str, dict[str, Any]]]) -> str:
         body = ",\n".join(f"  {name} = {{{value}}}" for name, value in fields)
         entries.append(f"@{entry_type}{{{key},\n{body}\n}}" if body else f"@{entry_type}{{{key}}}")
     return "\n\n".join(entries) + ("\n" if entries else "")
+
+
+# -- RIS ----------------------------------------------------------------------
+
+_RIS_TYPES = {
+    "journalArticle": "JOUR", "preprint": "JOUR", "magazineArticle": "MGZN", "newspaperArticle": "NEWS",
+    "book": "BOOK", "bookSection": "CHAP", "conferencePaper": "CONF", "thesis": "THES", "report": "RPRT",
+    "webpage": "ELEC", "blogPost": "BLOG", "forumPost": "ELEC", "patent": "PAT", "computerProgram": "COMP",
+    "dataset": "DATA", "manuscript": "UNPB", "encyclopediaArticle": "ENCYC", "dictionaryEntry": "DICT",
+    "case": "CASE", "statute": "STAT", "bill": "BILL", "hearing": "HEAR", "map": "MAP",
+    "audioRecording": "SOUND", "podcast": "SOUND", "videoRecording": "VIDEO", "film": "MPCT", "artwork": "ART",
+    "letter": "PCOMM", "email": "ICOMM", "presentation": "SLIDE", "standard": "STAND",
+}
+_EDITORS = ("editor", "seriesEditor")
+
+
+def note_text(note_html: str) -> str:
+    """A note's HTML as plain text, its paragraphs on their own lines."""
+    text = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</li>|</h\d>", "\n", note_html)
+    text = html.unescape(re.sub(r"<[^>]+>", "", text))
+    return "\n".join(line.strip() for line in text.splitlines() if line.strip())
+
+
+def _ris_date(text: str) -> str:
+    match = _DATE_RE.match(text.strip())
+    if not match:
+        return ""
+    year, month, day = match.groups()
+    return f"{year}/{int(month):02d}/{int(day):02d}/" if day else (f"{year}/{int(month):02d}//" if month else f"{year}///")
+
+
+def to_ris(items: list[tuple[str, dict[str, Any]]], notes: dict[str, list[str]] | None = None) -> str:
+    """RIS, which Mendeley, EndNote and most reference managers import.
+    notes: paper key -> its notes' HTML, written as N1 lines."""
+    records: list[str] = []
+    for zkey, data in items:
+        kind = str(data.get("itemType") or "")
+        base = _base_fields(data)
+        lines: list[tuple[str, str]] = [("TY", _RIS_TYPES.get(kind, "GEN"))]
+
+        def add(tag: str, value: str) -> None:
+            value = re.sub(r"\s+", " ", value).strip()
+            if value:
+                lines.append((tag, value))
+
+        add("TI", base.get("title", ""))
+        for creator in data.get("creators") or []:
+            if not isinstance(creator, dict):
+                continue
+            if creator.get("lastName") or creator.get("firstName"):
+                name = ", ".join(p for p in (str(creator.get("lastName") or ""), str(creator.get("firstName") or "")) if p)
+            else:
+                name = str(creator.get("name") or "")
+            add("A2" if creator.get("creatorType") in _EDITORS else "AU", name)
+        container, series = base.get("publicationTitle", ""), base.get("series", "")
+        if kind == "book" and not container:
+            container, series = series, ""
+        add("T2", container)
+        if kind in ("journalArticle", "magazineArticle", "newspaperArticle"):
+            add("JO", container)
+        add("J2", base.get("journalAbbreviation", ""))
+        add("T3", series)
+        match = _DATE_RE.match(base.get("date", ""))
+        if match:
+            add("PY", match.group(1))
+            add("DA", _ris_date(base["date"]))
+        add("VL", base.get("volume", ""))
+        add("IS", base.get("issue", "") or base.get("number", ""))
+        pages = re.split(r"\s*[-–—]+\s*", base.get("pages", ""), maxsplit=1)
+        add("SP", pages[0])
+        if len(pages) > 1:
+            add("EP", pages[1])
+        add("PB", base.get("publisher", ""))
+        add("CY", base.get("place", ""))
+        add("ET", base.get("edition", ""))
+        add("SN", base.get("ISBN", "") or base.get("ISSN", ""))
+        add("DO", normalize_doi(data.get("DOI")) or "")
+        add("UR", base.get("url", ""))
+        if base.get("accessDate"):
+            add("Y2", _ris_date(base["accessDate"]))
+        add("AB", base.get("abstractNote", ""))
+        for tag in data.get("tags") or []:
+            if isinstance(tag, dict):
+                add("KW", str(tag.get("tag") or ""))
+        add("LA", base.get("language", ""))
+        if kind == "thesis":
+            add("M3", base.get("type", ""))
+        for note in (notes or {}).get(zkey, []):
+            add("N1", note_text(note))
+        lines.append(("ER", ""))
+        records.append("\r\n".join(f"{tag}  - {value}".rstrip() if tag == "ER" else f"{tag}  - {value}" for tag, value in lines))
+    return "\r\n\r\n".join(records) + ("\r\n" if records else "")

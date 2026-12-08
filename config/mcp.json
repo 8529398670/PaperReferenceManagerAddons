@@ -40,6 +40,10 @@
       "route": "GET /api/library/export.json"
     },
     {
+      "reason": "A file to download.",
+      "route": "GET /api/library/export.ris"
+    },
+    {
       "reason": "A .zip of a whole library to download or upload in pieces; an agent has no use for one.",
       "route": "GET /api/library/export.zip"
     },

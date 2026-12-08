@@ -1,9 +1,12 @@
-// Moving the library to and from Zotero. The export card is on the Export
-// screen (export the library, a collection or the open list as Zotero RDF with
-// files, BibTeX or CSL JSON); the import is the Zotero pane of the Import
-// screen (a Zotero RDF export in). Each loads when it is shown.
+// Moving the library to and from Zotero and Mendeley. The export card is on
+// the Export screen (export the library, a collection or the open list as
+// Zotero RDF with files, RIS for Mendeley, BibTeX or CSL JSON); the import is
+// the Zotero and Mendeley panes of the Import screen (a Zotero RDF, BibTeX or
+// RIS export in). The server keeps one import per library, so both panes show
+// the same controls: #transfer-import moves into the open pane's slot. Each
+// loads when it is shown.
 //
-// Export is a plain download link (GET /api/library/export.zip|bib|json), so
+// Export is a plain download link (GET /api/library/export.zip|bib|ris|json), so
 // the browser streams a whole library to disk itself. Import uploads the .zip
 // in pieces (POST /api/library/import/file), then asks for a check
 // (POST /api/library/import/run, apply false), shows what would change, and
@@ -12,6 +15,11 @@
 const LibraryTransfer = {
   info: null,
   timer: null,
+  // Each import pane: its file label and the files its picker offers.
+  PANES: {
+    zotero: { label: "zotero.file" , accept: ".zip,.rdf,application/zip" },
+    mendeley: { label: "mendeley.file" , accept: ".zip,.bib,.ris,application/zip" },
+  },
 
   init() {
     Dom.get( "zotero-scope" ).addEventListener( "change" , () => this.link() );
@@ -23,8 +31,10 @@ const LibraryTransfer = {
       if ( event.detail.screen === "export" ) this.open();
     } );
     window.addEventListener( "import-pane" , ( event ) => {
-      if ( event.detail.pane === "zotero" ) this.open();
-      else this.stopWatching();
+      if ( this.PANES[ event.detail.pane ] ) {
+        this.place( event.detail.pane );
+        this.open();
+      } else this.stopWatching();
     } );
   },
 
@@ -43,12 +53,21 @@ const LibraryTransfer = {
     Dom.text( off , this.info.reason );
     Dom.show( off , !this.info.importable );
     this.link();
-    if ( this.info.importable && Dom.get( "import-zotero-pane" ).hidden === false ) {
+    if ( this.info.importable && this.PANES[ ImportPage.pane ] ) {
       const status = await Api.request( "/api/library/import" );
       this.show( status );
       // A check or import still running when the pane was left carries on.
       if ( [ "checking" , "importing" ].includes( status.state ) ) this.watch();
     }
+  },
+
+  // The shared import controls into this pane.
+  place( pane ) {
+    const slot = Dom.all( `[data-transfer-slot="${ pane }"]` )[ 0 ];
+    const box = Dom.get( "transfer-import" );
+    if ( slot && box.parentNode !== slot ) slot.appendChild( box );
+    Dom.text( Dom.get( "zotero-file-label" ) , I18n.get( this.PANES[ pane ].label ) );
+    Dom.get( "zotero-file" ).setAttribute( "accept" , this.PANES[ pane ].accept );
   },
 
   fillScope() {

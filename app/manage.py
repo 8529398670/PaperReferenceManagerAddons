@@ -212,7 +212,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--user", type=int, default=0, help="a user's own library; without it, the server's")
     p.add_argument("--collection", default="", help="only this collection (its key) and its subcollections")
 
-    p = commands.add_parser("import-zotero", help="a Zotero RDF export (a .zip of the folder Zotero writes, or a lone .rdf) into a library kept on this server")
+    p = commands.add_parser("import-zotero", help="a Zotero RDF export (a .zip of the folder Zotero writes, or a lone .rdf), or a Mendeley BibTeX/RIS export (a lone .bib or .ris, or zipped with its PDFs), into a library kept on this server")
     p.add_argument("file", help="the .zip or .rdf")
     p.add_argument("--user", type=int, default=0, help="a user's own library; without it, the server's")
     p.add_argument("--apply", action="store_true", help="import it (without it, only what would change is printed)")

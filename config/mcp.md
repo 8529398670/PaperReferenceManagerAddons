@@ -2443,6 +2443,7 @@ Routes an API key may call that have no tool, and why.
 | [`GET /api/ingest/target`](api.md#get-apiingesttarget) | For the Zotero plugin, which sends a paper's Zotero JSON and files; an agent has neither. |
 | [`GET /api/library/export.bib`](api.md#get-apilibraryexportbib) | A file to download. |
 | [`GET /api/library/export.json`](api.md#get-apilibraryexportjson) | A file to download. |
+| [`GET /api/library/export.ris`](api.md#get-apilibraryexportris) | A file to download. |
 | [`GET /api/library/export.zip`](api.md#get-apilibraryexportzip) | A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
 | [`GET /api/library/import`](api.md#get-apilibraryimport) | A .zip of a whole library to download or upload in pieces; an agent has no use for one. |
 | [`GET /api/library/links`](api.md#get-apilibrarylinks) | Settings for drawing the page's links, not something an agent acts on. |

@@ -4046,11 +4046,12 @@ Your own library if you connected one on the Account screen, else the server's l
 | POST | [`/api/exists`](#post-apiexists) | Which of these papers are in the library | browser session or API key, anyone signed in |
 | GET | [`/api/library/export.bib`](#get-apilibraryexportbib) | Your library as BibTeX | browser session or API key, anyone signed in |
 | GET | [`/api/library/export.json`](#get-apilibraryexportjson) | Your library as CSL JSON | browser session or API key, anyone signed in |
+| GET | [`/api/library/export.ris`](#get-apilibraryexportris) | Your library as RIS | browser session or API key, anyone signed in |
 | GET | [`/api/library/export.zip`](#get-apilibraryexportzip) | Your library for Zotero | browser session or API key, anyone signed in |
 | GET | [`/api/library/import`](#get-apilibraryimport) | Your library import's progress | browser session or API key, anyone signed in |
 | POST | [`/api/library/import/cancel`](#post-apilibraryimportcancel) | Stop or discard a library import | browser session or API key, anyone signed in |
-| POST | [`/api/library/import/file`](#post-apilibraryimportfile) | Upload a piece of a Zotero export | browser session or API key, anyone signed in |
-| POST | [`/api/library/import/run`](#post-apilibraryimportrun) | Check or import an uploaded Zotero export | browser session or API key, anyone signed in |
+| POST | [`/api/library/import/file`](#post-apilibraryimportfile) | Upload a piece of a Zotero or Mendeley export | browser session or API key, anyone signed in |
+| POST | [`/api/library/import/run`](#post-apilibraryimportrun) | Check or import an uploaded Zotero or Mendeley export | browser session or API key, anyone signed in |
 | GET | [`/api/library/links`](#get-apilibrarylinks) | What a paper's links need | browser session or API key, anyone signed in |
 | POST | [`/api/library/merge`](#post-apilibrarymerge) | Merge papers saved twice | browser session or API key, anyone signed in |
 | GET | [`/api/library/status`](#get-apilibrarystatus) | How the library is doing | browser session or API key, anyone signed in |
@@ -4137,6 +4138,29 @@ The papers of the library you read (or one collection, or one list) as CSL JSON,
 
 Text, as `application/vnd.citationstyles.csl+json`.
 
+### GET /api/library/export.ris
+
+Your library as RIS
+
+The papers of the library you read (or one collection, or one list) as RIS, with their notes, for Mendeley (File > Import > RIS), EndNote and other reference managers. No files; collections do not travel.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: A file to download. |
+| Errors | 400, 401, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `collection` | query | string | no | at most 8 characters | Only this collection (its key), its subcollections and the papers in them. |
+| `list` | query | string | no | at most 200 characters | Only the papers on this list (its slug). |
+
+**Reply 200**: Success
+
+Text, as `application/x-research-info-systems`.
+
 ### GET /api/library/export.zip
 
 Your library for Zotero
@@ -4200,9 +4224,9 @@ Stops a running import after the file it is on (what is in stays in), or discard
 
 ### POST /api/library/import/file
 
-Upload a piece of a Zotero export
+Upload a piece of a Zotero or Mendeley export
 
-One piece of the .zip, in order: chunk_bytes long, but the last. Zotero makes the folder with File > Export Library... > Zotero RDF, Export Files ticked; zip that folder. A lone .rdf (no files) works too.
+One piece of the .zip, in order: chunk_bytes long, but the last. Zotero makes the folder with File > Export Library... > Zotero RDF, Export Files ticked; zip that folder. A lone .rdf (no files) works too. From Mendeley (or another reference manager), send a BibTeX .bib or a .ris, alone or zipped with the PDFs it names: each file is found in the .zip by its name.
 
 |  |  |
 |---|---|
@@ -4228,7 +4252,7 @@ Raw bytes, as `application/octet-stream`.
 
 ### POST /api/library/import/run
 
-Check or import an uploaded Zotero export
+Check or import an uploaded Zotero or Mendeley export
 
 Starts in the background; GET /api/library/import says how it goes. A check (apply false) writes nothing and reports what would be added and updated. A paper already in the library (its PRMA-Key line, else its DOI, else its title, year and first author) is updated, not added again; notes and files it already has are not added again.
 
@@ -6706,7 +6730,7 @@ One of these:
 | `error` | string | yes |  | Why it failed. Empty when it did not. |
 | `progress` | string | yes |  | What the check or import is doing now. |
 | `received` | integer | yes |  | Bytes of it uploaded so far. |
-| `report` | object | yes |  | The check's or the import's counts: papers, new, updated, unchanged, matched_by {prma_key, doi, title}, notes_new, attachments_new, files_new, bytes_new, links_new, collections_new, missing_files, skipped, applied. |
+| `report` | object | yes |  | The check's or the import's counts: format (rdf, bib or ris), papers, new, updated, unchanged, matched_by {prma_key, doi, title}, notes_new, attachments_new, files_new, bytes_new, links_new, collections_new, missing_files, skipped, applied. |
 | `size` | integer | yes |  | The .zip's size in bytes, once its upload started. |
 | `state` | string | yes |  | idle, uploading, uploaded, checking, checked, importing, done or failed. |
 

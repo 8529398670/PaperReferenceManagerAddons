@@ -148,6 +148,26 @@ def export_bibtex(request: Request, body: ExportQuery) -> Response:
                     headers=_attachment(name, "bib"))
 
 
+@route(
+    "GET /api/library/export.ris", summary="Your library as RIS",
+    tag=TAG, reply_type="application/x-research-info-systems", errors=(400, 404, 409),
+    mcp_http="A file to download.",
+    description="The papers of the library you read (or one collection, or one list) as RIS, with their notes, "
+    "for Mendeley (File > Import > RIS), EndNote and other reference managers. No files; collections do not travel.",
+)
+def export_ris(request: Request, body: ExportQuery) -> Response:
+    library, name, keys = _chosen(request, body)
+    items, collections, _ = library.snapshot()
+    items, _ = transfer.select(items, collections, body.collection, keys)
+    notes: dict[str, list[str]] = {}
+    for data in items.values():
+        if data.get("itemType") == "note" and data.get("parentItem") and not data.get("deleted"):
+            notes.setdefault(str(data["parentItem"]), []).append(str(data.get("note") or ""))
+    text = citations.to_ris(citations.papers(items), notes)
+    return Response(text.encode("utf-8"), media_type="application/x-research-info-systems; charset=utf-8",
+                    headers=_attachment(name, "ris"))
+
+
 class TransferCollection(Reply, kw_only=True):
     api_name: ClassVar[str] = "LibraryCollection"
     key: str
@@ -259,7 +279,7 @@ class ImportStatus(Reply, kw_only=True):
     progress: Annotated[str, Meta(description="What the check or import is doing now.")]
     error: Annotated[str, Meta(description="Why it failed. Empty when it did not.")]
     report: Annotated[dict[str, Any], Meta(description=(
-        "The check's or the import's counts: papers, new, updated, unchanged, matched_by {prma_key, doi, title}, "
+        "The check's or the import's counts: format (rdf, bib or ris), papers, new, updated, unchanged, matched_by {prma_key, doi, title}, "
         "notes_new, attachments_new, files_new, bytes_new, links_new, collections_new, missing_files, skipped, applied."
     ))]
 
@@ -284,10 +304,12 @@ class ImportFile(RequestType):
 
 
 @route(
-    "POST /api/library/import/file", summary="Upload a piece of a Zotero export",
+    "POST /api/library/import/file", summary="Upload a piece of a Zotero or Mendeley export",
     tag=TAG, mcp_http=WHY_NO_TOOL, body_type="application/octet-stream", errors=(400, 409, 413),
     description="One piece of the .zip, in order: chunk_bytes long, but the last. Zotero makes the folder with "
-    "File > Export Library... > Zotero RDF, Export Files ticked; zip that folder. A lone .rdf (no files) works too.",
+    "File > Export Library... > Zotero RDF, Export Files ticked; zip that folder. A lone .rdf (no files) works too. "
+    "From Mendeley (or another reference manager), send a BibTeX .bib or a .ris, alone or zipped with the PDFs it "
+    "names: each file is found in the .zip by its name.",
 )
 async def import_file(request: Request, body: ImportFile) -> ImportStatus:
     length = request.headers.get("content-length") or ""
@@ -351,7 +373,7 @@ def _run(library: NativeLibrary, job: ImportJob, apply: bool) -> None:
 
 
 @route(
-    "POST /api/library/import/run", summary="Check or import an uploaded Zotero export",
+    "POST /api/library/import/run", summary="Check or import an uploaded Zotero or Mendeley export",
     tag=TAG, mcp_http=WHY_NO_TOOL, status=202, errors=(409,),
     description="Starts in the background; GET /api/library/import says how it goes. A check (apply false) "
     "writes nothing and reports what would be added and updated. A paper already in the library (its PRMA-Key "
@@ -365,7 +387,7 @@ def import_run(request: Request, body: ImportRun) -> ImportStatus:
         if job.state in ("checking", "importing"):
             raise Refused(409, "an import is running: wait for it to finish")
         if not (library.incoming_dir / UPLOAD_NAME).is_file() or job.state in ("idle", "uploading", "done"):
-            raise Refused(409, "upload a Zotero export first")
+            raise Refused(409, "upload a Zotero or Mendeley export first")
         job.state = "importing" if body.apply else "checking"
         job.error, job.progress, job.started = "", "reading the export", time.time()
         job.stop.clear()
