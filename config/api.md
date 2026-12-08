@@ -3850,6 +3850,7 @@ One piece of a PDF, starting at offset: chunk_bytes long (GET /api/import), but 
 | `filename` | query | string | no | at most 255 characters | The file's name. |
 | `size` | query | integer | no | at least 1; default `1` | The whole file's size in bytes. |
 | `offset` | query | integer | no | at least 0 | Where this piece starts: a multiple of chunk_bytes. 0 starts the file over. |
+| `lists` | query | string | no | at most 4000 characters | Lists each paper also joins, by slug, once it is in your library (or found already there). Empty: the library only. Comma-separated; read with the last piece. |
 | `X-CSRF-Token` | header | string | no |  | From GET /api/me. Browser sessions only. |
 
 **Request body**
@@ -3887,7 +3888,7 @@ Sends again the URLs whose rows ended as login (behind the proxy's sign-in) or f
 
 Import papers by URL or DOI
 
-Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you already have is left alone. At most 200 at once. Runs in the background: GET /api/import says how it goes.
+Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you already have is left alone. Pass lists to put each paper on those lists too, including papers already in your library (one already on a list is skipped). At most 200 at once. Runs in the background: GET /api/import says how it goes.
 
 |  |  |
 |---|---|
@@ -3900,6 +3901,7 @@ Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `lists` | array of string | no |  | Lists each paper also joins, by slug, once it is in your library (or found already there). Empty: the library only. |
 | `text` | string | no | at most 400000 characters | URLs, DOIs or arXiv ids, one a line (or separated by spaces). |
 | `urls` | array of string | no |  | The same, as a list. |
 

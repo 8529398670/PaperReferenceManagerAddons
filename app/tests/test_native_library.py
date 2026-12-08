@@ -236,6 +236,33 @@ class NativeIngestTest(IngestCase):
         # A plain user still may not fill the server's library.
         self.assertEqual(self.send(self.mine, [paper()])[0], 403)
 
+    def test_import_puts_papers_on_a_list(self) -> None:
+        import time
+
+        from app.imports import resolve
+
+        self.use_native_server_library()
+        self.assertEqual(self.send(self.admin_key, [paper()])[0], 200)
+        self.libraries.server.catalogue.sync()
+        self.assertEqual(self.call("POST", "/api/lists", key=self.admin_key, body={"name": "Batch"})[0], 200)
+        body = {"urls": ["10.1000/new.1"], "lists": ["batch"]}
+        with mock.patch.object(resolve.Importer, "_work", lambda self, doi, arxiv, title: None):
+            # Twice: a paper already on the list is not put on it again.
+            for _ in range(2):
+                status, reply = self.call("POST", "/api/import/urls", key=self.admin_key, body=body)
+                self.assertEqual(status, 202, reply)
+                job = self.app.state.imports.job(self.owner.id)
+                deadline = time.time() + 10
+                while job.running and time.time() < deadline:
+                    time.sleep(0.02)
+                self.assertEqual(job.status()["rows"][-1]["state"], resolve.EXISTS)
+        status, reply = self.call("GET", "/api/lists/batch/rows", key=self.admin_key)
+        self.assertEqual(status, 200, reply)
+        self.assertEqual([row["key"] for row in reply["rows"]], ["10.1000/new.1"])
+        # A slug that names no list is refused before anything is queued.
+        status, _ = self.call("POST", "/api/import/urls", key=self.admin_key, body={"urls": ["10.1000/new.1"], "lists": ["nope"]})
+        self.assertEqual(status, 404)
+
     def test_a_user_keeps_their_library_here(self) -> None:
         self.assertEqual(self.connect(self.user_cookie)[0], 200)
         folder = self.libraries.folder(self.user.id)

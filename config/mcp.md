@@ -1298,7 +1298,7 @@ A setup's whole rules -- every word list, threshold, extraction field and datase
 
 ## import_papers
 
-Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you already have is left alone. At most 200 at once. Runs in the background: GET /api/import says how it goes.
+Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you already have is left alone. Pass lists to put each paper on those lists too, including papers already in your library (one already on a list is skipped). At most 200 at once. Runs in the background: GET /api/import says how it goes.
 
 |  |  |
 |---|---|
@@ -1310,6 +1310,7 @@ Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `lists` | array of string | no |  | Lists each paper also joins, by slug, once it is in your library (or found already there). Empty: the library only. |
 | `text` | string | no | at most 400000 characters | URLs, DOIs or arXiv ids, one a line (or separated by spaces). |
 | `urls` | array of string | no |  | The same, as a list. |
 

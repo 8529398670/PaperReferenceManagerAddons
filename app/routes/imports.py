@@ -212,7 +212,8 @@ def split_urls(text: str, urls: list[str]) -> list[str]:
     tag=TAG, status=202, errors=(400, 403, 409, 429),
     description="Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: "
     "arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you "
-    f"already have is left alone. At most {MAX_URLS} at once. Runs in the background: GET /api/import says how it goes.",
+    f"already have is left alone. Pass lists to put each paper on those lists too, including papers already in your "
+    f"library (one already on a list is skipped). At most {MAX_URLS} at once. Runs in the background: GET /api/import says how it goes.",
     mcp="import_papers",
 )
 def import_urls(request: Request, body: ImportUrls) -> ImportStatus:
