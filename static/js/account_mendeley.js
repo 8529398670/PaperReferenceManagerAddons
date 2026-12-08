@@ -128,7 +128,8 @@ const AccountMendeley = {
     Dom.show( Dom.get( "account-mendeley-push-review" ) , !state.push_approved && !state.running && state.push_preview_ok );
     const link = Dom.get( "account-mendeley-conflicts-link" );
     Dom.show( link , state.conflict_count > 0 );
-    Dom.text( link , I18n.get( "account.mendeley_conflicts_link" ).replace( "{count}" , () => String( state.conflict_count ) ) );
+    const linkKey = state.conflict_count === 1 ? "account.mendeley_conflicts_link_one" : "account.mendeley_conflicts_link";
+    Dom.text( link , I18n.get( linkKey ).replace( "{count}" , () => String( state.conflict_count ) ) );
     let line;
     if ( state.running && state.running_kind === "push_preview" ) {
       line = I18n.get( "account.mendeley_push_previewing" ).replace( "{step}" , () => state.running );

@@ -762,7 +762,7 @@ class _Run:
         mine, theirs = shared(existing), shared(data)
         record = {"doc_id": doc_id, "key": key, "title": str(existing.get("title") or data.get("title") or ""),
                   "fields": {name: {"here": mine.get(name), "there": theirs.get(name)} for name in sorted(fields)},
-                  "doc": doc, "modified": modified, "at": self.now}
+                  "doc": doc, "modified": modified, "at": time.time()}
         if doc_id not in self.held:
             self.report["conflicts"] += 1
         self.held[doc_id] = record
@@ -951,6 +951,9 @@ def sync(native: NativeLibrary, store: Store, user_id: int, client: Client,
     what the run would do to it), folders (the tree, each folder's choice
     and suggestion) and collections (the library's, to choose from)."""
     started = time.time()
+    # The library as it is now, written by this process or another (a
+    # two-way sync must not push or overwrite from an old copy).
+    native.stamp()
     record = store.get(account.BUCKET_MENDELEY_ACCOUNTS, user_id) or {}
     if choices is None:
         choices = account.choices_of(record)

@@ -402,6 +402,11 @@ class TwoWayTest(unittest.TestCase):
         self.fake.trash.append(doc)
         self.assertEqual(self.sync()["trashed_here"], 1)
         self.assertIn(key, self.trash.keys)
+        # Put back here: back out of Mendeley's trash as well.
+        self.trash.keys.discard(key)
+        self.assertEqual(self.sync()["restored_there"], 1)
+        self.assertEqual([d["id"] for d in self.fake.documents], ["d1"])
+        self.assertEqual(self.sync()["trashed_here"], 0, "not trashed again")
 
     def test_never_leaves_trash_alone_and_to_mendeley_goes_one_way(self) -> None:
         key = self.start(deletions="never")

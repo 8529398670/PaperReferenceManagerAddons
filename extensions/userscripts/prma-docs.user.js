@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PRMA References: Google Docs toolbar button and shortcut
 // @namespace    prma
-// @version      1.5.2
+// @version      1.5.3
 // @description  Adds a PRMA References button to the Google Docs toolbar and a keyboard shortcut (Ctrl+Alt+C by default; right-click the button to change it) that open the PRMA References add-on's "Add/Edit reference".
 // @match        https://docs.google.com/document/*
 // @grant        none
@@ -161,12 +161,12 @@
   // The app icon, the same drawing as static/icon.svg.
   function appIcon( size ) {
     return build( [ "svg" , { width: size , height: size , viewBox: "0 0 64 64" , "aria-hidden": "true" } ,
-      [ "rect" , { width: 64 , height: 64 , rx: 14 , fill: "#2b5797" } ] ,
-      [ "rect" , { x: 21 , y: 8 , width: 31 , height: 41 , rx: 4 , fill: "#7fa0d4" } ] ,
-      [ "rect" , { x: 12 , y: 15 , width: 32 , height: 42 , rx: 4 , fill: "#fff" , stroke: "#2b5797" , "stroke-width": 3 } ] ,
-      [ "path" , { d: "M27 14h11v26l-5.5-5-5.5 5z" , fill: "#f2b134" } ] ,
-      [ "rect" , { x: 18 , y: 43 , width: 20 , height: 3.5 , rx: 1.75 , fill: "#2b5797" } ] ,
-      [ "rect" , { x: 18 , y: 49 , width: 13 , height: 3.5 , rx: 1.75 , fill: "#2b5797" } ] ,
+      [ "rect" , { width: 64 , height: 64 , rx: 14 , fill: "#046a38" } ] ,
+      [ "rect" , { x: 21 , y: 8 , width: 31 , height: 41 , rx: 4 , fill: "#9cc27a" } ] ,
+      [ "rect" , { x: 12 , y: 15 , width: 32 , height: 42 , rx: 4 , fill: "#fff" , stroke: "#00482b" , "stroke-width": 3 } ] ,
+      [ "path" , { d: "M27 14h11v26l-5.5-5-5.5 5z" , fill: "#cba052" , stroke: "#ae8643" , "stroke-width": 1 } ] ,
+      [ "rect" , { x: 18 , y: 43 , width: 20 , height: 3.5 , rx: 1.75 , fill: "#046a38" } ] ,
+      [ "rect" , { x: 18 , y: 49 , width: 13 , height: 3.5 , rx: 1.75 , fill: "#046a38" } ] ,
     ] , "http://www.w3.org/2000/svg" );
   }
 

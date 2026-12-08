@@ -1721,6 +1721,7 @@ account:
   mendeley_push_off_toast: "Pushing to Mendeley is off."
   mendeley_push_on_toast: "Pushing to Mendeley is on."
   mendeley_conflicts_link: "{count} papers wait for your choice"
+  mendeley_conflicts_link_one: "1 paper waits for your choice"
   library_choice_server: "Server library"
   library_choice_server_admin: "My library ({source})"
   library_choice_server_admin_plain: "My library"

@@ -15,6 +15,7 @@ to the account and the session that asked, good for ten minutes.
 """
 from __future__ import annotations
 
+import calendar
 import html
 import secrets
 import threading
@@ -377,6 +378,16 @@ def _two_way(request: Request) -> account.TwoWay:
     return account.two_way_of(get_store(request).get(account.BUCKET_MENDELEY_ACCOUNTS, held.user_id) or {})
 
 
+def _seconds(value: Any) -> float:
+    """A kept time as Unix seconds: a number, or an ISO 8601 UTC time."""
+    if isinstance(value, (int, float)):
+        return float(value)
+    try:
+        return calendar.timegm(time.strptime(str(value)[:19], "%Y-%m-%dT%H:%M:%S"))
+    except ValueError:
+        return 0.0
+
+
 def _kept_push(request: Request, user_id: int) -> dict[str, Any] | None:
     kept = account.preview(get_store(request), user_id)
     return (kept or {}).get("push") or None
@@ -526,7 +537,7 @@ def push_on(request: Request, body: Empty) -> MyMendeley:
 def get_conflicts(request: Request) -> MendeleyConflicts:
     held = _connected(request)
     rows = [ConflictRow(doc_id=str(doc_id), key=str(row.get("key") or ""), title=str(row.get("title") or ""),
-                        fields=dict(row.get("fields") or {}), at=float(row.get("at") or 0))
+                        fields=dict(row.get("fields") or {}), at=_seconds(row.get("at")))
             for doc_id, row in account.conflicts(get_store(request), held.user_id).items()]
     rows.sort(key=lambda row: (row.title.lower(), row.doc_id))
     return MendeleyConflicts(conflicts=rows)

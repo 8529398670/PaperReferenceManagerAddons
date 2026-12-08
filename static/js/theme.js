@@ -86,6 +86,16 @@ const Theme = {
   // theme reaches people who already made their own list. Never reuse or
   // lower a since; moving a theme in this list does not move it in saved ones.
   builtIn: [
+    // Wright State University, the default: what a new browser and anyone who
+    // never picked a theme sees. Green on Off White under a Green bar; switched
+    // to dark, Gold on Black with Dark Green panels under a Gold bar.
+    // Rows: white and Faded Gold; dark, Dark Green and Dark Green lit with Leaf.
+    { id: "wsu" , mode: "light" , accent: ThemePalettes.wsu.green , second: ThemePalettes.wsu.gold , background: ThemePalettes.wsu.off_white , surface: "#ffffff" ,
+      rowOdd: "#ffffff" , rowEven: ThemePalettes.wsu.faded_gold ,
+      overrides: { bar: ThemePalettes.wsu.green , barText: "#ffffff" } ,
+      dark: { accent: ThemePalettes.wsu.gold , second: ThemePalettes.wsu.yellow , background: ThemePalettes.wsu.black , surface: ThemePalettes.wsu.dark_green ,
+        rowOdd: ThemePalettes.wsu.dark_green , rowEven: "#175831" ,
+        overrides: { bar: ThemePalettes.wsu.gold , barText: ThemePalettes.wsu.black } } },
     { id: "default" , mode: "light" , accent: "#1f5fd6" , second: "#0b7a75" ,
       dark: { accent: "#6ea0ff" , second: "#5fd3c4" } },
     // Mono is the app's own color (server/brand, from app.accent in
@@ -109,15 +119,6 @@ const Theme = {
       light: { accent: "#b0164c" , second: "#e64980" , background: "#fdf2f6" , surface: "#ffffff" } },
     { id: "pink" , mode: "light" , accent: "#c2255c" , second: "#6b3fc0" , background: "#fdf0f5" , surface: "#ffffff" ,
       dark: { accent: "#f783ac" , second: "#b197fc" , background: "#1f1018" , surface: "#2a1621" } },
-    // Wright State University: Green on Off White under a Green bar; switched
-    // to dark, Gold on Black with Dark Green panels under a Gold bar.
-    // Rows: white and Faded Gold; dark, Dark Green and Dark Green lit with Leaf.
-    { id: "wsu" , mode: "light" , accent: ThemePalettes.wsu.green , second: ThemePalettes.wsu.gold , background: ThemePalettes.wsu.off_white , surface: "#ffffff" ,
-      rowOdd: "#ffffff" , rowEven: ThemePalettes.wsu.faded_gold ,
-      overrides: { bar: ThemePalettes.wsu.green , barText: "#ffffff" } ,
-      dark: { accent: ThemePalettes.wsu.gold , second: ThemePalettes.wsu.yellow , background: ThemePalettes.wsu.black , surface: ThemePalettes.wsu.dark_green ,
-        rowOdd: ThemePalettes.wsu.dark_green , rowEven: "#175831" ,
-        overrides: { bar: ThemePalettes.wsu.gold , barText: ThemePalettes.wsu.black } } },
     // The Ohio State University: Scarlet on Gray Light 90 with Gray Dark 40 for
     // where you are; switched to dark, Scarlet on Gray Dark 80 with Gray Dark 60 panels.
     // Text is the gray shades; dark links and outline buttons are gray tints,

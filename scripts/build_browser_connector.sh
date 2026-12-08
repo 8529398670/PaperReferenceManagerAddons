@@ -74,8 +74,8 @@ done
 # PRMA's icon in place of Zotero's: the extension's own icons here, the
 # toolbar's after the build.
 render() {  # render SIZE OUTPUT
-  # PRMA's icon in the extension's green and gold (extensions/browser-connector/theme/),
-  # not the app's blue static/icon.svg.
+  # PRMA's icon in WSU green and gold (extensions/browser-connector/theme/),
+  # the same drawing as static/icon.svg.
   local art="$root/extensions/browser-connector/theme/icon.svg"
   if [ "$1" -le 16 ]; then art="$root/extensions/browser-connector/theme/icon-small.svg"; fi
   rsvg-convert -w "$1" -h "$1" "$art" -o "$2"

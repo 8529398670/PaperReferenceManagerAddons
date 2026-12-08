@@ -498,7 +498,9 @@ class Push:
                 link = run.links.get(doc_id) or {}
                 if key in trashed and not link.get("trashed"):
                     action, count = "trash", "trashed_there"
-                elif key not in trashed and link.get("trashed") == "here":
+                elif key not in trashed and link.get("trashed") in ("here", "mendeley"):
+                    # Put back here: back out of Mendeley's trash too,
+                    # whichever side trashed it.
                     action, count = "restore", "restored_there"
                 else:
                     continue

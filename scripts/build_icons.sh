@@ -35,6 +35,9 @@ magick "$work/16.png" "$work/32.png" "$work/48.png" static/favicon.ico
 render "$work/square.svg" 180 static/apple-touch-icon.png
 render "$master" 192 static/icons/icon-192.png
 render "$master" 512 static/icons/icon-512.png
+# The app's own logo (app/routes/brand.py serves it as /icon.svg, the favicon
+# and the home-screen icons).
+render "$master" 512 static/icon.png
 render "$work/maskable.svg" 512 static/icons/maskable-512.png
 
 # Office add-in (Word, PowerPoint, Excel): PRMA References' WSU icon, the
