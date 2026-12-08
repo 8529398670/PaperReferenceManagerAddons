@@ -248,6 +248,8 @@ class _Run:
         self.kinds: dict[str, str] = {}
         # Papers this run leaves exactly as they are (the choices say so).
         self.untouched: set[str] = set()
+        # When each document of this run was created in Mendeley (for future).
+        self.created: dict[str, str] = {}
         self.now = _now()
         self.records: list[tuple[str, dict[str, Any]]] = []
         self.new_links: dict[str, dict[str, Any]] = {}
@@ -317,6 +319,12 @@ class _Run:
         report's count for it."""
         if doc_id in self.choices.unticked:
             return "skipped_by_you"
+        papers = self.choices.papers
+        if papers == "none" or (papers == "future" and doc_id in self.created
+                                and self.created[doc_id] < _iso(self.choices.since)):
+            # A document not in this run (a copy's owner from an earlier
+            # one) was let in then.
+            return "not_added" if kind == "new" else "left_alone"
         if self.choices.papers == "have" and kind == "new":
             return "not_added"
         if self.choices.papers == "missing" and kind == "existing":
@@ -356,6 +364,8 @@ class _Run:
             same = self.lib.collection_paths.get(path, "")
             same = same if live(same) else ""
             choice = self.choices.folders.get(folder_id, "")
+            if self.choices.papers == "none":
+                choice = account.FOLDER_SKIP  # no papers come, so no collections for them
             if choice and choice not in (account.FOLDER_NEW, account.FOLDER_SKIP) and not live(choice):
                 choice = ""  # a collection since deleted: as if no choice was made
             suggested = before if live(before) else (same or account.FOLDER_NEW)
@@ -432,9 +442,11 @@ class _Run:
             return
         self.report["papers"] += 1
         modified = _text(doc.get("last_modified"))
+        # A document with no date counts as old: future never takes it.
+        self.created[doc_id] = _iso(doc.get("created")) or "0"
         row = self.rows[doc_id] = {
             "id": doc_id, "title": data["title"], "authors": _short_authors(data["creators"]),
-            "year": str(data.get("date") or "")[:4], "kind": "", "action": "", "key": "", "matched": "",
+            "year": str(data.get("date") or "")[:4], "created": self.created[doc_id], "kind": "", "action": "", "key": "", "matched": "",
             "fields": [], "notes": 0, "pdfs": 0, "highlights": 0, "folders": [], "filed": 0,
         }
         key, how = self.linked(doc_id), "link"

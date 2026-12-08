@@ -338,7 +338,7 @@ Saves your choices (which papers, the folders, the papers left out, hourly or no
 | `auto` | boolean | no | default `true` | Sync by itself every hour after this, by these choices. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `folders` | map of string | no |  | Mendeley folder id -> a collection key, "new" or "skip". A folder not named: where it went before, else the collection at the same path, else a new one. |
-| `papers` | string | yes | one of `all`, `have`, `missing` | "all": add papers and fill the ones you have; "have": only fill the ones you have; "missing": only add the ones you do not have. |
+| `papers` | string | yes | one of `all`, `have`, `missing`, `future`, `none` | "all": add papers and fill the ones you have; "have": only fill the ones you have; "missing": only add the ones you do not have; "future": only papers added to Mendeley from now on (the first import with this choice sets "now"); "none": nothing. |
 | `unticked` | array of string | no |  | Mendeley document ids to leave out, now and in later syncs. At most 20000. |
 
 **Reply 200**: Success
@@ -7048,8 +7048,9 @@ One of these:
 | `collections` | array of map of string | no |  | Your library's collections to choose from: key, path. |
 | `error` | string | no |  |  |
 | `folders` | array of object | no |  | Mendeley's folders, parents before children: id, name, parent (a folder id or empty), papers, choice (the saved one: a collection key, "new", "skip", or empty) and suggested (what an empty choice does: a collection key or "new"). |
+| `future_since` | string | no |  | For "future": the time (UTC, ISO 8601) from which papers added to Mendeley come; empty until that choice is imported. |
 | `ok` | boolean | yes |  |  |
-| `papers` | string | no | default `all` | The account's saved choice of papers: all, have or missing. |
+| `papers` | string | no | default `all` | The account's saved choice of papers: all, have, missing, future or none. |
 | `report` | object | no |  | The preview's counts, as if every paper were wanted. |
 | `rows` | array of object | no |  | One per Mendeley document: id, title, authors, year; kind (new: not in your library; existing: already in it; mendeley: brought by an earlier import; duplicate: another copy of a paper in Mendeley; deleted: imported once, since deleted here); action (add, fill, same, duplicate, none); key and matched (the paper here); fields (those an import fills); notes, pdfs, highlights (how many it brings); folders (Mendeley folder ids). |
 | `unticked` | array of string | no |  | Mendeley document ids left out by hand, saved with the last import. |
@@ -7078,13 +7079,14 @@ One of these:
 | `auto` | boolean | no |  | Whether the account syncs by itself every hour (once approved). |
 | `configured` | boolean | yes |  | Whether this server has a Mendeley app set up (config.yaml mendeley:). false: nothing can be connected. |
 | `connected` | boolean | yes |  |  |
+| `future_since` | string | no |  | For "future": the time (UTC, ISO 8601) from which papers added to Mendeley come. |
 | `last_at` | number | no |  | When the last sync started, in Unix seconds. 0: none yet. |
 | `last_error` | string | no |  |  |
 | `last_ok` | boolean | no |  |  |
 | `last_report` | object | no |  | The last sync's counts: papers, new, updated, unchanged, notes_new, files_new, annotations_new, collections_new, deleted_upstream, not_added, left_alone, skipped_by_you ... |
 | `name` | string | yes |  | The connected Mendeley account's display name. Empty when none is. |
 | `needs_connect` | boolean | no |  | true when Mendeley no longer accepts the stored sign-in: connect again. |
-| `papers` | string | no | default `all` | Which papers a sync brings: "all", "have" (only papers already in your library) or "missing" (only papers not in it yet). |
+| `papers` | string | no | default `all` | Which papers a sync brings: "all", "have" (only papers already in your library), "missing" (only papers not in it yet), "future" (only papers added to Mendeley since future_since) or "none". |
 | `preview_at` | number | no |  | When the last preview started, in Unix seconds. 0: none kept. |
 | `preview_counts` | map of integer | no |  | The kept preview's papers by kind: new, existing, mendeley, duplicate, deleted. |
 | `preview_error` | string | no |  |  |

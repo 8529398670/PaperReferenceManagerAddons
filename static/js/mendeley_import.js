@@ -4,7 +4,8 @@
 //
 //   - which papers: all, only those already in the library (they get their
 //     empty fields filled, and Mendeley's notes, PDFs and highlights), or
-//     only those not in it yet;
+//     only those not in it yet, only papers added to Mendeley from now on
+//     (none of the ones listed here), or none at all;
 //   - where each Mendeley folder goes: a collection already here, a new one,
 //     or nowhere;
 //   - a tick per paper (Select all / Deselect all act on the rows shown);
@@ -127,7 +128,8 @@ const MendeleyImport = {
 
   showParts( shown ) {
     [ "mi-controls" , "mi-folders-card" , "mi-papers-card" ].forEach( ( id ) => Dom.show( Dom.get( id ) , shown ) );
-    Dom.show( Dom.get( "mi-folders-card" ) , shown && this.folders.length > 0 );
+    // With no papers coming, folders have nothing to file.
+    Dom.show( Dom.get( "mi-folders-card" ) , shown && this.folders.length > 0 && this.mode !== "none" );
     Dom.show( Dom.get( "mi-start" ) , false );
   },
 
@@ -154,6 +156,9 @@ const MendeleyImport = {
   outByMode( row , mode = this.mode ) {
     if ( mode === "have" ) return row.kind === "new";
     if ( mode === "missing" ) return row.kind === "existing";
+    if ( mode === "none" ) return true;
+    // Future: from the time that choice was first imported, else from now (so every row listed is out).
+    if ( mode === "future" ) return !this.preview.future_since || ( row.created || "0" ) < this.preview.future_since;
     return false;
   },
 
@@ -169,6 +174,7 @@ const MendeleyImport = {
       if ( !this.selectable( row ) ) this.ticked.delete( row.id );
       else if ( this.outByMode( row , before ) ) this.ticked.add( row.id );
     } );
+    this.showParts( true );
     this.draw();
   },
 
@@ -245,12 +251,16 @@ const MendeleyImport = {
       if ( row.action === "add" ) add += 1;
       else fill += 1;
     } );
-    const made = Dom.all( "[data-mi-folder]" ).filter( ( select ) => select.value === "new" ).length;
-    Dom.text( Dom.get( "mi-summary" ) , I18n.get( "mendeley_import.summary" )
+    const made = this.mode === "none" ? 0 : Dom.all( "[data-mi-folder]" ).filter( ( select ) => select.value === "new" ).length;
+    let text = I18n.get( "mendeley_import.summary" )
       .replace( "{add}" , () => add.toLocaleString() )
       .replace( "{fill}" , () => fill.toLocaleString() )
-      .replace( "{collections}" , () => made.toLocaleString() ) );
-    Dom.get( "mi-import" ).disabled = add + fill === 0 && !this.preview.approved;
+      .replace( "{collections}" , () => made.toLocaleString() );
+    if ( this.mode === "none" ) text = I18n.get( "mendeley_import.summary_none" );
+    else if ( this.mode === "future" && add + fill === 0 ) text = I18n.get( "mendeley_import.summary_future" );
+    Dom.text( Dom.get( "mi-summary" ) , text );
+    // Future and None are worth saving even when nothing comes now.
+    Dom.get( "mi-import" ).disabled = add + fill === 0 && !this.preview.approved && this.mode !== "future" && this.mode !== "none";
   },
 
   // -- folders --------------------------------------------------------------

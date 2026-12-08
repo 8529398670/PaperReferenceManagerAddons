@@ -370,6 +370,31 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(self.papers()["HAVE0001"], before)
         self.assertEqual([d for d in self.items().values() if d.get("parentItem") == "HAVE0001"], [])
 
+    def test_none_brings_nothing(self) -> None:
+        self.have()
+        before = self.papers()["HAVE0001"]
+        self.fake.documents = [document("d1", "Inner Speech and Aphasia", abstract="From Mendeley", notes="note"),
+                               document("d2", "A new paper")]
+        self.fake.folders = [{"id": "f1", "name": "Speech"}]
+        self.fake.members = {"f1": ["d1", "d2"]}
+        report = self.sync(choices=account.Choices(papers="none"))
+        self.assertEqual((report["new"], report["updated"], report["not_added"], report["left_alone"],
+                          report["collections_new"], report["notes_new"]), (0, 0, 1, 1, 0, 0))
+        self.assertEqual(self.papers(), {"HAVE0001": before})
+        self.assertEqual(self.lib.snapshot()[1], {}, "no collections for papers that do not come")
+
+    def test_future_brings_only_papers_added_after_the_choice(self) -> None:
+        self.have()
+        before = self.papers()["HAVE0001"]
+        since = "2026-08-01T00:00:00Z"
+        self.fake.documents = [document("d1", "Inner Speech and Aphasia", abstract="From Mendeley"),
+                               document("d2", "An old paper"),
+                               document("d3", "A paper added later", created="2026-08-02T09:00:00.000Z")]
+        report = self.sync(choices=account.Choices(papers="future", since=since))
+        self.assertEqual((report["new"], report["updated"], report["not_added"], report["left_alone"]), (1, 0, 1, 1))
+        self.assertEqual(self.papers()["HAVE0001"], before)
+        self.assertEqual(sorted(p["title"] for p in self.papers().values()), ["A paper added later", "Inner speech and aphasia"])
+
     def test_unticked_papers_stay_out(self) -> None:
         self.fake.documents = [document("d1", "One paper"), document("d2", "Another paper")]
         report = self.sync(choices=account.Choices(unticked=frozenset({"d2"})))
@@ -568,13 +593,29 @@ if RoutesTestCase is not None:
             self.assertEqual((status, body["approved"], body["auto"], body["papers"]), (200, True, False, "missing"))
             self.assertEqual(self.started[-1], ("sync", True), "the import asks Mendeley for everything")
             held = account.get(self.store, self.user.id, self.cfg.secret_key)
-            self.assertEqual((held.choices.folders, held.choices.unticked), ({"f1": "skip"}, frozenset({"d2"})))
+            self.assertEqual((held.choices.folders, held.choices.unticked, held.choices.since),
+                             ({"f1": "skip"}, frozenset({"d2"}), ""))
             last = self.app.state.mendeley.run(self.user.id, full=True)
             self.assertEqual((last["report"]["new"], last["report"]["skipped_by_you"]), (1, 1))
             self.assertIsNone(account.preview(self.store, self.user.id), "an import done, its preview goes")
             status, body = self.call("POST", "/api/account/mendeley/auto", cookie=self.user_cookie,
                                      body={"csrf_token": self.csrf(self.user_cookie), "auto": True})
             self.assertEqual((status, body["auto"]), (200, True))
+
+        def test_future_counts_from_the_first_import_that_chose_it(self) -> None:
+            self.connect()
+            choose = {"csrf_token": self.csrf(self.user_cookie), "papers": "future"}
+            status, body = self.call("POST", "/api/account/mendeley/import", cookie=self.user_cookie, body=choose)
+            self.assertEqual((status, body["papers"]), (200, "future"))
+            since = body["future_since"]
+            self.assertRegex(since, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+            time.sleep(1.1)
+            body = self.call("POST", "/api/account/mendeley/import", cookie=self.user_cookie, body=choose)[1]
+            self.assertEqual(body["future_since"], since, "choosing it again keeps the time")
+            self.call("POST", "/api/account/mendeley/import", cookie=self.user_cookie,
+                      body={"csrf_token": self.csrf(self.user_cookie), "papers": "none"})
+            body = self.call("POST", "/api/account/mendeley/import", cookie=self.user_cookie, body=choose)[1]
+            self.assertGreater(body["future_since"], since, "after another choice it counts from now")
 
         def test_the_hourly_job_waits_for_an_import(self) -> None:
             self.connect()

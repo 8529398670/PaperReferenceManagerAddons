@@ -83,7 +83,8 @@ const AccountMendeley = {
         lines.push( state.last_ok
           ? I18n.get( "account.mendeley_last_ok" ).replace( "{when}" , () => when )
           : I18n.get( "account.mendeley_last_error" ).replace( "{when}" , () => when ).replace( "{error}" , () => state.last_error ) );
-        lines.push( I18n.get( "account.mendeley_papers_" + ( state.papers || "all" ) ) );
+        lines.push( I18n.get( "account.mendeley_papers_" + ( state.papers || "all" ) )
+          .replace( "{since}" , () => state.future_since ? new Date( state.future_since ).toLocaleString() : "" ) );
       }
     }
     Dom.text( status , lines.join( " " ) );

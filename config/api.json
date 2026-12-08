@@ -1466,12 +1466,16 @@
             },
             "type": "array"
           },
+          "future_since": {
+            "description": "For \"future\": the time (UTC, ISO 8601) from which papers added to Mendeley come; empty until that choice is imported.",
+            "type": "string"
+          },
           "ok": {
             "type": "boolean"
           },
           "papers": {
             "default": "all",
-            "description": "The account's saved choice of papers: all, have or missing.",
+            "description": "The account's saved choice of papers: all, have, missing, future or none.",
             "type": "string"
           },
           "report": {
@@ -1574,6 +1578,10 @@
           "connected": {
             "type": "boolean"
           },
+          "future_since": {
+            "description": "For \"future\": the time (UTC, ISO 8601) from which papers added to Mendeley come.",
+            "type": "string"
+          },
           "last_at": {
             "description": "When the last sync started, in Unix seconds. 0: none yet.",
             "type": "number"
@@ -1598,7 +1606,7 @@
           },
           "papers": {
             "default": "all",
-            "description": "Which papers a sync brings: \"all\", \"have\" (only papers already in your library) or \"missing\" (only papers not in it yet).",
+            "description": "Which papers a sync brings: \"all\", \"have\" (only papers already in your library), \"missing\" (only papers not in it yet), \"future\" (only papers added to Mendeley since future_since) or \"none\".",
             "type": "string"
           },
           "preview_at": {
@@ -3992,11 +4000,13 @@
                     "type": "object"
                   },
                   "papers": {
-                    "description": "\"all\": add papers and fill the ones you have; \"have\": only fill the ones you have; \"missing\": only add the ones you do not have.",
+                    "description": "\"all\": add papers and fill the ones you have; \"have\": only fill the ones you have; \"missing\": only add the ones you do not have; \"future\": only papers added to Mendeley from now on (the first import with this choice sets \"now\"); \"none\": nothing.",
                     "enum": [
                       "all",
                       "have",
-                      "missing"
+                      "missing",
+                      "future",
+                      "none"
                     ],
                     "type": "string"
                   },

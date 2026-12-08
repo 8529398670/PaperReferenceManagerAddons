@@ -78,7 +78,8 @@ class MyMendeley(Reply, kw_only=True):
     running_kind: Annotated[str, Meta(description='"preview" or "sync" while one runs, else empty.')] = ""
     approved: Annotated[bool, Meta(description="Whether an import was asked for after a preview. Until then nothing is imported.")] = False
     auto: Annotated[bool, Meta(description="Whether the account syncs by itself every hour (once approved).")] = False
-    papers: Annotated[str, Meta(description='Which papers a sync brings: "all", "have" (only papers already in your library) or "missing" (only papers not in it yet).')] = "all"
+    papers: Annotated[str, Meta(description='Which papers a sync brings: "all", "have" (only papers already in your library), "missing" (only papers not in it yet), "future" (only papers added to Mendeley since future_since) or "none".')] = "all"
+    future_since: Annotated[str, Meta(description='For "future": the time (UTC, ISO 8601) from which papers added to Mendeley come.')] = ""
     preview_at: Annotated[float, Meta(description="When the last preview started, in Unix seconds. 0: none kept.")] = 0.0
     preview_ok: bool = False
     preview_error: str = ""
@@ -92,7 +93,8 @@ class MendeleyPreview(Reply, kw_only=True):
     at: Annotated[float, Meta(description="When the preview started, in Unix seconds.")]
     ok: bool
     error: str = ""
-    papers: Annotated[str, Meta(description="The account's saved choice of papers: all, have or missing.")] = "all"
+    papers: Annotated[str, Meta(description="The account's saved choice of papers: all, have, missing, future or none.")] = "all"
+    future_since: Annotated[str, Meta(description='For "future": the time (UTC, ISO 8601) from which papers added to Mendeley come; empty until that choice is imported.')] = ""
     auto: bool = False
     approved: bool = False
     unticked: Annotated[list[str], Meta(description="Mendeley document ids left out by hand, saved with the last import.")] = []
@@ -111,9 +113,11 @@ class MendeleyPreview(Reply, kw_only=True):
 
 
 class ImportChoices(RequestType, kw_only=True):
-    papers: Annotated[Literal["all", "have", "missing"], Meta(
-        description='"all": add papers and fill the ones you have; "have": only fill the ones you have; "missing": only add the ones you do not have.',
-        extra={"error": "papers must be all, have or missing"})]
+    papers: Annotated[Literal["all", "have", "missing", "future", "none"], Meta(
+        description='"all": add papers and fill the ones you have; "have": only fill the ones you have; "missing": only add '
+        'the ones you do not have; "future": only papers added to Mendeley from now on (the first import with this choice '
+        'sets "now"); "none": nothing.',
+        extra={"error": "papers must be all, have, missing, future or none"})]
     auto: Annotated[bool, Meta(description="Sync by itself every hour after this, by these choices.")] = True
     folders: Annotated[dict[str, str], Meta(description='Mendeley folder id -> a collection key, "new" or "skip". A folder not named: where it went before, else the collection at the same path, else a new one.')] = {}
     unticked: Annotated[list[str], Meta(description="Mendeley document ids to leave out, now and in later syncs. At most 20000.")] = []
@@ -152,6 +156,7 @@ def my_mendeley(request: Request, user_id: int) -> MyMendeley:
         last_error=str(last.get("error") or ""), last_report=dict(last.get("report") or {}),
         approved=bool(held and held.approved), auto=bool(held and held.auto),
         papers=held.choices.papers if held else "all",
+        future_since=held.choices.since if held else "",
         preview_at=float((kept or {}).get("at") or 0), preview_ok=bool((kept or {}).get("ok")),
         preview_error=str((kept or {}).get("error") or ""), preview_counts=counts,
     )
@@ -237,7 +242,7 @@ def get_mendeley_preview(request: Request) -> MendeleyPreview:
     return MendeleyPreview(
         at=float(kept.get("at") or 0), ok=bool(kept.get("ok")), error=str(kept.get("error") or ""),
         papers=held.choices.papers, auto=held.auto if held.approved else True, approved=held.approved,
-        unticked=sorted(held.choices.unticked), rows=rows, folders=folders, collections=collections, report=report,
+        future_since=held.choices.since, unticked=sorted(held.choices.unticked), rows=rows, folders=folders, collections=collections, report=report,
     )
 
 
@@ -249,7 +254,7 @@ def get_mendeley_preview(request: Request) -> MendeleyPreview:
 )
 def import_mendeley(request: Request, body: ImportChoices) -> MyMendeley:
     service, actor = _service(request), actor_from(request)
-    _connected(request)
+    held = _connected(request)
     if len(body.unticked) > 20000 or len(body.folders) > 5000:
         raise Refused(400, "too many ids")
     folders: dict[str, str] = {}
@@ -262,8 +267,13 @@ def import_mendeley(request: Request, body: ImportChoices) -> MyMendeley:
     unticked = frozenset(i for i in body.unticked if i and len(i) <= 64)
     if service.running(actor.user.id) is not None:
         raise Refused(409, "a preview or sync is running: wait for it to finish")
+    # future counts from the first import that chose it; choosing it again keeps that time.
+    since = ""
+    if body.papers == "future":
+        kept = held.choices
+        since = kept.since if kept.papers == "future" and kept.since else time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     account.set_choices(get_store(request), actor.user.id,
-                        account.Choices(papers=body.papers, folders=folders, unticked=unticked),
+                        account.Choices(papers=body.papers, folders=folders, unticked=unticked, since=since),
                         auto=body.auto, approved=True)
     service.start(actor.user.id, full=True)
     audit(request, KIND_AUTH, "mendeley import", {"user_id": actor.user.id, "papers": body.papers})

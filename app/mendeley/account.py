@@ -10,8 +10,11 @@ mendeley_accounts (app/core/db.py):
      deleted_since,
      last,                          the last sync: {at, ok, error, report}
      papers,                        which papers a sync brings: all | have |
-                                    missing (only those already here / only
-                                    those not here yet)
+                                    missing | future | none (only those
+                                    already here / only those not here yet /
+                                    only those added to Mendeley after
+                                    future_since / nothing)
+     future_since,                  for future: when the choice was made
      approved,                      true once the first import was asked for
                                     (after its preview); syncs run only then
      auto,                          whether the hourly job syncs it
@@ -43,7 +46,7 @@ from app.core.db import BUCKET_MENDELEY_ACCOUNTS, BUCKET_MENDELEY_LINKS, BUCKET_
 from app.mendeley.client import Tokens
 
 
-PAPERS = ("all", "have", "missing")
+PAPERS = ("all", "have", "missing", "future", "none")
 FOLDER_NEW, FOLDER_SKIP = "new", "skip"
 
 
@@ -53,6 +56,7 @@ class Choices:
     papers: str = "all"
     folders: dict[str, str] = field(default_factory=dict)
     unticked: frozenset[str] = frozenset()
+    since: str = ""  # future: documents created in Mendeley before it stay out
 
 
 @dataclass(frozen=True)
@@ -108,6 +112,7 @@ def choices_of(record: Record) -> Choices:
         papers=papers if papers in PAPERS else "all",
         folders={str(k): str(v) for k, v in folders.items() if v},
         unticked=frozenset(str(i) for i in record.get("unticked") or [] if i),
+        since=str(record.get("future_since") or ""),
     )
 
 
@@ -165,6 +170,7 @@ def set_choices(store: Store, user_id: int, choices: Choices, auto: bool, approv
         record["papers"] = choices.papers
         record["folders"] = dict(choices.folders)
         record["unticked"] = sorted(choices.unticked)
+        record["future_since"] = choices.since
         record["auto"] = bool(auto)
         if approved is not None:
             record["approved"] = bool(approved)
