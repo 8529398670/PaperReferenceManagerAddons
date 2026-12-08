@@ -82,6 +82,7 @@ def sample_value(key: Any) -> Any:
         "google_sheets.default_mode": "two-way",
         "llm.provider": "gemini",
         "mri_design.base_url": "https://planner.example.com",
+        "mendeley.redirect_uri": "https://prma.example.com/mendeley/callback",
         "library.source": "remote",
         "library.remote_url": "https://zotero.example.com",
         "library.remote_key": "testkeyid.testsecret0123",

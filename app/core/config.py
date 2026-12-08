@@ -242,6 +242,13 @@ class MriDesignSection:
 
 
 @dataclass
+class MendeleySection:
+    client_id: str
+    client_secret: str
+    redirect_uri: str
+
+
+@dataclass
 class DockerSection:
     image: str
     container: str
@@ -272,6 +279,7 @@ class File:
     llm: LlmSection
     google_sheets: GoogleSheetsSection
     mri_design: MriDesignSection
+    mendeley: MendeleySection
     docker: DockerSection
 
 
@@ -290,6 +298,7 @@ SECTIONS: dict[str, type] = {
     "llm": LlmSection,
     "google_sheets": GoogleSheetsSection,
     "mri_design": MriDesignSection,
+    "mendeley": MendeleySection,
     "docker": DockerSection,
 }
 
@@ -504,6 +513,7 @@ class Config:
     llm: LlmSection = field(default_factory=lambda: LlmSection("", "", "", "", ""))
     google_sheets: GoogleSheetsSection = field(default_factory=lambda: GoogleSheetsSection(False, "", "", "", "", "one-way", 5, 30, 25, [], "", ""))
     mri_design: MriDesignSection = field(default_factory=lambda: MriDesignSection("", ""))
+    mendeley: MendeleySection = field(default_factory=lambda: MendeleySection("", "", ""))
 
     # secret.key, beside config_file: the one file besides the app directory
     # that a backup must include. secret_created is true when this run
@@ -982,6 +992,8 @@ def validate(file: File) -> list[str]:
           "google_sheets.push_delay, poll_seconds (at least 5) and max_remove must not be negative")
     check(file.mri_design.base_url == "" or file.mri_design.base_url.startswith(("http://", "https://")),
           "mri_design.base_url must be empty or an http(s) address")
+    check(file.mendeley.redirect_uri == "" or file.mendeley.redirect_uri.startswith(("http://", "https://")),
+          "mendeley.redirect_uri must be empty or an http(s) address")
 
     docker = file.docker
     check(bool(_IMAGE.match(docker.image)), f"docker.image {docker.image!r} is not a valid lowercase image name")
@@ -1258,6 +1270,7 @@ def build_config(file: File, path: Path, paths: "Paths", secret_key: str) -> Con
         llm=copy.deepcopy(file.llm),
         google_sheets=copy.deepcopy(file.google_sheets),
         mri_design=copy.deepcopy(file.mri_design),
+        mendeley=copy.deepcopy(file.mendeley),
         secret_file=config_secret.secret_path_for(path),
         file=file,
     )

@@ -374,6 +374,17 @@ mri_design:
   # Its API key. [live]
   api_key: ""
 
+# Connecting a Mendeley account (Mendeley 2: a one-way import). An OAuth app
+# registered at https://dev.mendeley.com/myapps.html; each user signs in to
+# Mendeley once and their own tokens are kept in the database. [live]
+mendeley:
+  # The app's ID (the number in the My Apps list); empty switches it off. [live]
+  client_id: ""
+  # The secret generated when the app was registered. [live]
+  client_secret: ""
+  # This server's /mendeley/callback, exactly as the app's Redirect URL. [live]
+  redirect_uri: ""
+
 
 # [scripts] Read by docker/run.sh, which applies a change the next time it
 # runs. Edit these on the host: inside the container they are read-only.

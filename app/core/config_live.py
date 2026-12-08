@@ -203,6 +203,7 @@ def live_config(boot: Config, boot_file: config.File, file: config.File) -> Conf
         llm=copy.deepcopy(file.llm),
         google_sheets=copy.deepcopy(file.google_sheets),
         mri_design=copy.deepcopy(file.mri_design),
+        mendeley=copy.deepcopy(file.mendeley),
         file=file,
     )
 
