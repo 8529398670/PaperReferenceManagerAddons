@@ -8,7 +8,7 @@ job a person; the page polls GET /api/import for how each row is getting on.
 from __future__ import annotations
 
 import re
-from typing import Annotated, Callable, ClassVar
+from typing import Annotated, Any, Callable, ClassVar
 
 from msgspec import Meta
 from starlette.concurrency import run_in_threadpool
@@ -37,18 +37,21 @@ def get_imports(request: Request) -> jobs.Imports:
     return request.app.state.imports
 
 
-def importer_factory(request: Request) -> Callable[[], resolve.Importer]:
+def importer_factory(request: Request, target: ingest.Target | None = None, match: Any = None,
+                     imports: jobs.Imports | None = None) -> Callable[[], resolve.Importer]:
     """What a job of this person's runs with: their library, their proxy,
     the server's OpenAlex settings. Refused when they have nowhere to add
-    papers, before anything is queued."""
-    target = _target(request)
+    papers, before anything is queued. A scratch list's job passes its own
+    target, match and imports (app/routes/scratch.py)."""
+    target = target if target is not None else _target(request)
     cfg = get_config(request)
     user = users.get_user(get_store(request), actor_from(request).user.id) or actor_from(request).user
     found = proxy_for(request, user)
     library = cfg.library
-    catalogue = getattr(target.service, "catalogue", None)
-    match = catalogue.match if catalogue is not None else None
-    scratch = get_imports(request).staging / f"u{user.id}" / "fetched"
+    if match is None:
+        catalogue = getattr(target.service, "catalogue", None)
+        match = catalogue.match if catalogue is not None else None
+    scratch = (imports or get_imports(request)).staging / f"u{user.id}" / "fetched"
 
     def make() -> resolve.Importer:
         client = openalex.Client(library.openalex_api_key) if library.openalex_enabled else None

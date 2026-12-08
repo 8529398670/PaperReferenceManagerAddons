@@ -170,6 +170,43 @@ class NativeLibrary(JsonLibrary):
                 "rev": self._rev,
             }
 
+    def records_of(self, zkey: str) -> list[tuple[str, dict[str, Any]]]:
+        """An item and its live children, parent first, as stored: what
+        moving the paper to another library writes there."""
+        with self._lock:
+            if not self._loaded:
+                self._load_mirror()
+            held = self._items.get(zkey)
+            if held is None or (held.get("data") or {}).get("deleted"):
+                return []
+            out = [(zkey, dict(held.get("data") or {}))]
+            for key, entry in sorted(self._items.items()):
+                data = entry.get("data") or {}
+                if data.get("parentItem") == zkey and not data.get("deleted"):
+                    out.append((key, dict(data)))
+            return out
+
+    def stored_file(self, attach_key: str) -> tuple[Path, dict[str, Any]] | None:
+        """An attachment's file on disk and its record ({md5, size, mtime,
+        name}), or None when no whole file is stored for it."""
+        with self._lock:
+            if not self._loaded:
+                self._load_mirror()
+            held = self._attachments.get(attach_key)
+            data = (self._items.get(attach_key) or {}).get("data") or {}
+            path = self._file_of(attach_key, data)
+            if held is None or path is None or not Path(path).is_file():
+                return None
+            return Path(path), dict(held)
+
+    def drop_files(self, attach_keys: list[str]) -> None:
+        """Removes attachments' files from disk and forgets them."""
+        rows = {}
+        for key in attach_keys:
+            shutil.rmtree(self.files_dir / key, ignore_errors=True)
+            rows[key] = {"md5": "", "size": 0, "mtime": 0, "name": "", "ok": False, "updated": _now()}
+        self.put_files(rows)
+
     # -- writing -------------------------------------------------------------
 
     def mark_deleted(self, zkeys: list[str]) -> int:

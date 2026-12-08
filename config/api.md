@@ -4565,6 +4565,11 @@ A token that changes whenever the library does, so a userscript can poll cheaply
 | POST | [`/api/lists/{slug}/rename`](#post-apilistsslugrename) | Rename a list | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{slug}/restore`](#post-apilistsslugrestore) | Put a past version back | browser session or API key, anyone signed in |
 | GET | [`/api/lists/{slug}/rows`](#get-apilistsslugrows) | A list as flat rows | browser session or API key, anyone signed in |
+| GET | [`/api/lists/{slug}/scratch`](#get-apilistsslugscratch) | How sending papers to a scratch list is going | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{slug}/scratch`](#post-apilistsslugscratch) | Send papers to a scratch list | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{slug}/scratch/cancel`](#post-apilistsslugscratchcancel) | Stop sending papers to a scratch list | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{slug}/scratch/promote`](#post-apilistsslugscratchpromote) | Import papers from a scratch list into your library | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{slug}/scratch/retry`](#post-apilistsslugscratchretry) | Retry the papers that did not reach a scratch list | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{slug}/undelete`](#post-apilistsslugundelete) | Put a deleted list back | browser session or API key, anyone signed in |
 | POST | [`/api/refs/parse`](#post-apirefsparse) | Read a reference list | browser session or API key, anyone signed in |
 | POST | [`/api/sheet/csv`](#post-apisheetcsv) | Read a Google Sheet | browser session or API key, anyone signed in |
@@ -4728,6 +4733,7 @@ A new list: empty, a full copy of the list `from` names, a copy of only the rows
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `from` | string | no |  | Copy this list (its slug) instead of starting empty. |
 | `keys` | array of string or null | no |  | With from: copy only these rows (keys), and only the tags they use. |
+| `kind` | string | no | one of `list`, `scratch`; default `list` | "scratch" makes a scratch pad: papers sent to it (POST /api/lists/<slug>/scratch) are imported and worked out in full, but join nobody's library until imported (POST /api/lists/<slug>/scratch/promote). Not with from or ops. |
 | `name` | string | yes |  | The new list's name. |
 | `ops` | array of object or null | no |  | Start the new list with these ops (as POST /api/lists/<slug>/ops takes them), e.g. a CSV import. Checked first: when one fails nothing is made and the answer names it. Not with from. |
 
@@ -5194,6 +5200,144 @@ The list as flat rows, each with its position and its cells under their column l
 | `slug` | string | yes |  |  |
 | `tags` | array of object | yes |  |  |
 | `total` | integer | yes |  |  |
+
+### GET /api/lists/{slug}/scratch
+
+How sending papers to a scratch list is going
+
+Your import onto this scratch list: a row per URL, DOI or arXiv id sent, with its state. Rows are kept a day after the import ends.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`scratch_status`](mcp.md#scratch_status) |
+| Errors | 400, 401, 404, 409, 410, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `slug` | path | string | yes |  | The list's slug, from GET /api/lists (the main list is "main"; "library" is every paper in Zotero, read-only). |
+
+**Reply 200**: Success
+
+[`ImportStatus`](#importstatus).
+
+### POST /api/lists/{slug}/scratch
+
+Send papers to a scratch list
+
+Imports each paper a URL, DOI or arXiv id names onto a scratch list: its details, its PDF where one can be had, and everything worked out from it (methods, code, datasets, figures, text), but into nobody's library. Papers you already have, or already on the scratch pad, are put on the list as they are. Whoever likes some imports them into their own library with POST /api/lists/<slug>/scratch/promote. At most 200 at once. Runs in the background: GET /api/lists/<slug>/scratch says how it goes.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`scratch_add`](mcp.md#scratch_add) |
+| Errors | 400, 401, 403, 404, 409, 410, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `slug` | path | string | yes |  | The list's slug, from GET /api/lists (the main list is "main"; "library" is every paper in Zotero, read-only). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `text` | string | no | at most 400000 characters | URLs, DOIs or arXiv ids, one a line (or separated by spaces). |
+| `urls` | array of string | no |  | The same, as a list. |
+
+**Reply 202**: Success
+
+[`ImportStatus`](#importstatus).
+
+### POST /api/lists/{slug}/scratch/cancel
+
+Stop sending papers to a scratch list
+
+Stops after the paper under way; the ones still waiting are marked cancelled. What arrived stays.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: The scratch list's Stop button. |
+| Errors | 400, 401, 403, 404, 409, 410, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `slug` | path | string | yes |  | The list's slug, from GET /api/lists (the main list is "main"; "library" is every paper in Zotero, read-only). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`ImportStatus`](#importstatus).
+
+### POST /api/lists/{slug}/scratch/promote
+
+Import papers from a scratch list into your library
+
+Imports the papers named (keys, or range by position) from a scratch list into your own library, with their PDFs and everything already worked out for them. Papers you already have are skipped. The rows stay on the scratch list, now in your library; removing a row afterwards no longer deletes anything of yours.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`scratch_promote`](mcp.md#scratch_promote) |
+| Errors | 400, 401, 403, 404, 409, 410, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `slug` | path | string | yes |  | The list's slug, from GET /api/lists (the main list is "main"; "library" is every paper in Zotero, read-only). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `keys` | array of string | no |  | The papers to import: their row keys. |
+| `range` | string | no | at most 2000 characters | Or by position on the list: "1-40, 55". With keys, a paper must be in both. |
+
+**Reply 200**: Success
+
+[`PromoteReply`](#promotereply).
+
+### POST /api/lists/{slug}/scratch/retry
+
+Retry the papers that did not reach a scratch list
+
+Sends again the URLs whose rows ended as login (behind your library proxy's sign-in) or failed.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: The scratch list's Retry button; an agent sends the papers again with scratch_add. |
+| Errors | 400, 401, 403, 404, 409, 410, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `slug` | path | string | yes |  | The list's slug, from GET /api/lists (the main list is "main"; "library" is every paper in Zotero, read-only). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 202**: Success
+
+[`ImportStatus`](#importstatus).
 
 ### POST /api/lists/{slug}/undelete
 
@@ -6675,6 +6819,22 @@ One of these:
 | `id` | integer | yes |  |  |
 | `keys` | array of [`APIKey`](#apikey) | yes |  | Its live keys, newest first. |
 | `signs_in_owner` | boolean | yes |  | Whether it may sign you, the owner, in (owner_sign_in). |
+
+### PromoteReply
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `imported` | integer | yes |  |  |
+| `results` | array of [`PromoteResult`](#promoteresult) | yes |  |  |
+
+### PromoteResult
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `key` | string | yes |  |  |
+| `message` | string | yes |  |  |
+| `state` | string | yes |  | "imported", "exists" (already in your library) or "failed". |
+| `title` | string | yes |  |  |
 
 ### ProxyCookieSync
 

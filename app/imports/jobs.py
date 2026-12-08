@@ -42,7 +42,7 @@ class ImportRefused(Exception):
 @dataclass
 class Job:
     id: str
-    user_id: int
+    user_id: Any  # the person's id; a scratch list's job is keyed (id, slug)
     importer: resolve.Importer
     rows: list[dict[str, Any]] = field(default_factory=list)
     queue: deque = field(default_factory=deque)
@@ -50,6 +50,9 @@ class Job:
     finished_at: float = 0.0
     stop: bool = False
     thread: threading.Thread | None = None
+    # Told each row once it is done, from the job's thread (a scratch list
+    # puts the paper on the list).
+    on_row: Callable[[dict[str, Any]], None] | None = None
 
     @property
     def running(self) -> bool:
@@ -69,11 +72,16 @@ class Imports:
     def __init__(self, staging: Path) -> None:
         self.staging = staging
         self._lock = threading.Lock()
-        self._jobs: dict[int, Job] = {}
+        self._jobs: dict[Any, Job] = {}
 
     # -- jobs --
 
-    def job(self, user_id: int) -> Job | None:
+    def running(self) -> bool:
+        """Whether any job is running."""
+        with self._lock:
+            return any(job.running for job in self._jobs.values())
+
+    def job(self, user_id: Any) -> Job | None:
         with self._lock:
             self._forget_old()
             return self._jobs.get(user_id)
@@ -84,7 +92,8 @@ class Imports:
             if not job.running and job.finished_at and now - job.finished_at > KEEP_SECONDS:
                 del self._jobs[user_id]
 
-    def add(self, user_id: int, make_importer: Callable[[], resolve.Importer], entries: list[tuple[str, Any]]) -> Job:
+    def add(self, user_id: Any, make_importer: Callable[[], resolve.Importer], entries: list[tuple[str, Any]],
+            on_row: Callable[[dict[str, Any]], None] | None = None) -> Job:
         """Queues ("url", text) and ("pdf", (path, filename)) entries on the
         person's job, starting one when none is running."""
         with self._lock:
@@ -97,6 +106,8 @@ class Imports:
                 kept = job.rows[-MAX_ROWS // 2:] if job is not None else []
                 job = Job(secrets.token_hex(8), user_id, make_importer(), rows=kept)
                 self._jobs[user_id] = job
+            if on_row is not None:
+                job.on_row = on_row
             for kind, value in entries:
                 row = {"id": secrets.token_hex(6), "kind": kind, "input": value if kind == "url" else value[1],
                        "title": "", "doi": "", "key": "", "via": "", "state": "queued", "message": ""}
@@ -110,7 +121,8 @@ class Imports:
                 job.thread.start()
             return job
 
-    def retry(self, user_id: int, make_importer: Callable[[], resolve.Importer], states: tuple[str, ...]) -> Job | None:
+    def retry(self, user_id: Any, make_importer: Callable[[], resolve.Importer], states: tuple[str, ...],
+              on_row: Callable[[dict[str, Any]], None] | None = None) -> Job | None:
         """Sends the URLs that ended in one of states again, with a fresh
         importer (a new proxy cookie, say)."""
         with self._lock:
@@ -119,9 +131,9 @@ class Imports:
                 return None
             again = [r for r in job.rows if r["kind"] == "url" and r["state"] in states]
             job.rows = [r for r in job.rows if r not in again]
-        return self.add(user_id, make_importer, [("url", r["input"]) for r in again]) if again else job
+        return self.add(user_id, make_importer, [("url", r["input"]) for r in again], on_row) if again else job
 
-    def cancel(self, user_id: int) -> Job | None:
+    def cancel(self, user_id: Any) -> Job | None:
         with self._lock:
             job = self._jobs.get(user_id)
             if job is None:
@@ -134,7 +146,7 @@ class Imports:
                     Path(value[0]).unlink(missing_ok=True)
             return job
 
-    def clear(self, user_id: int) -> None:
+    def clear(self, user_id: Any) -> None:
         """Forgets a finished job's rows."""
         with self._lock:
             job = self._jobs.get(user_id)
@@ -163,6 +175,12 @@ class Imports:
             with self._lock:
                 result.pop("input", None)
                 row.update(result)
+            if job.on_row is not None:
+                try:
+                    job.on_row(row)
+                except Exception as error:  # noqa: BLE001 - the paper is stored; the rest go on
+                    with self._lock:
+                        row["message"] = (row.get("message") or "") + f" (not put on the list: {error})"
             job.importer.pause()
 
     # -- PDFs arriving in pieces --

@@ -71,6 +71,7 @@ class RoutesTestCase(unittest.TestCase):
         self.app = build_app(self.holder, self.store, language.parse(bundle.language_yaml), StaticServer(bundle.static_dir))
         # The search index's file, which the lifespan would close.
         self.addCleanup(lambda: self.app.state.library.close())
+        self.addCleanup(lambda: self.app.state.scratch.close())
         # A crash reaches the client as the 500 it is, rather than the test.
         self.client = TestClient(self.app, raise_server_exceptions=False)
         self.owner_cookie = self.session(self.owner.id)

@@ -1518,6 +1518,48 @@
         ],
         "type": "object"
       },
+      "PromoteReply": {
+        "properties": {
+          "imported": {
+            "type": "integer"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/PromoteResult"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "imported",
+          "results"
+        ],
+        "type": "object"
+      },
+      "PromoteResult": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "state": {
+            "description": "\"imported\", \"exists\" (already in your library) or \"failed\".",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "message",
+          "state",
+          "title"
+        ],
+        "type": "object"
+      },
       "ProxyCookieSync": {
         "properties": {
           "changed": {
@@ -14735,6 +14777,15 @@
                       }
                     ]
                   },
+                  "kind": {
+                    "default": "list",
+                    "description": "\"scratch\" makes a scratch pad: papers sent to it (POST /api/lists/<slug>/scratch) are imported and worked out in full, but join nobody's library until imported (POST /api/lists/<slug>/scratch/promote). Not with from or ops.",
+                    "enum": [
+                      "list",
+                      "scratch"
+                    ],
+                    "type": "string"
+                  },
                   "name": {
                     "description": "The new list's name.",
                     "type": "string"
@@ -16263,6 +16314,422 @@
         "tags": [
           "Lists"
         ]
+      }
+    },
+    "/api/lists/{slug}/scratch": {
+      "get": {
+        "description": "Your import onto this scratch list: a row per URL, DOI or arXiv id sent, with its state. Rows are kept a day after the import ends.",
+        "operationId": "get_api_lists_slug_scratch",
+        "parameters": [
+          {
+            "description": "The list's slug, from GET /api/lists (the main list is \"main\"; \"library\" is every paper in Zotero, read-only).",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "410": {
+            "$ref": "#/components/responses/E410"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "How sending papers to a scratch list is going",
+        "tags": [
+          "Lists"
+        ]
+      },
+      "post": {
+        "description": "Imports each paper a URL, DOI or arXiv id names onto a scratch list: its details, its PDF where one can be had, and everything worked out from it (methods, code, datasets, figures, text), but into nobody's library. Papers you already have, or already on the scratch pad, are put on the list as they are. Whoever likes some imports them into their own library with POST /api/lists/<slug>/scratch/promote. At most 200 at once. Runs in the background: GET /api/lists/<slug>/scratch says how it goes.",
+        "operationId": "post_api_lists_slug_scratch",
+        "parameters": [
+          {
+            "description": "The list's slug, from GET /api/lists (the main list is \"main\"; \"library\" is every paper in Zotero, read-only).",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "text": {
+                    "description": "URLs, DOIs or arXiv ids, one a line (or separated by spaces).",
+                    "maxLength": 400000,
+                    "type": "string"
+                  },
+                  "urls": {
+                    "description": "The same, as a list.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 200,
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "410": {
+            "$ref": "#/components/responses/E410"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Send papers to a scratch list",
+        "tags": [
+          "Lists"
+        ]
+      }
+    },
+    "/api/lists/{slug}/scratch/cancel": {
+      "post": {
+        "description": "Stops after the paper under way; the ones still waiting are marked cancelled. What arrived stays.",
+        "operationId": "post_api_lists_slug_scratch_cancel",
+        "parameters": [
+          {
+            "description": "The list's slug, from GET /api/lists (the main list is \"main\"; \"library\" is every paper in Zotero, read-only).",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "410": {
+            "$ref": "#/components/responses/E410"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Stop sending papers to a scratch list",
+        "tags": [
+          "Lists"
+        ],
+        "x-mcp-http": "The scratch list's Stop button."
+      }
+    },
+    "/api/lists/{slug}/scratch/promote": {
+      "post": {
+        "description": "Imports the papers named (keys, or range by position) from a scratch list into your own library, with their PDFs and everything already worked out for them. Papers you already have are skipped. The rows stay on the scratch list, now in your library; removing a row afterwards no longer deletes anything of yours.",
+        "operationId": "post_api_lists_slug_scratch_promote",
+        "parameters": [
+          {
+            "description": "The list's slug, from GET /api/lists (the main list is \"main\"; \"library\" is every paper in Zotero, read-only).",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "keys": {
+                    "description": "The papers to import: their row keys.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 2000,
+                    "type": "array"
+                  },
+                  "range": {
+                    "description": "Or by position on the list: \"1-40, 55\". With keys, a paper must be in both.",
+                    "maxLength": 2000,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromoteReply"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "410": {
+            "$ref": "#/components/responses/E410"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Import papers from a scratch list into your library",
+        "tags": [
+          "Lists"
+        ]
+      }
+    },
+    "/api/lists/{slug}/scratch/retry": {
+      "post": {
+        "description": "Sends again the URLs whose rows ended as login (behind your library proxy's sign-in) or failed.",
+        "operationId": "post_api_lists_slug_scratch_retry",
+        "parameters": [
+          {
+            "description": "The list's slug, from GET /api/lists (the main list is \"main\"; \"library\" is every paper in Zotero, read-only).",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "410": {
+            "$ref": "#/components/responses/E410"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Retry the papers that did not reach a scratch list",
+        "tags": [
+          "Lists"
+        ],
+        "x-mcp-http": "The scratch list's Retry button; an agent sends the papers again with scratch_add."
       }
     },
     "/api/lists/{slug}/sheet": {

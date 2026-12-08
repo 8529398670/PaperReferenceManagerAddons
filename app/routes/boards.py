@@ -81,6 +81,7 @@ class CreateList(RequestType):
     from_: Annotated[str, Meta(description="Copy this list (its slug) instead of starting empty.")] = msgspec.field(default="", name="from")
     keys: Annotated[list[str] | None, Meta(description="With from: copy only these rows (keys), and only the tags they use.", extra={"error": "keys must be a list of row keys"})] = None
     ops: Annotated[list[dict[str, Any]] | None, Meta(description="Start the new list with these ops (as POST /api/lists/<slug>/ops takes them), e.g. a CSV import. Checked first: when one fails nothing is made and the answer names it. Not with from.", extra={"error": "ops must be a list of ops"})] = None
+    kind: Annotated[Literal["list", "scratch"], Meta(description='"scratch" makes a scratch pad: papers sent to it (POST /api/lists/<slug>/scratch) are imported and worked out in full, but join nobody\'s library until imported (POST /api/lists/<slug>/scratch/promote). Not with from or ops.', extra={"error": "kind must be \"list\" or \"scratch\""})] = "list"
 
 
 class ListReply(Reply):
@@ -107,16 +108,18 @@ def create_list(request: Request, body: CreateList) -> ListReply:
                 raise boards.BoardError("ops can't be used with from: copy the list, then change it")
         elif body.keys is not None:
             raise boards.BoardError("keys needs from: the list to copy them from")
+        if body.kind == "scratch" and (body.from_ or body.ops):
+            raise boards.BoardError("a scratch list starts empty: send papers to it instead")
         if body.ops:
             # Tried on an empty list first, so a bad op makes nothing.
             try:
                 ops.apply_ops(board.default_doc(), get_service(request).ctx(), body.ops)
             except ops.OpFailure as failure:
                 raise boards.BoardError(failure.msg, 400, index=failure.index, op=failure.op) from None
-        record = boards.create_board(store, body.name, name, doc=doc, copied_from=source)
+        record = boards.create_board(store, body.name, name, doc=doc, copied_from=source, kind="scratch" if body.kind == "scratch" else "")
     except boards.BoardError as refusal:
         raise board_refused(refusal) from None
-    audit(request, KIND_ADMIN, "list created", {"slug": record["slug"], "name": record["name"], "from": source})
+    audit(request, KIND_ADMIN, "list created", {"slug": record["slug"], "name": record["name"], "from": source, "kind": body.kind})
     get_service(request).changed(record["slug"], record["rev"], name)
     if body.ops:
         # Run as a change of its own, so the list's history shows the import.
@@ -321,7 +324,7 @@ def run_ops(service: BoardService, slug: str, batch: Any, user_name: str, if_rev
         body["rev"] = record.get("rev", applied.rev) if record else applied.rev
     record = boards.get_board(service.store, slug)
     if record is not None:
-        view = service.view(record, catalogue) if not dry_run else {**boards.summary(record), "doc": applied.doc, "papers": service.papers_for(applied.doc, catalogue)}
+        view = service.view(record, catalogue) if not dry_run else {**boards.summary(record), "doc": applied.doc, "papers": service.papers_for(applied.doc, catalogue, record.get("kind") == "scratch")}
         body["list"] = view
     return body
 

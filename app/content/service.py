@@ -286,7 +286,11 @@ class ContentService:
     def _opened(self, key: str) -> bool:
         """Whether an on-demand paper's PDF work runs: every paper, unless
         library.process_on_open keeps it to the papers someone opened."""
-        return key in self.demanded or not getattr(self.settings(), "process_on_open", False)
+        if key in self.demanded or not getattr(self.settings(), "process_on_open", False):
+            return True
+        # A scratch list's paper (app/library/scratch.py) is worked out in
+        # full, so it is ready if it is kept.
+        return getattr(self._owner(key), "source_id", "") == "scratch"
 
     def _settled(self, rows: dict[tuple[str, str], tuple[str, str]], key: str, stage: str) -> bool:
         return rows.get((key, stage), ("", ""))[0] in st.SETTLED

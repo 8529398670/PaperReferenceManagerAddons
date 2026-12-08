@@ -269,6 +269,7 @@ const ListTools = {
     Dom.text( selection , I18n.get( "lists.selected" ).replace( "{count}" , selected.length ) );
     Dom.show( Dom.get( "list-copy-to" ) , selected.length > 0 );
     Dom.show( Dom.get( "list-summarize" ) , selected.length > 0 );
+    Dom.show( Dom.get( "list-promote" ) , selected.length > 0 && this.lists.view.kind === "scratch" );
   },
 
   chipHelp( selected ) {

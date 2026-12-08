@@ -104,6 +104,9 @@ def summary(record: dict[str, Any]) -> dict[str, Any]:
         "copied_from": record.get("copied_from") or "",
         "sync": ((doc.get("options") or {}).get("sync")) or "two-way",
         "sections": bool(doc.get("sections")),
+        # "list", or "scratch": papers imported for a look, in nobody's
+        # library until imported (app/library/scratch.py).
+        "kind": record.get("kind") or "list",
         # The built-in Library (app/boards/service.py): read-only, never stored.
         **({"builtin": True} if record.get("builtin") else {}),
         **({"deleted_at": record.get("deleted_at"), "deleted_by": record.get("deleted_by") or ""} if record.get("deleted") else {}),
@@ -173,6 +176,7 @@ def copy_doc(doc: dict[str, Any], keys: list[str] | None = None) -> dict[str, An
 
 def create_board(
     store: db.Store, name: str, user_name: str, doc: dict[str, Any] | None = None, slug: str | None = None, copied_from: str = "",
+    kind: str = "",
 ) -> dict[str, Any]:
     name = clean_name(name)
     if not name:
@@ -195,6 +199,9 @@ def create_board(
             "aliases": [],
             "doc": board.normalize(doc if doc is not None else board.default_doc()),
         }
+        if kind:
+            # "scratch": a scratch pad (app/library/scratch.py).
+            record["kind"] = kind
         tx.put(db.BUCKET_BOARDS, candidate, record)
     return record
 

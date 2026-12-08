@@ -113,6 +113,9 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`revoke_my_session_bulk`](#revoke_my_session_bulk) | [`POST /api/bulk/account/sessions/revoke`](api.md#post-apibulkaccountsessionsrevoke) | any key | Sign out one of your devices, for many at once |
 | [`run_saved_search`](#run_saved_search) | [`GET /api/searches/{search}/run`](api.md#get-apisearchessearchrun) | any key | Run a saved search |
 | [`save_screener_setup`](#save_screener_setup) | [`POST /api/review/setups/{setup}`](api.md#post-apireviewsetupssetup) | admin keys | Save a rule setup (admin) |
+| [`scratch_add`](#scratch_add) | [`POST /api/lists/{slug}/scratch`](api.md#post-apilistsslugscratch) | any key | Send papers to a scratch list |
+| [`scratch_promote`](#scratch_promote) | [`POST /api/lists/{slug}/scratch/promote`](api.md#post-apilistsslugscratchpromote) | any key | Import papers from a scratch list into your library |
+| [`scratch_status`](#scratch_status) | [`GET /api/lists/{slug}/scratch`](api.md#get-apilistsslugscratch) | any key | How sending papers to a scratch list is going |
 | [`screener_progress`](#screener_progress) | [`GET /api/review/progress`](api.md#get-apireviewprogress) | admin keys | How far the screener has got (admin) |
 | [`screener_rules_guide`](#screener_rules_guide) | [`GET /api/review/guide`](api.md#get-apireviewguide) | admin keys | How screener rules are written (admin) |
 | [`search_library`](#search_library) | [`GET /api/papers`](api.md#get-apipapers) | any key | Search the library |
@@ -1915,6 +1918,58 @@ Changes a setup's rules (whole, or by changes), name or description. A pattern t
 | `rules` | object or null | no |  | The whole rules document. |
 | `setup` | string | yes | 1 to 64 characters | The setup's id, from list_screener_setups ("default" is config/review.yaml). |
 
+## scratch_add
+
+Imports each paper a URL, DOI or arXiv id names onto a scratch list: its details, its PDF where one can be had, and everything worked out from it (methods, code, datasets, figures, text), but into nobody's library. Papers you already have, or already on the scratch pad, are put on the list as they are. Whoever likes some imports them into their own library with POST /api/lists/<slug>/scratch/promote. At most 200 at once. Runs in the background: GET /api/lists/<slug>/scratch says how it goes.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/lists/{slug}/scratch`](api.md#post-apilistsslugscratch) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `slug` | string | yes |  | The list's slug, from GET /api/lists (the main list is "main"; "library" is every paper in Zotero, read-only). |
+| `text` | string | no | at most 400000 characters | URLs, DOIs or arXiv ids, one a line (or separated by spaces). |
+| `urls` | array of string | no |  | The same, as a list. |
+
+## scratch_promote
+
+Imports the papers named (keys, or range by position) from a scratch list into your own library, with their PDFs and everything already worked out for them. Papers you already have are skipped. The rows stay on the scratch list, now in your library; removing a row afterwards no longer deletes anything of yours.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/lists/{slug}/scratch/promote`](api.md#post-apilistsslugscratchpromote) |
+| Read only | no |
+| Destructive | yes |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `keys` | array of string | no |  | The papers to import: their row keys. |
+| `range` | string | no | at most 2000 characters | Or by position on the list: "1-40, 55". With keys, a paper must be in both. |
+| `slug` | string | yes |  | The list's slug, from GET /api/lists (the main list is "main"; "library" is every paper in Zotero, read-only). |
+
+## scratch_status
+
+Your import onto this scratch list: a row per URL, DOI or arXiv id sent, with its state. Rows are kept a day after the import ends.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/lists/{slug}/scratch`](api.md#get-apilistsslugscratch) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `slug` | string | yes |  | The list's slug, from GET /api/lists (the main list is "main"; "library" is every paper in Zotero, read-only). |
+
 ## screener_progress
 
 Candidates, and how many are screened under the setup in use, waiting, or failed.
@@ -2408,6 +2463,8 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/lists/{slug}/lock`](api.md#post-apilistssluglock) | Which lists may change is a person's decision. |
 | [`POST /api/lists/{slug}/rename`](api.md#post-apilistsslugrename) | Which lists exist, and what they are called, is a person's decision. |
 | [`POST /api/lists/{slug}/restore`](api.md#post-apilistsslugrestore) | Restoring is done from the page, by a person. |
+| [`POST /api/lists/{slug}/scratch/cancel`](api.md#post-apilistsslugscratchcancel) | The scratch list's Stop button. |
+| [`POST /api/lists/{slug}/scratch/retry`](api.md#post-apilistsslugscratchretry) | The scratch list's Retry button; an agent sends the papers again with scratch_add. |
 | [`POST /api/lists/{slug}/undelete`](api.md#post-apilistsslugundelete) | Which lists exist is a person's decision. |
 | [`POST /api/logout`](api.md#post-apilogout) | Ends a browser session; a key has none to end. |
 | [`POST /api/logs/events`](api.md#post-apilogsevents) | The browser's own activity reports (track.js), not an action. |

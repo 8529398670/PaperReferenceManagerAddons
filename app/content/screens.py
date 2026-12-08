@@ -41,7 +41,8 @@ def memberships(store: db.Store) -> dict[str, dict[str, list[dict[str, Any]]]]:
     out: dict[str, dict[str, list[dict[str, Any]]]] = {}
     for summary in boards.list_boards(store):
         record = boards.get_board(store, summary["slug"])
-        if record is None:
+        # A scratch list's papers are not screened until someone keeps them.
+        if record is None or record.get("kind") == "scratch":
             continue
         doc = record.get("doc") or {}
         name = summary.get("name") or summary["slug"]

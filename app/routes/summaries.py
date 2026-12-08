@@ -13,6 +13,7 @@ from starlette.responses import Response
 from app.apidocs import PATH, QUERY, Reply, route
 from app.apidocs import Request as RequestType
 from app.boards import store as boards
+from app.core import db
 from app.extras import xlsx
 from app.extras.summaries import DISPLAY, SECTION_KEYS, Summaries
 from app.routes.boards import actor_name
@@ -270,6 +271,8 @@ class SheetBody(RequestType):
 def set_sheet(request: Request, body: SheetBody) -> SheetReply:
     sheets = request.app.state.sheets
     slug = the_list(request, body.slug)
+    if body.mode not in (None, "off") and (request.app.state.store.get(db.BUCKET_BOARDS, slug) or {}).get("kind") == "scratch":
+        raise Refused(409, "a scratch list is not mirrored to a sheet: import its papers to a list first")
     if body.mode not in (None, "off") and not sheets.available():
         raise Refused(409, "Google Sheets is not set up: google_sheets.enabled and its credentials in config.yaml")
     return SheetReply(sheet=sheets.configure(slug, body.mode, body.sync_now, body.overwrite))

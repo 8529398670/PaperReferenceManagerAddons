@@ -200,6 +200,14 @@
       "route": "POST /api/lists/{slug}/restore"
     },
     {
+      "reason": "The scratch list's Stop button.",
+      "route": "POST /api/lists/{slug}/scratch/cancel"
+    },
+    {
+      "reason": "The scratch list's Retry button; an agent sends the papers again with scratch_add.",
+      "route": "POST /api/lists/{slug}/scratch/retry"
+    },
+    {
       "reason": "Which lists exist is a person's decision.",
       "route": "POST /api/lists/{slug}/undelete"
     },
@@ -4106,6 +4114,110 @@
       "name": "save_screener_setup",
       "route": "POST /api/review/setups/{setup}",
       "title": "Save a rule setup (admin)"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Send papers to a scratch list"
+      },
+      "description": "Imports each paper a URL, DOI or arXiv id names onto a scratch list: its details, its PDF where one can be had, and everything worked out from it (methods, code, datasets, figures, text), but into nobody's library. Papers you already have, or already on the scratch pad, are put on the list as they are. Whoever likes some imports them into their own library with POST /api/lists/<slug>/scratch/promote. At most 200 at once. Runs in the background: GET /api/lists/<slug>/scratch says how it goes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "description": "The list's slug, from GET /api/lists (the main list is \"main\"; \"library\" is every paper in Zotero, read-only).",
+            "type": "string"
+          },
+          "text": {
+            "description": "URLs, DOIs or arXiv ids, one a line (or separated by spaces).",
+            "maxLength": 400000,
+            "type": "string"
+          },
+          "urls": {
+            "description": "The same, as a list.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "type": "object"
+      },
+      "name": "scratch_add",
+      "route": "POST /api/lists/{slug}/scratch",
+      "title": "Send papers to a scratch list"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Import papers from a scratch list into your library"
+      },
+      "description": "Imports the papers named (keys, or range by position) from a scratch list into your own library, with their PDFs and everything already worked out for them. Papers you already have are skipped. The rows stay on the scratch list, now in your library; removing a row afterwards no longer deletes anything of yours.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "keys": {
+            "description": "The papers to import: their row keys.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "type": "array"
+          },
+          "range": {
+            "description": "Or by position on the list: \"1-40, 55\". With keys, a paper must be in both.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "slug": {
+            "description": "The list's slug, from GET /api/lists (the main list is \"main\"; \"library\" is every paper in Zotero, read-only).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "type": "object"
+      },
+      "name": "scratch_promote",
+      "route": "POST /api/lists/{slug}/scratch/promote",
+      "title": "Import papers from a scratch list into your library"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "How sending papers to a scratch list is going"
+      },
+      "description": "Your import onto this scratch list: a row per URL, DOI or arXiv id sent, with its state. Rows are kept a day after the import ends.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "description": "The list's slug, from GET /api/lists (the main list is \"main\"; \"library\" is every paper in Zotero, read-only).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "type": "object"
+      },
+      "name": "scratch_status",
+      "route": "GET /api/lists/{slug}/scratch",
+      "title": "How sending papers to a scratch list is going"
     },
     {
       "adminOnly": true,

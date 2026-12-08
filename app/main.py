@@ -12,6 +12,7 @@ truth.
 from __future__ import annotations
 
 import asyncio
+import threading
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
@@ -39,6 +40,7 @@ from app.extras.searches import SavedSearches
 from app.extras.summaries import Summaries
 from app.library.service import LibraryService
 from app.library.registry import LibraryRegistry
+from app.library.scratch import Scratch, is_scratch
 from app.review.missing import MissingReview
 from app.review.service import ReviewService
 from app.review.view import ReviewView
@@ -97,7 +99,13 @@ def build_app(
     # And every user's own library (the Account screen): a request reads its
     # user's. The content queue reads them all at once (libraries.union).
     libraries = LibraryRegistry(cfg, settings, store, library)
+    # Scratch lists' papers: worked out in full, in nobody's library until
+    # someone imports them. See app/library/scratch.py.
+    scratch = Scratch(cfg, store, libraries.root / "scratch")
+    libraries.scratch = scratch
+    scratch.in_a_library = libraries.in_a_library
     boards = BoardService(store, library.catalogue)
+    boards.scratch = scratch
     registry.register("lists-purge", housekeeping.HOUR_SECONDS, boards.purge_job)
     # Each paper's derived content, queued and filled one paper at a time.
     # See app/content/.
@@ -116,6 +124,9 @@ def build_app(
 
     library.after_sync = after_sync
     libraries.after_sync = lambda: setattr(content, "dirty", True)
+    scratch.content = content
+    scratch.service.after_sync = lambda: setattr(content, "dirty", True)
+    scratch.catalogue.text_fallback = content.ocr_text
     # Papers just saved to a user's own library join the lists that asked for
     # them too (the Zotero plugin sends to the sender's own library).
     def user_synced(service: LibraryService) -> None:
@@ -171,6 +182,29 @@ def build_app(
     # content cache and swept of anything left half-sent.
     imports = Imports(cfg.library.content_dir / "_import")
     imports.sweep()
+    # Scratch lists' imports: one job per person and list.
+    scratch_imports = Imports(cfg.library.content_dir / "_scratch_import")
+    scratch.busy = scratch_imports.running
+
+    def sweep_scratch() -> None:
+        try:
+            scratch.sweep()
+        except Exception as error:  # noqa: BLE001 -- the list change itself already landed
+            print(f"[scratch] sweep failed: {error!r}", flush=True)
+
+    def scratch_heard(data: dict) -> None:
+        # A scratch list changed (or went): papers no scratch list holds go.
+        record = store.get(db.BUCKET_BOARDS, data.get("slug") or "")
+        if record is None or is_scratch(record):
+            threading.Thread(target=sweep_scratch, name="scratch-sweep", daemon=True).start()
+
+    boards.listeners.append(scratch_heard)
+
+    def scratch_job() -> tuple[str, str]:
+        gone = scratch.sweep()
+        return (f"discarded {len(gone)} scratch paper(s)" if gone else ""), ""
+
+    registry.register("scratch-sweep", housekeeping.HOUR_SECONDS, scratch_job)
     boards.listeners.append(sheets.heard)
 
     @asynccontextmanager
@@ -184,6 +218,7 @@ def build_app(
         watcher = asyncio.create_task(config_watch(settings))
         library.start(settings)
         libraries.start()
+        scratch.start(settings)
         content.start()
         screens.start()
         review_missing.start()
@@ -199,18 +234,21 @@ def build_app(
             watcher.cancel()
             await library.stop()
             await libraries.stop()
+            await scratch.stop()
             await content.stop()
             await screens.stop()
             await review_missing.stop()
             boards.stop()
             crawler.stop()
             await run_in_threadpool(imports.close)
+            await run_in_threadpool(scratch_imports.close)
             await run_in_threadpool(summaries.stop)
             await run_in_threadpool(sheets.stop)
             await registry.stop()
             log_hub.close()
             await run_in_threadpool(library.close)
             await run_in_threadpool(libraries.close)
+            await run_in_threadpool(scratch.close)
             await run_in_threadpool(content.close)
             logger.on_flushed = None
             logger.system(logs.LEVEL_INFO, "server stopped")
@@ -259,6 +297,8 @@ def build_app(
     app.state.searches = searches
     app.state.crawler = crawler
     app.state.imports = imports
+    app.state.scratch = scratch
+    app.state.scratch_imports = scratch_imports
     app.state.summaries = summaries
     app.state.sheets = sheets
     app.state.language = lang

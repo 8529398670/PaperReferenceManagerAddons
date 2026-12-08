@@ -101,6 +101,7 @@ const Lists = {
     PdfUpload.init( this );
     BoardColumns.init( this );
     ListManage.init( this );
+    ListScratch.init( this );
     ListSheet.init( this );
     await this.loadLists();
     this.listen();
@@ -148,7 +149,10 @@ const Lists = {
     const picker = Dom.get( "list-picker" );
     picker.replaceChildren(
       Dom.el( "option" , { text: I18n.get( "lists.library_entry" ) , attrs: { value: this.LIBRARY } } ),
-      ...this.lists.map( ( list ) => Dom.el( "option" , { text: list.name , attrs: { value: list.slug } } ) ),
+      ...this.lists.map( ( list ) => Dom.el( "option" , {
+        text: list.kind === "scratch" ? I18n.get( "lists.scratch_entry" ).replace( "{name}" , list.name ) : list.name,
+        attrs: { value: list.slug },
+      } ) ),
     );
     Dom.show( Dom.get( "list-menu-holder" ) , true );
     Dom.show( Dom.get( "lists-none" ) , this.lists.length === 0 );
@@ -235,9 +239,11 @@ const Lists = {
     event.preventDefault();
     const name = Dom.get( "list-new-name" ).value.trim();
     if ( !name ) return;
-    const made = await ListManage.create( { name: name } , "undo.list_create" );
+    const kind = Dom.get( "list-new-kind" ).value;
+    const made = await ListManage.create( kind === "scratch" ? { name: name , kind: kind } : { name: name } , "undo.list_create" );
     if ( made ) {
       Dom.get( "list-new-name" ).value = "";
+      Dom.get( "list-new-kind" ).value = "list";
       this.showNewForm( false );
     }
   },
@@ -341,6 +347,7 @@ const Lists = {
       options._names = names.join( "\n" );
       options.replaceChildren( ...names.map( ( name ) => Dom.el( "option" , { attrs: { value: name } } ) ) );
     }
+    ListScratch.draw( view );
     ListTools.drawBar();
     ListPanels.drawMenu();
     this.lastDrawMs = performance.now() - started;

@@ -746,6 +746,29 @@ lists:
   notes_label: "Notes on {title}"
   notes_placeholder: "Notes"
   not_in_library: "Not in your library"
+  # Scratch lists (static/js/list_scratch.js): papers imported for a look,
+  # in nobody's library until imported.
+  kind_label: "Type"
+  kind_help: "A scratch pad holds papers imported for a look: worked out in full, but kept out of your library until you import them."
+  kind_list: "List"
+  kind_scratch: "Scratch pad"
+  # The picker's entry for a scratch list; {name} is its name.
+  scratch_entry: "{name} (scratch)"
+  scratch_badge: "Scratch"
+  scratch_about: "A scratch pad: papers sent here are fetched and worked out in full, but stay out of your library until you import them. Removing a paper you have not imported deletes it."
+  scratch_send_label: "Send papers"
+  scratch_send_placeholder: "URLs, DOIs or arXiv ids, one a line"
+  scratch_send: "Send"
+  scratch_range_label: "Import by position"
+  scratch_range_placeholder: "e.g. 1-10, 14"
+  scratch_promote: "Import to library"
+  scratch_retry: "Retry the ones that failed"
+  # {done} arrived, {waiting} still to go, {missed} failed.
+  scratch_running: "Fetching: {done} here, {waiting} to go, {missed} failed"
+  scratch_done: "Last send: {done} here, {missed} failed"
+  # {count} papers.
+  scratch_imported: "Imported {count} to your library."
+  scratch_skipped: "{count} were already there."
   # Someone else changed the list; {by} is who.
   changed_by: "Updated by {by}."
   view_only: "This list is view-only. Turn it off in the list menu to change it."

@@ -44,6 +44,8 @@ class BoardService:
         self._library: dict[Any, Any] = {}
         # One auto_add at a time: two syncs close together must not both add.
         self._auto_add_lock = threading.Lock()
+        # Scratch lists' papers (app/library/scratch.py); main sets it.
+        self.scratch: Any = None
 
     def library_stale(self) -> None:
         """Something the Library list shows changed: build it again when next asked."""
@@ -346,7 +348,8 @@ class BoardService:
         catalogue = catalogue if catalogue is not None else self.catalogue
         with self._auto_add_lock:
             out: list[dict[str, Any]] = []
-            lists = [record for _, record in self.store.all(db.BUCKET_BOARDS) if not record.get("deleted") and not record.get("locked")]
+            lists = [record for _, record in self.store.all(db.BUCKET_BOARDS)
+                     if not record.get("deleted") and not record.get("locked") and record.get("kind") != "scratch"]
             wanted = [(record, (record["doc"].get("options") or {})) for record in lists]
             wanted = [(record, opts) for record, opts in wanted if opts.get("auto_add") in ("top", "bottom")]
             if not wanted:
@@ -418,23 +421,30 @@ class BoardService:
 
     # -- the rows as the page draws them ---------------------------------------
 
-    def papers_for(self, doc: dict[str, Any], catalogue: Any = None) -> dict[str, Any]:
+    def papers_for(self, doc: dict[str, Any], catalogue: Any = None, scratch: bool = False) -> dict[str, Any]:
         """Per row key, what the library knows now: whether it is there, has a
         PDF, has searchable text, and what of its content is ready (the badges).
         The row itself keeps what it was added with, so a paper deleted from
         Zotero still reads right on the list. catalogue is the reader's
-        library (app/library/registry.py); None is the server's."""
+        library (app/library/registry.py); None is the server's. scratch: a
+        scratch list, whose papers not in the reader's library are read from
+        the scratch store (in_library false, scratch true)."""
         catalogue = catalogue if catalogue is not None else self.catalogue
+        pad = self.scratch.catalogue if scratch and self.scratch is not None else None
         out = {}
         rows = (doc.get("items") or []) + (doc.get("staging") or [])
         badges = self.content.badges([row.get("key", "") for row in rows]) if self.content is not None else {}
         for row in rows:
             paper = catalogue.get(row.get("key", ""))
+            here = paper is not None
+            if paper is None and pad is not None:
+                paper = pad.get(row.get("key", ""))
             if paper is None:
                 out[row["key"]] = {"in_library": False}
             else:
                 out[row["key"]] = {
-                    "in_library": True,
+                    "in_library": here,
+                    **({} if here or pad is None else {"scratch": True}),
                     "has_pdf": bool(paper.record.get("pdfs")),
                     "has_text": paper.has_text,
                     "authors": paper.record.get("authors", [])[:3],
@@ -448,7 +458,7 @@ class BoardService:
         if builtin and ("view", id(record)) in self._library:
             return self._library[("view", id(record))]
         doc = record["doc"]
-        out = {**boards.summary(record), "doc": doc, "papers": self.papers_for(doc, catalogue)}
+        out = {**boards.summary(record), "doc": doc, "papers": self.papers_for(doc, catalogue, record.get("kind") == "scratch")}
         if builtin:
             self._library[("view", id(record))] = out
         return out

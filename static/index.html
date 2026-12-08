@@ -1320,6 +1320,13 @@
                   <input id="list-new-name" class="form-control" name="name" maxlength="80" required
                          data-i18n-attr="placeholder:lists.new_name_placeholder" />
                 </div>
+                <div class="col-md-auto">
+                  <label for="list-new-kind" class="form-label" data-i18n="lists.kind_label"></label>
+                  <select id="list-new-kind" class="form-select" data-i18n-attr="title:lists.kind_help">
+                    <option value="list" data-i18n="lists.kind_list"></option>
+                    <option value="scratch" data-i18n="lists.kind_scratch"></option>
+                  </select>
+                </div>
                 <div class="col-md-auto d-flex gap-2">
                   <button type="submit" class="btn btn-primary" data-i18n="lists.create"></button>
                   <button id="list-new-cancel" type="button" class="btn btn-outline-secondary" data-i18n="ui.cancel"></button>
@@ -1332,6 +1339,38 @@
           <!-- The open list: adding to it, its shelf, then the board itself. -->
           <div id="list-body" class="list-fill d-flex flex-column gap-3" hidden>
             <p id="list-view-only" class="alert alert-secondary py-2 mb-0" hidden data-i18n="lists.view_only"></p>
+            <!-- A scratch list's panel (list_scratch.js): send papers, import some. -->
+            <section id="list-scratch" class="card" hidden>
+              <div class="card-body">
+                <p class="small text-body-secondary mb-2" data-i18n="lists.scratch_about"></p>
+                <div class="row g-2 align-items-end">
+                  <form id="list-scratch-form" class="col-12 col-lg-7 d-flex gap-2 align-items-end" autocomplete="off">
+                    <div class="flex-grow-1">
+                      <label for="list-scratch-urls" class="form-label small" data-i18n="lists.scratch_send_label"></label>
+                      <textarea id="list-scratch-urls" class="form-control form-control-sm" rows="2"
+                                data-i18n-attr="placeholder:lists.scratch_send_placeholder"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-outline-primary btn-sm">
+                      <i class="bi bi-cloud-download" aria-hidden="true"></i> <span data-i18n="lists.scratch_send"></span>
+                    </button>
+                  </form>
+                  <form id="list-scratch-range-form" class="col-12 col-lg-5 d-flex gap-2 align-items-end" autocomplete="off">
+                    <div class="flex-grow-1">
+                      <label for="list-scratch-range" class="form-label small" data-i18n="lists.scratch_range_label"></label>
+                      <input id="list-scratch-range" class="form-control form-control-sm" type="text"
+                             data-i18n-attr="placeholder:lists.scratch_range_placeholder" />
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">
+                      <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> <span data-i18n="lists.scratch_promote"></span>
+                    </button>
+                  </form>
+                </div>
+                <div class="d-flex align-items-center gap-2 mt-2">
+                  <span id="list-scratch-status" class="small text-body-secondary" role="status"></span>
+                  <button id="list-scratch-retry" type="button" class="btn btn-link btn-sm p-0" hidden data-i18n="lists.scratch_retry"></button>
+                </div>
+              </div>
+            </section>
             <section id="list-editing" class="card">
               <div class="card-body">
                 <div class="row g-2">
@@ -1468,6 +1507,9 @@
                   </div>
                   <div class="col-12 col-xl-auto ms-xl-auto d-flex align-items-center gap-2">
                     <span id="list-selection" class="small" hidden></span>
+                    <button id="list-promote" type="button" class="btn btn-primary btn-sm" hidden>
+                      <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> <span data-i18n="lists.scratch_promote"></span>
+                    </button>
                     <button id="list-copy-to" type="button" class="btn btn-outline-primary btn-sm" hidden>
                       <i class="bi bi-box-arrow-right" aria-hidden="true"></i> <span data-i18n="lists.copy_to"></span>
                     </button>
@@ -2740,6 +2782,7 @@
   <script src="/js/pdf_upload.js"></script>
   <script src="/js/trash.js"></script>
   <script src="/js/list_manage.js"></script>
+  <script src="/js/list_scratch.js"></script>
   <script src="/js/list_sheet.js"></script>
   <script src="/js/list_gsheet.js"></script>
   <script src="/js/keys.js"></script>

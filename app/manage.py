@@ -400,6 +400,10 @@ def open_content(store: db.Store, cfg: config.Config) -> Any:
     # results are theirs to keep.
     libraries = LibraryRegistry(cfg, Holder(cfg), store, library)
     libraries.load_all()
+    # And the scratch lists' papers (app/library/scratch.py).
+    from app.library.scratch import Scratch
+
+    libraries.scratch = Scratch(cfg, store, libraries.root / "scratch")
     content = ContentService(
         cfg.library.content_dir, cfg.library.index_path, libraries.union, store,
         cfg.config_file.parent / "modalities.yaml", lambda: cfg.library,

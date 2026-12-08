@@ -92,6 +92,9 @@ class LibraryRegistry:
         # Replaced in tests: whether an address may be used (public_host).
         self.host_ok: Callable[[str], bool] = user_library.public_host
         self._empty: LibraryService | None = None
+        # Scratch lists' papers (app/library/scratch.py), set by main: read
+        # by app/content through Union, last, and by nobody else.
+        self.scratch: Any = None
 
     # -- which library -------------------------------------------------------
 
@@ -326,8 +329,19 @@ class LibraryRegistry:
         with self._lock:
             return [self.server] + [self._entries[uid].service for uid in sorted(self._entries)]
 
+    def content_services(self) -> list[LibraryService]:
+        """services(), then the scratch store: what app/content works out."""
+        out = self.services()
+        if self.scratch is not None:
+            out.append(self.scratch.service)
+        return out
+
+    def in_a_library(self, key: str) -> bool:
+        """Whether a library someone reads holds the paper (scratch not counted)."""
+        return any(service.catalogue.get(key) is not None for service in self.services())
+
     def holding(self, key: str) -> list[LibraryService]:
-        return [service for service in self.services() if service.catalogue.get(key) is not None]
+        return [service for service in self.content_services() if service.catalogue.get(key) is not None]
 
     def publish(self, name: str, data: dict[str, Any]) -> None:
         """An event for every library's stream (a paper's results moved on:
@@ -362,13 +376,13 @@ class Union:
 
     def all(self) -> list[Paper]:
         seen: dict[str, Paper] = {}
-        for service in self.registry.services():
+        for service in self.registry.content_services():
             for paper in service.catalogue.all():
                 seen.setdefault(paper.key, paper)
         return list(seen.values())
 
     def get(self, key: str) -> Paper | None:
-        for service in self.registry.services():
+        for service in self.registry.content_services():
             paper = service.catalogue.get(key)
             if paper is not None:
                 return paper
@@ -376,14 +390,14 @@ class Union:
 
     def owner_of(self, key: str) -> LibraryService | None:
         """The library whose copy of the paper is the one used."""
-        for service in self.registry.services():
+        for service in self.registry.content_services():
             if service.catalogue.get(key) is not None:
                 return service
         return None
 
     def vanished(self) -> set[str]:
         out = self.registry.retired()
-        for service in self.registry.services():
+        for service in self.registry.content_services():
             out |= service.catalogue.vanished()
         return out
 

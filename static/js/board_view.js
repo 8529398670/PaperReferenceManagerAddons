@@ -365,8 +365,11 @@ const BoardView = {
     // One strip of coloured labels: DOI, Proxy, PDF, Figures, MD, Methods,
     // Code, Datasets, then OpenAlex and modalities (Content.labelStrip).
     const inLibrary = paper.in_library !== false;
-    const foot = [ Content.labelStrip( { key: item.key , doi: item.doi , has_pdf: paper.has_pdf } , inLibrary ? ( paper.content || null ) : undefined ) ];
-    if ( !inLibrary ) foot.push( Dom.el( "span" , { class: "badge text-bg-light border" , text: I18n.get( "lists.not_in_library" ) } ) );
+    // A scratch list's paper is worked out like a library one, so its badges show.
+    const worked = inLibrary || paper.scratch;
+    const foot = [ Content.labelStrip( { key: item.key , doi: item.doi , has_pdf: paper.has_pdf } , worked ? ( paper.content || null ) : undefined ) ];
+    if ( paper.scratch ) foot.push( Dom.el( "span" , { class: "badge text-bg-warning border" , text: I18n.get( "lists.scratch_badge" ) } ) );
+    else if ( !inLibrary ) foot.push( Dom.el( "span" , { class: "badge text-bg-light border" , text: I18n.get( "lists.not_in_library" ) } ) );
     // In the library, the title opens the Paper screen, with Prev / Next
     // stepping through this list.
     const title = paper.in_library === false
