@@ -243,6 +243,10 @@ class Catalogue:
     def all(self) -> list[Paper]:
         return list(self._papers.values())
 
+    def keys_by_zkey(self) -> dict[str, str]:
+        """Each paper's catalogue key by its library item key, trashed ones too."""
+        return {str(paper.record.get("zkey") or ""): key for key, paper in self._all.items() if paper.record.get("zkey")}
+
     def version(self) -> str:
         """The userscripts' cheap "has anything changed" token."""
         return f"{self.rev}:{len(self._titles)}:{len(self._dois)}"

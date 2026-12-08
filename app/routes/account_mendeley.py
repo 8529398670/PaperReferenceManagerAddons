@@ -84,6 +84,17 @@ class MyMendeley(Reply, kw_only=True):
     preview_ok: bool = False
     preview_error: str = ""
     preview_counts: Annotated[dict[str, int], Meta(description="The kept preview's papers by kind: new, existing, mendeley, duplicate, deleted.")] = {}
+    push: Annotated[bool, Meta(description="Whether two-way sync is switched on: changes made here go to Mendeley too. It only pushes once push_approved is true as well.")] = False
+    push_approved: Annotated[bool, Meta(description="Whether the first push was looked at and approved.")] = False
+    push_scope: Annotated[str, Meta(description='Which papers are pushed: "linked_new" (papers linked to Mendeley, plus papers added here from push_since), "linked" (only papers linked to Mendeley) or "all".')] = "linked_new"
+    push_conflicts: Annotated[str, Meta(description='A paper edited on both sides: "hold" (wait for your choice), "prma" (this server wins), "mendeley" (Mendeley wins) or "merge" (hold only the fields changed on both).')] = "hold"
+    push_deletions: Annotated[str, Meta(description='A paper trashed on one side: "both" (trash it on the other too), "never" or "to_mendeley" (a trash here goes to Mendeley\'s trash; nothing comes back).')] = "both"
+    push_since: Annotated[str, Meta(description="The time (UTC, ISO 8601) the first push was approved; papers added here from then on count as new. Empty before that.")] = ""
+    conflict_count: Annotated[int, Meta(description="How many papers wait for a choice (edited on both sides).")] = 0
+    push_preview_at: Annotated[float, Meta(description="When the last push preview started, in Unix seconds. 0: none kept.")] = 0.0
+    push_preview_ok: bool = False
+    push_preview_error: str = ""
+    push_preview_counts: Annotated[dict[str, int], Meta(description="The kept push preview's counts: pushed_new, pushed_updated, conflicts, push_held, push_failed ...")] = {}
 
 
 class MendeleyPreview(Reply, kw_only=True):
@@ -127,6 +138,67 @@ class AutoChoice(RequestType, kw_only=True):
     auto: Annotated[bool, Meta(description="Whether the account syncs by itself every hour.")]
 
 
+class TwoWayChoices(RequestType, kw_only=True):
+    scope: Annotated[Literal["linked_new", "linked", "all"], Meta(
+        description='Which papers are pushed: "linked_new" (papers linked to Mendeley, plus papers added here from the first push on), "linked" (only papers linked to Mendeley) or "all" (every paper here).',
+        extra={"error": "scope must be linked_new, linked or all"})]
+    conflicts: Annotated[Literal["hold", "prma", "mendeley", "merge"], Meta(
+        description='A paper edited on both sides: "hold" (wait for your choice), "prma" (this server wins), "mendeley" (Mendeley wins) or "merge" (hold only the fields changed on both).',
+        extra={"error": "conflicts must be hold, prma, mendeley or merge"})]
+    deletions: Annotated[Literal["both", "never", "to_mendeley"], Meta(
+        description='A paper trashed on one side: "both" (trash it on the other too), "never", or "to_mendeley" (a trash here goes to Mendeley\'s trash; nothing comes back).',
+        extra={"error": "deletions must be both, never or to_mendeley"})]
+
+
+class PushApproval(RequestType, kw_only=True):
+    unticked: Annotated[list[str], Meta(description="Keys of the papers to leave out of the first push (those the preview listed as create). At most 20000.")] = []
+
+
+class PushPreview(Reply, kw_only=True):
+    """What the first push would do, kept from the last push preview. Nothing was sent."""
+
+    api_name: ClassVar[str] = "MendeleyPushPreview"
+    at: Annotated[float, Meta(description="When the push preview started, in Unix seconds.")]
+    ok: bool
+    error: str = ""
+    seconds: Annotated[float, Meta(description="How long it took.")] = 0.0
+    approved: bool = False
+    unticked: Annotated[list[str], Meta(description="Paper keys left out of the push by hand, saved with the approval.")] = []
+    rows: Annotated[list[dict[str, Any]], Meta(description=(
+        "One per paper: key, title, authors, year, doc_id (Mendeley document id, empty if none yet); action "
+        "(create, update, held, skipped, failed, conflict or empty); fields (those pushed); notes, pdfs, "
+        "highlights, folders (how many); trash (trash, restore or empty)."))] = []
+    report: Annotated[dict[str, Any], Meta(description="The counts: pushed_new, pushed_updated, pushed_notes, pushed_files, pushed_highlights, pushed_folders, pushed_filed, trashed_there, restored_there, trashed_here, restored_here, conflicts, push_held, push_failed, push_skipped_by_you, push_errors.")] = {}
+
+
+class ConflictRow(Reply, kw_only=True):
+    api_name: ClassVar[str] = "MendeleyConflict"
+    doc_id: Annotated[str, Meta(description="The Mendeley document id.")]
+    key: Annotated[str, Meta(description="The paper's key here.")] = ""
+    title: str = ""
+    fields: Annotated[dict[str, dict[str, Any]], Meta(description="By field name: {here, there}, the two values. A value is a string, a list of strings (tags) or a list of [type, first, last] (creators).")] = {}
+    at: Annotated[float, Meta(description="When the conflict was found, in Unix seconds.")] = 0.0
+
+
+class MendeleyConflicts(Reply, kw_only=True):
+    api_name: ClassVar[str] = "MendeleyConflicts"
+    conflicts: list[ConflictRow] = []
+
+
+class ResolveChoice(RequestType, kw_only=True):
+    doc_id: Annotated[str, Meta(description="The Mendeley document id of the held paper.")]
+    choice: Annotated[dict[str, Literal["here", "there"]], Meta(
+        description='By field name: "here" keeps the value here (and sends it to Mendeley), "there" takes Mendeley\'s. A field not named keeps the value here.',
+        extra={"error": 'each choice must be "here" or "there"'})] = {}
+
+
+class ResolveReply(Reply, kw_only=True):
+    api_name: ClassVar[str] = "MendeleyResolve"
+    ok: bool
+    error: Annotated[str, Meta(description="Why it was not settled. Empty when ok.")] = ""
+    conflict_count: Annotated[int, Meta(description="How many papers still wait for a choice.")] = 0
+
+
 class ConnectReply(Reply, kw_only=True):
     api_name: ClassVar[str] = "MendeleyConnect"
     url: Annotated[str, Meta(description="Mendeley's consent page: open it in this browser tab.")]
@@ -148,6 +220,8 @@ def my_mendeley(request: Request, user_id: int) -> MyMendeley:
     counts: dict[str, int] = {}
     for row in (kept or {}).get("report", {}).get("rows") or []:
         counts[str(row.get("kind") or "")] = counts.get(str(row.get("kind") or ""), 0) + 1
+    two = account.two_way_of(store.get(account.BUCKET_MENDELEY_ACCOUNTS, user_id) or {}) if held is not None else account.TwoWay()
+    pushed = (kept or {}).get("push") or {}
     needs = held is not None and (held.tokens is None or bool(last.get("needs_connect")) or bool((kept or {}).get("needs_connect")))
     return MyMendeley(
         configured=service.app().configured, connected=held is not None, name=held.name if held else "",
@@ -159,6 +233,12 @@ def my_mendeley(request: Request, user_id: int) -> MyMendeley:
         future_since=held.choices.since if held else "",
         preview_at=float((kept or {}).get("at") or 0), preview_ok=bool((kept or {}).get("ok")),
         preview_error=str((kept or {}).get("error") or ""), preview_counts=counts,
+        push=two.push, push_approved=two.approved, push_scope=two.scope, push_conflicts=two.conflicts,
+        push_deletions=two.deletions, push_since=two.since,
+        conflict_count=len(account.conflicts(store, user_id)) if held is not None else 0,
+        push_preview_at=float(pushed.get("at") or 0), push_preview_ok=bool(pushed.get("ok")),
+        push_preview_error=str(pushed.get("error") or ""),
+        push_preview_counts={k: v for k, v in (pushed.get("report") or {}).items() if isinstance(v, int) and not isinstance(v, bool)},
     )
 
 
@@ -290,6 +370,185 @@ def auto_mendeley(request: Request, body: AutoChoice) -> MyMendeley:
     _connected(request)
     account.set_auto(get_store(request), actor.user.id, body.auto)
     return my_mendeley(request, actor.user.id)
+
+
+def _two_way(request: Request) -> account.TwoWay:
+    held = _connected(request)
+    return account.two_way_of(get_store(request).get(account.BUCKET_MENDELEY_ACCOUNTS, held.user_id) or {})
+
+
+def _kept_push(request: Request, user_id: int) -> dict[str, Any] | None:
+    kept = account.preview(get_store(request), user_id)
+    return (kept or {}).get("push") or None
+
+
+@route(
+    "POST /api/account/mendeley/two-way", summary="Save the two-way sync settings",
+    tag=TAG, access=SESSION_ONLY, errors=(400, 409),
+    description="Saves which papers are pushed to Mendeley, what happens to a paper edited on both sides and "
+    "what happens to a trashed paper. Allowed at any time; it does not switch pushing on.",
+)
+def save_two_way(request: Request, body: TwoWayChoices) -> MyMendeley:
+    actor = actor_from(request)
+    _connected(request)
+    try:
+        account.set_two_way(get_store(request), actor.user.id, scope=body.scope, conflicts=body.conflicts, deletions=body.deletions)
+    except ValueError as error:
+        raise Refused(400, str(error))
+    audit(request, KIND_AUTH, "mendeley two-way settings", {"user_id": actor.user.id, "scope": body.scope,
+                                                             "conflicts": body.conflicts, "deletions": body.deletions})
+    return my_mendeley(request, actor.user.id)
+
+
+@route(
+    "POST /api/account/mendeley/pull", summary="Pull from Mendeley now",
+    tag=TAG, access=SESSION_ONLY, errors=(409,),
+    description="Starts a sync in the background that only brings Mendeley's changes here; nothing is pushed.",
+)
+def pull_mendeley(request: Request, body: Empty) -> MyMendeley:
+    service, actor = _service(request), actor_from(request)
+    if not _connected(request).approved:
+        raise Refused(409, "look at the preview and import first")
+    service.start(actor.user.id, push=False)
+    return my_mendeley(request, actor.user.id)
+
+
+@route(
+    "POST /api/account/mendeley/push", summary="Push to Mendeley now",
+    tag=TAG, access=SESSION_ONLY, errors=(409,),
+    description="Starts a sync in the background that only sends this library's changes to Mendeley. Needs "
+    "two-way sync switched on and approved.",
+)
+def push_mendeley(request: Request, body: Empty) -> MyMendeley:
+    service, actor = _service(request), actor_from(request)
+    if not _connected(request).approved:
+        raise Refused(409, "look at the preview and import first")
+    if not _two_way(request).on:
+        raise Refused(409, "two-way sync is not on: preview the first push and approve it")
+    service.start(actor.user.id, pull=False)
+    return my_mendeley(request, actor.user.id)
+
+
+@route(
+    "POST /api/account/mendeley/push-preview", summary="Preview the first push to Mendeley",
+    tag=TAG, access=SESSION_ONLY, errors=(409,),
+    description="Starts working out, in the background, what a push would do: nothing is sent and nothing is "
+    "written. GET /api/account/mendeley says how it goes; GET /api/account/mendeley/push-preview has the result.",
+)
+def start_push_preview(request: Request, body: Empty) -> MyMendeley:
+    service, actor = _service(request), actor_from(request)
+    if not _connected(request).approved:
+        raise Refused(409, "look at the preview and import first")
+    service.start_push_preview(actor.user.id)
+    return my_mendeley(request, actor.user.id)
+
+
+@route(
+    "GET /api/account/mendeley/push-preview", summary="The kept push preview",
+    tag=TAG, access=SESSION_ONLY, errors=(404, 409),
+    description="The last push preview: each paper and what a push would do with it.",
+)
+def get_push_preview(request: Request) -> PushPreview:
+    held = _connected(request)
+    kept = _kept_push(request, held.user_id)
+    if kept is None:
+        raise Refused(404, "no push preview yet")
+    two = _two_way(request)
+    report = dict(kept.get("report") or {})
+    rows = report.pop("push_rows", [])
+    return PushPreview(
+        at=float(kept.get("at") or 0), ok=bool(kept.get("ok")), error=str(kept.get("error") or ""),
+        seconds=float(kept.get("seconds") or 0), approved=two.approved, unticked=sorted(two.unticked),
+        rows=rows, report=report,
+    )
+
+
+@route(
+    "POST /api/account/mendeley/push-approve", summary="Approve the first push",
+    tag=TAG, access=SESSION_ONLY, errors=(400, 409),
+    description="After looking at the push preview: switches two-way sync on, remembers the papers left out, "
+    "and starts a sync that pushes. Later syncs push too.",
+)
+def approve_push(request: Request, body: PushApproval) -> MyMendeley:
+    service, actor = _service(request), actor_from(request)
+    held = _connected(request)
+    if not held.approved:
+        raise Refused(409, "look at the preview and import first")
+    if len(body.unticked) > 20000:
+        raise Refused(400, "too many ids")
+    kept = _kept_push(request, actor.user.id)
+    if kept is None or not kept.get("ok"):
+        raise Refused(409, "preview the first push before approving it")
+    if service.running(actor.user.id) is not None:
+        raise Refused(409, "a preview or sync is running: wait for it to finish")
+    two = _two_way(request)
+    since = two.since or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    account.set_two_way(get_store(request), actor.user.id, push=True, approved=True, since=since,
+                        unticked=[k for k in body.unticked if k and len(k) <= 64])
+    service.start(actor.user.id)
+    audit(request, KIND_AUTH, "mendeley push approved", {"user_id": actor.user.id})
+    return my_mendeley(request, actor.user.id)
+
+
+@route(
+    "POST /api/account/mendeley/push-off", summary="Turn pushing to Mendeley off",
+    tag=TAG, access=SESSION_ONLY, errors=(409,),
+    description="Stops sending changes to Mendeley. The approval is kept: turning it on again needs no new preview.",
+)
+def push_off(request: Request, body: Empty) -> MyMendeley:
+    actor = actor_from(request)
+    _connected(request)
+    account.set_two_way(get_store(request), actor.user.id, push=False)
+    audit(request, KIND_AUTH, "mendeley push off", {"user_id": actor.user.id})
+    return my_mendeley(request, actor.user.id)
+
+
+@route(
+    "POST /api/account/mendeley/push-on", summary="Turn pushing to Mendeley back on",
+    tag=TAG, access=SESSION_ONLY, errors=(409,),
+    description="Switches pushing on again after it was approved once.",
+)
+def push_on(request: Request, body: Empty) -> MyMendeley:
+    actor = actor_from(request)
+    _connected(request)
+    if not _two_way(request).approved:
+        raise Refused(409, "preview the first push and approve it first")
+    account.set_two_way(get_store(request), actor.user.id, push=True)
+    audit(request, KIND_AUTH, "mendeley push on", {"user_id": actor.user.id})
+    return my_mendeley(request, actor.user.id)
+
+
+@route(
+    "GET /api/account/mendeley/conflicts", summary="Papers waiting for your choice",
+    tag=TAG, access=SESSION_ONLY, errors=(409,),
+    description="Papers edited both here and in Mendeley, with the two values of each field in question.",
+)
+def get_conflicts(request: Request) -> MendeleyConflicts:
+    held = _connected(request)
+    rows = [ConflictRow(doc_id=str(doc_id), key=str(row.get("key") or ""), title=str(row.get("title") or ""),
+                        fields=dict(row.get("fields") or {}), at=float(row.get("at") or 0))
+            for doc_id, row in account.conflicts(get_store(request), held.user_id).items()]
+    rows.sort(key=lambda row: (row.title.lower(), row.doc_id))
+    return MendeleyConflicts(conflicts=rows)
+
+
+@route(
+    "POST /api/account/mendeley/resolve", summary="Settle a paper edited on both sides",
+    tag=TAG, access=SESSION_ONLY, errors=(409, 424),
+    description="Says, field by field, whose value stays. Mendeley gets the fields won here; this library gets "
+    "the ones Mendeley won. ok is false with an error when it was not settled (for example Mendeley changed the "
+    "paper again: the conflict is kept, read it once more).",
+)
+def resolve_conflict(request: Request, body: ResolveChoice) -> ResolveReply:
+    service, actor = _service(request), actor_from(request)
+    _connected(request)
+    try:
+        answer = service.resolve(actor.user.id, body.doc_id, dict(body.choice))
+    except client.MendeleyError as error:
+        raise Refused(424, str(error))
+    audit(request, KIND_AUTH, "mendeley conflict resolved", {"user_id": actor.user.id, "ok": bool(answer.get("ok"))})
+    return ResolveReply(ok=bool(answer.get("ok")), error=str(answer.get("error") or ""),
+                        conflict_count=len(account.conflicts(get_store(request), actor.user.id)))
 
 
 @route(

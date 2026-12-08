@@ -24,8 +24,11 @@ from typing import Any, Callable
 from app.core.db import Store
 from app.library import ingest
 from app.library import native as native_library
+import dataclasses
+
 from app.mendeley import account, importer
 from app.mendeley.client import App, AuthError, Client, MendeleyError, Opener, Tokens, curl_opener
+from app.mendeley.push import TrashBridge, resolve
 from app.models import users
 
 
@@ -112,27 +115,52 @@ class MendeleyService:
 
         return log
 
-    def _pass(self, user_id: int, apply: bool, choices: account.Choices | None, full: bool) -> dict[str, Any]:
+    @staticmethod
+    def trash_of(target: ingest.Target, user_name: str) -> TrashBridge | None:
+        """The target library's trash, by item key."""
+        service = target.service
+        catalogue = getattr(service, "catalogue", None)
+        if catalogue is None or not hasattr(service, "trash_papers"):
+            return None
+
+        def trashed() -> set[str]:
+            keys = set(catalogue.hidden())
+            return {zkey for zkey, key in catalogue.keys_by_zkey().items() if key in keys}
+
+        def put(zkeys: list[str]) -> None:
+            by = catalogue.keys_by_zkey()
+            service.trash_papers([by[z] for z in zkeys if z in by], user_name)
+
+        def restore(zkeys: list[str]) -> None:
+            by = catalogue.keys_by_zkey()
+            service.restore_papers([by[z] for z in zkeys if z in by])
+
+        return TrashBridge(trashed, put, restore)
+
+    def _pass(self, user_id: int, apply: bool, choices: account.Choices | None, full: bool,
+              two_way: account.TwoWay | None = None, pull: bool = True, push: bool = True) -> dict[str, Any]:
         if not self.app().configured:
             raise MendeleyError("Mendeley is not set up on this server (config.yaml mendeley:)")
         target = self.target(user_id)
         assert target.native is not None
         report = importer.sync(target.native, self.store, user_id, self.client_for(user_id), self._log(user_id),
-                               apply=apply, choices=choices, full=full)
+                               apply=apply, choices=choices, full=full, two_way=two_way,
+                               trash=self.trash_of(target, "Mendeley sync"), pull=pull, push=push)
         if apply:
             target.poke()
         return report
 
-    def run(self, user_id: int, full: bool = False) -> dict[str, Any]:
+    def run(self, user_id: int, full: bool = False, pull: bool = True, push: bool = True) -> dict[str, Any]:
         """One sync, here and now, by the account's choices. full asks
         Mendeley for everything (an import after a preview), not only what
-        changed. Returns what it kept as the last sync."""
+        changed. pull False is Push now, push False Pull now (a push happens
+        only once two-way sync is on). Returns what it kept as the last sync."""
         if not self._begin(user_id, "sync"):
             return {"at": time.time(), "ok": False, "error": "a sync is already running", "report": {}}
         started = time.time()
         last: dict[str, Any]
         try:
-            report = self._pass(user_id, True, None, full)
+            report = self._pass(user_id, True, None, full, pull=pull, push=push)
             last = {"at": started, "seconds": round(time.time() - started, 1), "ok": True, "error": "", "report": report}
         except (MendeleyError, OSError) as error:
             last = {"at": started, "seconds": round(time.time() - started, 1), "ok": False,
@@ -166,12 +194,60 @@ class MendeleyService:
             account.put_preview(self.store, user_id, result)
         return result
 
-    def start(self, user_id: int, full: bool = False) -> bool:
+    def start(self, user_id: int, full: bool = False, pull: bool = True, push: bool = True) -> bool:
         """A sync in the background. False when one is running already."""
         if self.running(user_id) is not None:
             return False
-        threading.Thread(target=self.run, args=(user_id, full), name=f"mendeley-{user_id}", daemon=True).start()
+        threading.Thread(target=self.run, args=(user_id, full, pull, push), name=f"mendeley-{user_id}", daemon=True).start()
         return True
+
+    # -- two-way sync (Mendeley 3) -------------------------------------------
+
+    def preview_push(self, user_id: int) -> dict[str, Any]:
+        """What two-way sync would do now, sent nowhere and written nowhere:
+        a full pull and push as if it were on (kept as the preview's "push")."""
+        if not self._begin(user_id, "push_preview"):
+            return {"at": time.time(), "ok": False, "error": "a sync is already running", "report": {}}
+        started = time.time()
+        record = self.store.get(account.BUCKET_MENDELEY_ACCOUNTS, user_id) or {}
+        settings = dataclasses.replace(account.two_way_of(record), push=True, approved=True)
+        if not settings.since:
+            settings = dataclasses.replace(settings, since=importer._now())  # noqa: SLF001
+        result: dict[str, Any]
+        try:
+            report = self._pass(user_id, False, None, True, two_way=settings)
+            result = {"at": started, "seconds": round(time.time() - started, 1), "ok": True, "error": "", "report": report}
+        except (MendeleyError, OSError) as error:
+            result = {"at": started, "seconds": round(time.time() - started, 1), "ok": False,
+                      "error": str(error) or type(error).__name__, "needs_connect": isinstance(error, AuthError), "report": {}}
+        finally:
+            self._end(user_id)
+        if self.store.get(account.BUCKET_MENDELEY_ACCOUNTS, user_id) is not None:
+            preview = account.preview(self.store, user_id) or {}
+            preview["push"] = result
+            account.put_preview(self.store, user_id, preview)
+        return result
+
+    def start_push_preview(self, user_id: int) -> bool:
+        if self.running(user_id) is not None:
+            return False
+        threading.Thread(target=self.preview_push, args=(user_id,), name=f"mendeley-push-preview-{user_id}",
+                         daemon=True).start()
+        return True
+
+    def resolve(self, user_id: int, doc_id: str, choice: dict[str, str]) -> dict[str, Any]:
+        """A held paper settled: choice says, field by field, which side's
+        value stays ("here" or "there"; a field not named keeps here's).
+        Mendeley gets the fields here won (and anything else changed here
+        meanwhile), with If-Unmodified-Since; the library gets the ones
+        Mendeley won. Returns {ok, error}; when Mendeley changed again, the
+        conflict is read again and kept for another choice."""
+        target = self.target(user_id)
+        assert target.native is not None
+        result = resolve(target.native, self.store, user_id, self.client_for(user_id), doc_id, choice)
+        if result.get("written"):
+            target.poke()
+        return {"ok": bool(result["ok"]), "error": str(result["error"])}
 
     def start_preview(self, user_id: int) -> bool:
         """A preview in the background. False when a run is going already."""

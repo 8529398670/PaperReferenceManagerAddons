@@ -143,6 +143,109 @@ def to_zotero(doc: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+MENDELEY_TYPES = {zotero: mendeley for mendeley, zotero in TYPES.items()} | {"report": "report", "document": "generic"}
+# Mendeley's plain text fields and the Zotero field each one is.
+SIMPLE_FIELDS = (("volume", "volume"), ("issue", "issue"), ("pages", "pages"), ("publisher", "publisher"),
+                 ("city", "place"), ("edition", "edition"), ("series", "series"), ("language", "language"),
+                 ("short_title", "shortTitle"), ("institution", "institution"), ("department", "department"))
+EXTRA_IDS = (("pmid", "PMID"), ("arxiv", "arXiv"), ("pui", "PUI"), ("scopus", "Scopus"))
+
+
+def _people(creators: Any, kind: str) -> list[dict[str, str]]:
+    out = []
+    for person in creators or []:
+        if not isinstance(person, dict) or person.get("creatorType", "author") != kind:
+            continue
+        last = _text(person.get("lastName")) or _text(person.get("name"))
+        first = _text(person.get("firstName"))
+        if last or first:
+            out.append({"first_name": first, "last_name": last or first})
+    return out
+
+
+def from_zotero(data: dict[str, Any]) -> dict[str, Any]:
+    """A paper's Zotero item JSON as a Mendeley document's fields: the
+    inverse of to_zotero, for what Mendeley has a place for. Fields with no
+    place there (and any Extra line other than its identifiers) are left
+    out."""
+    import re
+
+    kind = str(data.get("itemType") or "")
+    doc: dict[str, Any] = {"type": MENDELEY_TYPES.get(kind, "generic"), "title": _text(data.get("title"))}
+    date = _text(data.get("date"))
+    iso = re.match(r"^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?", date)
+    found = iso or re.search(r"\b(\d{4})\b", date)
+    if found and int(found.group(1)) > 0:
+        doc["year"] = int(found.group(1))
+        if iso and iso.group(2) and 1 <= int(iso.group(2)) <= 12:
+            doc["month"] = int(iso.group(2))
+            if iso.group(3) and 1 <= int(iso.group(3)) <= 31:
+                doc["day"] = int(iso.group(3))
+    doc["authors"] = _people(data.get("creators"), "author")
+    editors = _people(data.get("creators"), "editor")
+    if editors:
+        doc["editors"] = editors
+    if _text(data.get("abstractNote")):
+        doc["abstract"] = _text(data.get("abstractNote"))
+    source = _text(data.get(SOURCE_FIELD.get(kind, "publicationTitle")))
+    if source:
+        doc["source"] = source
+    for name, field_name in SIMPLE_FIELDS:
+        if _text(data.get(field_name)):
+            doc[name] = _text(data.get(field_name))
+    ids: dict[str, str] = {}
+    doi = normalize_doi(data.get("DOI"))
+    if doi:
+        ids["doi"] = doi
+    for name, field_name in (("isbn", "ISBN"), ("issn", "ISSN")):
+        if _text(data.get(field_name)):
+            ids[name] = _text(data.get(field_name))
+    labels = {label.lower(): name for name, label in EXTRA_IDS}
+    for line in str(data.get("extra") or "").splitlines():
+        label, _, value = line.partition(":")
+        name = labels.get(label.strip().lower())
+        if name and value.strip():
+            ids.setdefault(name, value.strip())
+    if ids:
+        doc["identifiers"] = ids
+    if _text(data.get("url")).startswith(("http://", "https://")):
+        doc["websites"] = [_text(data.get("url"))]
+    if _text(data.get("accessDate")):
+        doc["accessed"] = _text(data.get("accessDate"))[:10]
+    tags, keywords = [], []
+    for tag in data.get("tags") or []:
+        name = _text(tag.get("tag")) if isinstance(tag, dict) else ""
+        if not name:
+            continue
+        if name == "starred" and not tag.get("type"):
+            doc["starred"] = True
+        elif tag.get("type") == 1:
+            keywords.append(name)
+        else:
+            tags.append(name)
+    if tags:
+        doc["tags"] = tags
+    if keywords:
+        doc["keywords"] = keywords
+    return doc
+
+
+def shared(data: dict[str, Any]) -> dict[str, Any]:
+    """The part of a paper both sides hold, in one comparable form: what
+    Mendeley would give back for it. Two papers with equal shared() agree
+    as far as a sync can tell. Tags compare by name, in any order."""
+    out = to_zotero(from_zotero(data))
+    out.pop("dateAdded", None)
+    out["tags"] = sorted({str(t["tag"]) for t in out.get("tags") or []})
+    out["creators"] = [[c["creatorType"], c["firstName"], c["lastName"]] for c in out.get("creators") or []]
+    return {name: value for name, value in out.items() if value not in ("", None, [])}
+
+
+def changed(now: dict[str, Any], base: dict[str, Any]) -> set[str]:
+    """The fields of two shared() forms that differ."""
+    return {name for name in set(now) | set(base) if now.get(name) != base.get(name)}
+
+
 def _note_html(text: str) -> str:
     """Mendeley notes are HTML already; plain text is kept as paragraphs."""
     text = text.strip()
@@ -206,6 +309,34 @@ def fill_paper(existing: dict[str, Any], data: dict[str, Any]) -> tuple[dict[str
     return filled, changed
 
 
+def take_fields(existing: dict[str, Any], data: dict[str, Any], names: set[str]) -> dict[str, Any]:
+    """A paper with the named shared() fields taken from Mendeley's copy
+    (to_zotero's data), each in the paper's own item type's field. A field
+    Mendeley no longer has is emptied here. The DOI of a paper that has one
+    never changes (its worked-out content is kept under it), nor does its
+    item type."""
+    out = dict(existing)
+    kind = str(existing.get("itemType") or "")
+    known = zotero_rdf.fields_of(kind)
+    for name in names:
+        if name == "itemType" or (name == "DOI" and existing.get("DOI")):
+            continue
+        if name == "tags":
+            have = {str(t.get("tag") or ""): t for t in existing.get("tags") or [] if isinstance(t, dict)}
+            out["tags"] = [have.get(t["tag"], t) for t in data.get("tags") or []]
+            continue
+        if name == "creators":
+            out["creators"] = list(data.get("creators") or [])
+            continue
+        target = (zotero_rdf.field_for(kind, name) if known else name) or name
+        value = data.get(name)
+        if value in (None, ""):
+            out.pop(target, None)
+        else:
+            out[target] = value
+    return out
+
+
 def _short_authors(creators: list[dict[str, str]]) -> str:
     names = [c.get("lastName") or c.get("firstName") or "" for c in creators if c.get("creatorType") == "author"]
     names = [n for n in names if n]
@@ -221,11 +352,22 @@ class _Run:
 
     def __init__(self, native: NativeLibrary, store: Store, user_id: int, client: Client,
                  log: Callable[[str], None], cancelled: Callable[[], bool],
-                 apply: bool = True, choices: account.Choices | None = None) -> None:
+                 apply: bool = True, choices: account.Choices | None = None,
+                 two_way: account.TwoWay | None = None) -> None:
         self.native, self.store, self.user_id, self.client = native, store, user_id, client
         self.log, self.cancelled = log, cancelled
         self.apply = apply
         self.choices = choices or account.Choices()
+        # Two-way sync's rules apply only once its first push was approved
+        # (a push preview acts as if it were).
+        self.two_way = two_way or account.TwoWay()
+        # Papers edited on both sides that wait for their user, by document id.
+        self.held = account.conflicts(store, user_id)
+        self.new_conflicts: dict[str, dict[str, Any]] = {}
+        self.resolved_conflicts: list[str] = []
+        # Which documents each folder holds (file_papers), and each file's hash.
+        self.members: dict[str, set[str]] = {}
+        self.file_hashes: dict[str, str] = {}
         self.lib = _Library(native)
         self.links = account.links(store, user_id)
         self.dois = {doi.lower(): key for doi, key in self.lib.by_doi.items()}
@@ -262,12 +404,18 @@ class _Run:
             "notes_new": 0, "notes_updated": 0, "annotations_new": 0, "files_new": 0, "files_linked": 0,
             "collections_new": 0, "filed": 0, "deleted_upstream": 0, "skipped": 0, "duplicates": 0,
             "not_added": 0, "left_alone": 0, "skipped_by_you": 0,
+            "conflicts": 0, "conflicts_resolved": 0, "here_newer": 0, "trashed_here": 0, "restored_here": 0,
+            "unfiled_here": 0,
         }
 
     # -- bookkeeping ---------------------------------------------------------
 
     def link(self, mendeley_id: str, kind: str, key: str, modified: str = "", **more: Any) -> None:
-        row = {"kind": kind, "key": key, "modified": modified, **more}
+        # What the link knew before (two-way sync's bases, trashed) stays
+        # unless it is given again.
+        before = self.links.get(mendeley_id) or {}
+        kept = before if before.get("key") == key else {}
+        row = {**kept, "kind": kind, "key": key, "modified": modified, **more}
         self.links[mendeley_id] = row
         self.new_links[mendeley_id] = row
 
@@ -298,6 +446,10 @@ class _Run:
     def flush(self) -> None:
         if not self.apply:
             self.records, self.files, self.new_links = [], {}, {}
+            self.resolved_conflicts = []
+            for doc_id, record in self.new_conflicts.items():
+                self.held[doc_id] = record
+            self.new_conflicts = {}
             return
         if self.records:
             parents = [r for r in self.records if not r[1].get("parentItem")]
@@ -309,6 +461,10 @@ class _Run:
             self.files = {}
         account.put_links(self.store, self.user_id, self.new_links)
         self.new_links = {}
+        account.put_conflicts(self.store, self.user_id, self.new_conflicts)
+        self.new_conflicts = {}
+        account.drop_conflicts(self.store, self.user_id, self.resolved_conflicts)
+        self.resolved_conflicts = []
 
     def children(self, key: str, kind: str) -> list[tuple[str, dict[str, Any]]]:
         return [(c, self.lib.items[c]) for c in self.lib.children.get(key, [])
@@ -414,6 +570,7 @@ class _Run:
         never taken out of one."""
         for folder_id, collection in keys.items():
             for doc_id in self.client.folder_documents(folder_id):
+                self.members.setdefault(folder_id, set()).add(doc_id)
                 self.folder_index[folder_id]["papers"] += 1
                 row = self.row(doc_id)
                 if row is not None:
@@ -495,6 +652,10 @@ class _Run:
         if existing is not None:
             self.report["matched_by"][how] += 1
             self.kinds[key] = kind
+            if self.two_way.on and how == "link" and "base_there" in (self.links.get(doc_id) or {}):
+                self.two_way_document(doc, doc_id, key, existing, data, row, modified)
+                self._notes_field(doc, doc_id, key, modified)
+                return
             if kind == "mendeley":
                 # A paper this import added: Mendeley's changes to it come too.
                 merged, fields = self._mendeley_wins(existing, data, key)
@@ -509,7 +670,7 @@ class _Run:
                 self.write(key, merged)
                 self.report["updated"] += 1
                 row["action"] = "fill"
-            self.link(doc_id, "document", key, modified, added=kind == "mendeley")
+            self.link(doc_id, "document", key, modified, added=kind == "mendeley", **self.bases(merged, data))
         else:
             key = _new_key(self.lib.taken)
             merged = dict(data, key=key, collections=[], dateModified=self.now)
@@ -525,8 +686,87 @@ class _Run:
             if merged.get("DOI"):
                 self.lib.by_doi.setdefault(str(merged["DOI"]), key)
                 self.dois.setdefault(str(merged["DOI"]).lower(), key)
-            self.link(doc_id, "document", key, modified, added=True)
+            self.link(doc_id, "document", key, modified, added=True, **self.bases(merged, data))
         self._notes_field(doc, doc_id, key, modified)
+
+    # -- two-way sync (Mendeley 3) -------------------------------------------
+
+    def bases(self, here: dict[str, Any], there: dict[str, Any]) -> dict[str, Any]:
+        """A document link's record of the two sides agreeing now (only
+        kept once two-way sync is on)."""
+        if not self.two_way.on:
+            return {}
+        return {"base_here": shared(here), "base_there": shared(there)}
+
+    def two_way_document(self, doc: dict[str, Any], doc_id: str, key: str, existing: dict[str, Any],
+                         data: dict[str, Any], row: dict[str, Any], modified: str) -> None:
+        """A linked document while two-way sync is on: only what changed in
+        Mendeley since the two sides last agreed comes here, and a field
+        changed on both sides goes by the conflicts setting."""
+        link = self.links.get(doc_id) or {}
+        base_here, base_there = dict(link.get("base_here") or {}), dict(link.get("base_there") or {})
+        mine, theirs = shared(existing), shared(data)
+        here, there = changed(mine, base_here), changed(theirs, base_there)
+        if doc_id in self.held:
+            # Waiting for its user: keep Mendeley's newest copy for the choice.
+            if there and str(self.held[doc_id].get("modified") or "") != modified:
+                self.hold(doc, doc_id, key, existing, data, set(self.held[doc_id].get("fields") or {}) | (here & there), modified)
+            row["action"] = "held"
+            return
+        if not there:
+            self.report["here_newer" if here else "unchanged"] += 1
+            row["action"] = "here" if here else "same"
+            self.link(doc_id, "document", key, modified)
+            return
+        overlap = {name for name in here & there if mine.get(name) != theirs.get(name)}
+        policy = self.two_way.conflicts
+        if overlap and policy == "hold":
+            self.hold(doc, doc_id, key, existing, data, overlap, modified)
+            row.update(action="held", fields=sorted(overlap))
+            return
+        held = overlap if policy == "merge" else set()
+        take = (there - overlap) | (overlap if policy == "mendeley" else set())
+        updated = take_fields(existing, data, take)
+        new_here = shared(updated)
+        for name in (here - take) | held:
+            # Still to go up (or still held): the agreed value stays as it was.
+            if name in base_here:
+                new_here[name] = base_here[name]
+            else:
+                new_here.pop(name, None)
+        new_there = dict(theirs)
+        for name in held:
+            if name in base_there:
+                new_there[name] = base_there[name]
+            else:
+                new_there.pop(name, None)
+        row["fields"] = sorted(take)
+        if same_paper(updated, existing):
+            self.report["unchanged"] += 1
+            row["action"] = "same"
+        else:
+            updated["dateModified"] = self.now
+            self.write(key, updated)
+            self.report["updated"] += 1
+            row["action"] = "update"
+        if overlap:
+            self.report["conflicts_resolved"] += 1
+        self.link(doc_id, "document", key, modified, base_here=new_here, base_there=new_there)
+        if held:
+            self.hold(doc, doc_id, key, updated, data, held, modified)
+            row["action"] = "held"
+
+    def hold(self, doc: dict[str, Any], doc_id: str, key: str, existing: dict[str, Any], data: dict[str, Any],
+             fields: set[str], modified: str) -> None:
+        """Keeps a paper edited on both sides for its user to choose."""
+        mine, theirs = shared(existing), shared(data)
+        record = {"doc_id": doc_id, "key": key, "title": str(existing.get("title") or data.get("title") or ""),
+                  "fields": {name: {"here": mine.get(name), "there": theirs.get(name)} for name in sorted(fields)},
+                  "doc": doc, "modified": modified, "at": self.now}
+        if doc_id not in self.held:
+            self.report["conflicts"] += 1
+        self.held[doc_id] = record
+        self.new_conflicts[doc_id] = record
 
     def _mendeley_wins(self, existing: dict[str, Any], data: dict[str, Any], key: str) -> tuple[dict[str, Any], list[str]]:
         data = dict(data)
@@ -558,18 +798,34 @@ class _Run:
         key = self.linked(link_id)
         if key:
             data = self.lib.items[key]
-            if _norm(str(data.get("note") or "")) != norm:
-                self.write(key, dict(data, note=html, dateModified=self.now))
-                self.report["notes_updated"] += 1
-            return
+            current = _norm(str(data.get("note") or ""))
+            base = (self.links.get(link_id) or {}).get("base")
+            if self.two_way.on and base is not None and current != norm:
+                if norm == base:
+                    return  # changed here only: the push sends it
+                if current != base and self.two_way.conflicts != "mendeley":
+                    if self.two_way.conflicts == "prma":
+                        # Here wins: Mendeley's text is the agreed one now, so the push sends ours.
+                        self.link(link_id, "note", key, modified, base=norm)
+                        return
+                    # Changed on both sides: both are kept. This note goes up
+                    # as a new one, and Mendeley's comes here as another.
+                    key = ""
+            if key:
+                if current != norm:
+                    self.write(key, dict(data, note=html, dateModified=self.now))
+                    self.report["notes_updated"] += 1
+                if base != norm:
+                    self.link(link_id, "note", key, modified, base=norm)
+                return
         for child, data in self.children(paper, "note"):
             if _norm(str(data.get("note") or "")) == norm:
-                self.link(link_id, "note", child, modified)
+                self.link(link_id, "note", child, modified, base=norm)
                 return
         key = _new_key(self.lib.taken)
         self.write(key, {"key": key, "itemType": "note", "note": html, "parentItem": paper, "tags": [],
                          "dateAdded": self.now, "dateModified": self.now})
-        self.link(link_id, "note", key, modified)
+        self.link(link_id, "note", key, modified, base=norm)
         self.report["notes_new"] += 1
         row = self.row(doc_id)
         if row is not None:
@@ -579,6 +835,8 @@ class _Run:
 
     def file(self, entry: dict[str, Any]) -> None:
         file_id, doc_id = str(entry.get("id") or ""), str(entry.get("document_id") or "")
+        if file_id and _text(entry.get("filehash")):
+            self.file_hashes[file_id] = _text(entry.get("filehash"))
         if not file_id or ("file:" + file_id) in self.links:
             return
         paper = self.paper_of(doc_id)
@@ -603,7 +861,7 @@ class _Run:
         self.files[key] = {"md5": "", "dir": "mendeley-" + (filehash or file_id.replace("-", "")[:32]),
                            "size": int(entry.get("size") or 0), "mtime": mtime, "name": name, "ok": False,
                            "fetch": f"{FETCH_SCHEME}:{self.user_id}:{file_id}", "updated": self.now}
-        self.link("file:" + file_id, "file", key, _text(entry.get("created")))
+        self.link("file:" + file_id, "file", key, _text(entry.get("created")), filehash=_text(entry.get("filehash")))
         self.report["files_new"] += 1
         row = self.row(doc_id)
         if row is not None:
@@ -649,13 +907,22 @@ class _Run:
         key = self.linked("ann:" + ann_id)
         if key:
             current = self.lib.items[key]
+            base = (self.links.get("ann:" + ann_id) or {}).get("base")
+            mine = str(current.get("annotationComment") or "")
+            if self.two_way.on and base is not None and mine != base and (
+                    text == base or self.two_way.conflicts != "mendeley"):
+                # The comment changed here (and Mendeley's did not, or here
+                # wins a tie): the push sends it.
+                data["annotationComment"] = mine
             want = dict(current, **data)
             if want != current:
                 self.write(key, dict(want, dateModified=self.now))
+            if base is None or (base != text and data["annotationComment"] == text):
+                self.link("ann:" + ann_id, "annotation", key, modified, base=text)
             return
         key = _new_key(self.lib.taken)
         self.write(key, dict(data, key=key, dateAdded=self.now, dateModified=self.now))
-        self.link("ann:" + ann_id, "annotation", key, modified)
+        self.link("ann:" + ann_id, "annotation", key, modified, base=text)
         self.report["annotations_new"] += 1
         row = self.row(doc_id)
         if row is not None:
@@ -664,14 +931,20 @@ class _Run:
 
 def sync(native: NativeLibrary, store: Store, user_id: int, client: Client,
          log: Callable[[str], None] = lambda _: None, cancelled: Callable[[], bool] = lambda: False,
-         apply: bool = True, choices: account.Choices | None = None, full: bool = False) -> dict[str, Any]:
+         apply: bool = True, choices: account.Choices | None = None, full: bool = False,
+         two_way: account.TwoWay | None = None, trash: Any = None, pull: bool = True,
+         push: bool = True) -> dict[str, Any]:
     """One sync of the user's Mendeley account into native, by the choices
     given (else the account's own). full asks Mendeley for everything rather
     than what changed since the last sync. The report:
     {papers, new, updated, unchanged, matched_by, notes_new, notes_updated,
     annotations_new, files_new, files_linked, collections_new, filed,
     deleted_upstream, skipped, duplicates, not_added, left_alone,
-    skipped_by_you, first, stopped}.
+    skipped_by_you, first, stopped}, and once two-way sync is on (two_way,
+    else the account's own settings) the push's counts too
+    (app/mendeley/push.py). pull False reads only what the push needs
+    (Push now); push False sends nothing (Pull now). trash is the library's
+    trash (push.TrashBridge), for the deletions setting.
 
     Without apply nothing is written, the cursors included, and the report
     also holds the preview: rows (one per document: what it is here and
@@ -681,13 +954,20 @@ def sync(native: NativeLibrary, store: Store, user_id: int, client: Client,
     record = store.get(account.BUCKET_MENDELEY_ACCOUNTS, user_id) or {}
     if choices is None:
         choices = account.choices_of(record)
-    run = _Run(native, store, user_id, client, log, cancelled, apply, choices)
+    if two_way is None:
+        two_way = account.two_way_of(record)
+    run = _Run(native, store, user_id, client, log, cancelled, apply, choices, two_way)
+    if two_way.on and any(r.get("kind") == "document" and "base_there" not in r for r in run.links.values()):
+        # Papers linked before two-way sync: one full read sets where the two agree.
+        full = True
     since = "" if full else str(record.get("documents_since") or "")
     ann_since = "" if full else str(record.get("annotations_since") or "")
     deleted_since = str(record.get("deleted_since") or "")
     run.report["first"] = not since
     run.report["stopped"] = False
 
+    if not pull:
+        return _push_only(run, record, trash, full, push, started)
     log("folders")
     keys = run.folders()
     log("documents")
@@ -716,12 +996,51 @@ def sync(native: NativeLibrary, store: Store, user_id: int, client: Client,
         if deleted_since and apply:
             run.report["deleted_upstream"] = sum(1 for d in client.deleted_documents(deleted_since)
                                                  if run.linked(str(d.get("id") or "")))
+        if two_way.on:
+            from app.mendeley.push import deletions_in
+
+            log("trash")
+            deletions_in(run, trash)
     run.flush()
     if apply and not run.report["stopped"]:
         cursor = stamp(started - OVERLAP_SECONDS)
         account.set_cursors(store, user_id, documents_since=cursor, annotations_since=cursor, deleted_since=cursor)
+    if push and two_way.on and not run.report["stopped"]:
+        _push(run, record, trash, full, started)
     if not apply:
         run.report["rows"] = list(run.rows.values())
         run.report["folders"] = run.folder_rows
         run.report["collections"] = run.collection_list
+    return run.report
+
+
+def _push(run: _Run, record: dict[str, Any], trash: Any, full: bool, started: float) -> None:
+    from app.mendeley.push import Push
+
+    pusher = Push(run, trash, full, str(record.get("push_last") or ""))
+    pusher.go()
+    run.report["pushed"] = True
+    if run.apply:
+        account.set_cursors(run.store, run.user_id,
+                            push_last=datetime.fromtimestamp(started - OVERLAP_SECONDS, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    else:
+        run.report["push_rows"] = list(pusher.rows.values())
+
+
+def _push_only(run: _Run, record: dict[str, Any], trash: Any, full: bool, push: bool, started: float) -> dict[str, Any]:
+    """Push now: what the push needs to know of Mendeley (which folder holds
+    which document, the files' hashes), then the push; nothing pulled."""
+    run.report["stopped"] = False
+    run.report["first"] = False
+    if push and run.two_way.on:
+        run.log("folder membership")
+        for mendeley_id, row in list(run.links.items()):
+            if row.get("kind") == "folder" and mendeley_id.startswith("folder:"):
+                folder_id = mendeley_id[len("folder:"):]
+                run.members[folder_id] = set(run.client.folder_documents(folder_id))
+        for entry in run.client.files():
+            if _text(entry.get("id")) and _text(entry.get("filehash")):
+                run.file_hashes[_text(entry["id"])] = _text(entry["filehash"])
+        _push(run, record, trash, full, started)
+    run.flush()
     return run.report

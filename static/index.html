@@ -1033,7 +1033,12 @@
              app/routes/account_mendeley.py. Opened from the Account screen's Mendeley card. -->
         <section class="view view-fill" data-view="mendeley-import" data-path="/mendeley-import" id="mendeley-import-panel" hidden>
           <h2 class="view-title visually-hidden" data-i18n="mendeley_import.heading"></h2>
-          <section class="card mb-3">
+          <ul class="nav nav-tabs" id="mi-tabs" role="tablist">
+            <li class="nav-item"><button type="button" class="nav-link active" data-mi-tab="import" data-i18n="mendeley_import.tab_import"></button></li>
+            <li class="nav-item"><button type="button" class="nav-link" data-mi-tab="push" data-i18n="mendeley_import.tab_push"></button></li>
+            <li class="nav-item"><button type="button" class="nav-link" data-mi-tab="conflicts" id="mi-tab-conflicts" data-i18n="mendeley_import.tab_conflicts"></button></li>
+          </ul>
+          <section class="card mb-3" id="mi-head-card">
             <div class="card-body">
               <p class="text-body-secondary mb-2" data-i18n="mendeley_import.help"></p>
               <p id="mi-status" class="small mb-3" role="status"></p>
@@ -1122,6 +1127,49 @@
               </div>
             </div>
             <div id="mi-table" class="table-fill"></div>
+          </section>
+          <!-- First push: what two-way sync would send, a tick per paper to create. -->
+          <section class="card mb-3" id="mp-head-card" hidden>
+            <div class="card-body">
+              <p class="text-body-secondary mb-2" data-i18n="mendeley_import.push_help"></p>
+              <p id="mp-status" class="small mb-2" role="status"></p>
+              <ul id="mp-errors" class="small text-danger mb-2" hidden></ul>
+              <div id="mp-actions" class="d-flex flex-wrap gap-2 align-items-center">
+                <span id="mp-summary" class="small text-body-secondary"></span>
+                <button id="mp-again" type="button" class="btn btn-outline-secondary ms-auto" data-i18n="mendeley_import.push_again"></button>
+                <button id="mp-approve" type="button" class="btn btn-primary" data-write data-i18n="mendeley_import.push_approve"></button>
+              </div>
+            </div>
+          </section>
+          <section class="card card-fill" id="mp-papers-card" hidden>
+            <div class="card-body py-2">
+              <div class="row g-2 align-items-center" role="search">
+                <div class="col-12 col-md-6 col-xl-4">
+                  <label for="mp-search" class="visually-hidden" data-i18n="mendeley_import.search_label"></label>
+                  <input id="mp-search" class="form-control" type="search" autocomplete="off" data-i18n-attr="placeholder:mendeley_import.push_search_placeholder" />
+                </div>
+                <div class="col-auto dropdown">
+                  <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                    <i class="bi bi-layout-three-columns" aria-hidden="true"></i> <span data-i18n="table.columns"></span>
+                  </button>
+                  <ul id="mp-columns" class="dropdown-menu data-table-menu"></ul>
+                </div>
+                <div class="col-auto d-flex gap-2">
+                  <button id="mp-select-all" type="button" class="btn btn-outline-secondary"><i class="bi bi-check2-square" aria-hidden="true"></i> <span data-i18n="mendeley_import.select_all"></span></button>
+                  <button id="mp-select-none" type="button" class="btn btn-outline-secondary"><i class="bi bi-square" aria-hidden="true"></i> <span data-i18n="mendeley_import.select_none"></span></button>
+                </div>
+                <div class="col-auto ms-auto small text-body-secondary" id="mp-count"></div>
+              </div>
+            </div>
+            <div id="mp-table" class="table-fill"></div>
+          </section>
+          <!-- Papers edited on both sides, waiting for a choice per field. -->
+          <section class="card mb-3" id="mc-card" hidden>
+            <div class="card-body">
+              <p class="text-body-secondary mb-2" data-i18n="mendeley_import.conflicts_help"></p>
+              <p id="mc-status" class="small mb-2" role="status"></p>
+              <div id="mc-list" class="d-flex flex-column gap-3"></div>
+            </div>
           </section>
         </section>
 
@@ -1865,11 +1913,54 @@
                 <input class="form-check-input" type="checkbox" role="switch" id="account-mendeley-auto" />
                 <label class="form-check-label" for="account-mendeley-auto" data-i18n="account.mendeley_auto"></label>
               </div>
+              <div id="account-mendeley-twoway" class="border-top pt-3 mb-3" hidden>
+                <h4 class="h6" data-i18n="account.mendeley_twoway_heading"></h4>
+                <p class="small text-body-secondary" data-i18n="account.mendeley_twoway_help"></p>
+                <div class="row g-2 mb-2">
+                  <div class="col-12 col-lg-4">
+                    <label for="account-mendeley-scope" class="form-label small mb-1" data-i18n="account.mendeley_scope_label"></label>
+                    <select id="account-mendeley-scope" class="form-select">
+                      <option value="linked_new" data-i18n="account.mendeley_scope_linked_new"></option>
+                      <option value="linked" data-i18n="account.mendeley_scope_linked"></option>
+                      <option value="all" data-i18n="account.mendeley_scope_all"></option>
+                    </select>
+                  </div>
+                  <div class="col-12 col-lg-4">
+                    <label for="account-mendeley-conflicts" class="form-label small mb-1" data-i18n="account.mendeley_conflicts_label"></label>
+                    <select id="account-mendeley-conflicts" class="form-select">
+                      <option value="hold" data-i18n="account.mendeley_conflicts_hold"></option>
+                      <option value="prma" data-i18n="account.mendeley_conflicts_prma"></option>
+                      <option value="mendeley" data-i18n="account.mendeley_conflicts_mendeley"></option>
+                      <option value="merge" data-i18n="account.mendeley_conflicts_merge"></option>
+                    </select>
+                  </div>
+                  <div class="col-12 col-lg-4">
+                    <label for="account-mendeley-deletions" class="form-label small mb-1" data-i18n="account.mendeley_deletions_label"></label>
+                    <select id="account-mendeley-deletions" class="form-select">
+                      <option value="both" data-i18n="account.mendeley_deletions_both"></option>
+                      <option value="never" data-i18n="account.mendeley_deletions_never"></option>
+                      <option value="to_mendeley" data-i18n="account.mendeley_deletions_to_mendeley"></option>
+                    </select>
+                  </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                  <button type="button" id="account-mendeley-twoway-save" class="btn btn-outline-secondary" data-i18n="account.mendeley_twoway_save"></button>
+                </div>
+                <p id="account-mendeley-push-status" class="small mb-2" role="status"></p>
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                  <button type="button" id="account-mendeley-push-preview" class="btn btn-outline-primary" data-i18n="account.mendeley_push_preview" hidden></button>
+                  <a href="/mendeley-import" id="account-mendeley-push-review" class="btn btn-primary" data-mendeley-tab="push" data-i18n="account.mendeley_push_review" hidden></a>
+                  <button type="button" id="account-mendeley-push-toggle" class="btn btn-outline-secondary" hidden></button>
+                  <a href="/mendeley-import" id="account-mendeley-conflicts-link" class="btn btn-link" data-mendeley-tab="conflicts" hidden></a>
+                </div>
+              </div>
               <div class="d-flex flex-wrap gap-2">
                 <button type="button" id="account-mendeley-connect" class="btn btn-primary" data-i18n="account.mendeley_connect" hidden></button>
                 <a href="/mendeley-import" id="account-mendeley-review" class="btn btn-primary" data-i18n="account.mendeley_review" hidden></a>
                 <button type="button" id="account-mendeley-preview" class="btn btn-outline-secondary" data-i18n="account.mendeley_preview" hidden></button>
                 <button type="button" id="account-mendeley-sync" class="btn btn-outline-secondary" data-i18n="account.mendeley_sync" hidden></button>
+                <button type="button" id="account-mendeley-pull" class="btn btn-outline-secondary" data-i18n="account.mendeley_pull" hidden></button>
+                <button type="button" id="account-mendeley-push" class="btn btn-outline-secondary" data-i18n="account.mendeley_push" hidden></button>
                 <button type="button" id="account-mendeley-disconnect" class="btn btn-outline-danger" data-i18n="account.mendeley_disconnect" hidden></button>
               </div>
             </div>

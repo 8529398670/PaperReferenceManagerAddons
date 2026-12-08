@@ -1422,6 +1422,47 @@
         ],
         "type": "object"
       },
+      "MendeleyConflict": {
+        "properties": {
+          "at": {
+            "description": "When the conflict was found, in Unix seconds.",
+            "type": "number"
+          },
+          "doc_id": {
+            "description": "The Mendeley document id.",
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": {
+              "type": "object"
+            },
+            "description": "By field name: {here, there}, the two values. A value is a string, a list of strings (tags) or a list of [type, first, last] (creators).",
+            "type": "object"
+          },
+          "key": {
+            "description": "The paper's key here.",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "doc_id"
+        ],
+        "type": "object"
+      },
+      "MendeleyConflicts": {
+        "properties": {
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/MendeleyConflict"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "MendeleyConnect": {
         "properties": {
           "url": {
@@ -1503,6 +1544,69 @@
         ],
         "type": "object"
       },
+      "MendeleyPushPreview": {
+        "properties": {
+          "approved": {
+            "type": "boolean"
+          },
+          "at": {
+            "description": "When the push preview started, in Unix seconds.",
+            "type": "number"
+          },
+          "error": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "report": {
+            "description": "The counts: pushed_new, pushed_updated, pushed_notes, pushed_files, pushed_highlights, pushed_folders, pushed_filed, trashed_there, restored_there, trashed_here, restored_here, conflicts, push_held, push_failed, push_skipped_by_you, push_errors.",
+            "type": "object"
+          },
+          "rows": {
+            "description": "One per paper: key, title, authors, year, doc_id (Mendeley document id, empty if none yet); action (create, update, held, skipped, failed, conflict or empty); fields (those pushed); notes, pdfs, highlights, folders (how many); trash (trash, restore or empty).",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "seconds": {
+            "description": "How long it took.",
+            "type": "number"
+          },
+          "unticked": {
+            "description": "Paper keys left out of the push by hand, saved with the approval.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "at",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "MendeleyResolve": {
+        "properties": {
+          "conflict_count": {
+            "description": "How many papers still wait for a choice.",
+            "type": "integer"
+          },
+          "error": {
+            "description": "Why it was not settled. Empty when ok.",
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      },
       "MyLibrary": {
         "properties": {
           "error": {
@@ -1575,6 +1679,10 @@
             "description": "Whether this server has a Mendeley app set up (config.yaml mendeley:). false: nothing can be connected.",
             "type": "boolean"
           },
+          "conflict_count": {
+            "description": "How many papers wait for a choice (edited on both sides).",
+            "type": "integer"
+          },
           "connected": {
             "type": "boolean"
           },
@@ -1625,6 +1733,50 @@
           },
           "preview_ok": {
             "type": "boolean"
+          },
+          "push": {
+            "description": "Whether two-way sync is switched on: changes made here go to Mendeley too. It only pushes once push_approved is true as well.",
+            "type": "boolean"
+          },
+          "push_approved": {
+            "description": "Whether the first push was looked at and approved.",
+            "type": "boolean"
+          },
+          "push_conflicts": {
+            "default": "hold",
+            "description": "A paper edited on both sides: \"hold\" (wait for your choice), \"prma\" (this server wins), \"mendeley\" (Mendeley wins) or \"merge\" (hold only the fields changed on both).",
+            "type": "string"
+          },
+          "push_deletions": {
+            "default": "both",
+            "description": "A paper trashed on one side: \"both\" (trash it on the other too), \"never\" or \"to_mendeley\" (a trash here goes to Mendeley's trash; nothing comes back).",
+            "type": "string"
+          },
+          "push_preview_at": {
+            "description": "When the last push preview started, in Unix seconds. 0: none kept.",
+            "type": "number"
+          },
+          "push_preview_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "The kept push preview's counts: pushed_new, pushed_updated, conflicts, push_held, push_failed ...",
+            "type": "object"
+          },
+          "push_preview_error": {
+            "type": "string"
+          },
+          "push_preview_ok": {
+            "type": "boolean"
+          },
+          "push_scope": {
+            "default": "linked_new",
+            "description": "Which papers are pushed: \"linked_new\" (papers linked to Mendeley, plus papers added here from push_since), \"linked\" (only papers linked to Mendeley) or \"all\".",
+            "type": "string"
+          },
+          "push_since": {
+            "description": "The time (UTC, ISO 8601) the first push was approved; papers added here from then on count as new. Empty before that.",
+            "type": "string"
           },
           "running": {
             "description": "What a sync running now is doing. Empty when none runs.",
@@ -3852,6 +4004,48 @@
         ]
       }
     },
+    "/api/account/mendeley/conflicts": {
+      "get": {
+        "description": "Papers edited both here and in Mendeley, with the two values of each field in question.",
+        "operationId": "get_api_account_mendeley_conflicts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MendeleyConflicts"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Papers waiting for your choice",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
     "/api/account/mendeley/connect": {
       "post": {
         "description": "Starts connecting: answers with Mendeley's consent page, which sends the browser back to this server's /mendeley/callback once you allow it.",
@@ -4173,6 +4367,511 @@
         ]
       }
     },
+    "/api/account/mendeley/pull": {
+      "post": {
+        "description": "Starts a sync in the background that only brings Mendeley's changes here; nothing is pushed.",
+        "operationId": "post_api_account_mendeley_pull",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMendeley"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Pull from Mendeley now",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/account/mendeley/push": {
+      "post": {
+        "description": "Starts a sync in the background that only sends this library's changes to Mendeley. Needs two-way sync switched on and approved.",
+        "operationId": "post_api_account_mendeley_push",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMendeley"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Push to Mendeley now",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/account/mendeley/push-approve": {
+      "post": {
+        "description": "After looking at the push preview: switches two-way sync on, remembers the papers left out, and starts a sync that pushes. Later syncs push too.",
+        "operationId": "post_api_account_mendeley_push_approve",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "unticked": {
+                    "description": "Keys of the papers to leave out of the first push (those the preview listed as create). At most 20000.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMendeley"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Approve the first push",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/account/mendeley/push-off": {
+      "post": {
+        "description": "Stops sending changes to Mendeley. The approval is kept: turning it on again needs no new preview.",
+        "operationId": "post_api_account_mendeley_push_off",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMendeley"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Turn pushing to Mendeley off",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/account/mendeley/push-on": {
+      "post": {
+        "description": "Switches pushing on again after it was approved once.",
+        "operationId": "post_api_account_mendeley_push_on",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMendeley"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Turn pushing to Mendeley back on",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/account/mendeley/push-preview": {
+      "get": {
+        "description": "The last push preview: each paper and what a push would do with it.",
+        "operationId": "get_api_account_mendeley_push_preview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MendeleyPushPreview"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The kept push preview",
+        "tags": [
+          "Account"
+        ]
+      },
+      "post": {
+        "description": "Starts working out, in the background, what a push would do: nothing is sent and nothing is written. GET /api/account/mendeley says how it goes; GET /api/account/mendeley/push-preview has the result.",
+        "operationId": "post_api_account_mendeley_push_preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMendeley"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Preview the first push to Mendeley",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/account/mendeley/resolve": {
+      "post": {
+        "description": "Says, field by field, whose value stays. Mendeley gets the fields won here; this library gets the ones Mendeley won. ok is false with an error when it was not settled (for example Mendeley changed the paper again: the conflict is kept, read it once more).",
+        "operationId": "post_api_account_mendeley_resolve",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "choice": {
+                    "additionalProperties": {
+                      "enum": [
+                        "here",
+                        "there"
+                      ],
+                      "type": "string"
+                    },
+                    "description": "By field name: \"here\" keeps the value here (and sends it to Mendeley), \"there\" takes Mendeley's. A field not named keeps the value here.",
+                    "type": "object"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "doc_id": {
+                    "description": "The Mendeley document id of the held paper.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "doc_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MendeleyResolve"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "424": {
+            "$ref": "#/components/responses/E424"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Settle a paper edited on both sides",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
     "/api/account/mendeley/sync": {
       "post": {
         "description": "Starts a sync in the background by your saved choices, once an import was asked for after a preview. GET /api/account/mendeley says how it goes.",
@@ -4230,6 +4929,101 @@
           }
         ],
         "summary": "Sync your Mendeley account now",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/account/mendeley/two-way": {
+      "post": {
+        "description": "Saves which papers are pushed to Mendeley, what happens to a paper edited on both sides and what happens to a trashed paper. Allowed at any time; it does not switch pushing on.",
+        "operationId": "post_api_account_mendeley_two_way",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "conflicts": {
+                    "description": "A paper edited on both sides: \"hold\" (wait for your choice), \"prma\" (this server wins), \"mendeley\" (Mendeley wins) or \"merge\" (hold only the fields changed on both).",
+                    "enum": [
+                      "hold",
+                      "prma",
+                      "mendeley",
+                      "merge"
+                    ],
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "deletions": {
+                    "description": "A paper trashed on one side: \"both\" (trash it on the other too), \"never\", or \"to_mendeley\" (a trash here goes to Mendeley's trash; nothing comes back).",
+                    "enum": [
+                      "both",
+                      "never",
+                      "to_mendeley"
+                    ],
+                    "type": "string"
+                  },
+                  "scope": {
+                    "description": "Which papers are pushed: \"linked_new\" (papers linked to Mendeley, plus papers added here from the first push on), \"linked\" (only papers linked to Mendeley) or \"all\" (every paper here).",
+                    "enum": [
+                      "linked_new",
+                      "linked",
+                      "all"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "conflicts",
+                  "deletions",
+                  "scope"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMendeley"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Save the two-way sync settings",
         "tags": [
           "Account"
         ]

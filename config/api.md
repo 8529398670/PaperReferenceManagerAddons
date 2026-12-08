@@ -67,12 +67,22 @@ An error reply is a JSON object whose `error` says what went wrong.
 | POST | [`/api/account/login-link/cancel`](#post-apiaccountlogin-linkcancel) | Stop your own login link working | browser session or API key, anyone signed in |
 | GET | [`/api/account/mendeley`](#get-apiaccountmendeley) | Your Mendeley account | browser session only, anyone signed in |
 | POST | [`/api/account/mendeley/auto`](#post-apiaccountmendeleyauto) | Hourly Mendeley sync on or off | browser session only, anyone signed in |
+| GET | [`/api/account/mendeley/conflicts`](#get-apiaccountmendeleyconflicts) | Papers waiting for your choice | browser session only, anyone signed in |
 | POST | [`/api/account/mendeley/connect`](#post-apiaccountmendeleyconnect) | Connect your Mendeley account | browser session only, anyone signed in |
 | POST | [`/api/account/mendeley/disconnect`](#post-apiaccountmendeleydisconnect) | Disconnect your Mendeley account | browser session only, anyone signed in |
 | POST | [`/api/account/mendeley/import`](#post-apiaccountmendeleyimport) | Import from Mendeley | browser session only, anyone signed in |
 | GET | [`/api/account/mendeley/preview`](#get-apiaccountmendeleypreview) | The kept Mendeley preview | browser session only, anyone signed in |
 | POST | [`/api/account/mendeley/preview`](#post-apiaccountmendeleypreview) | Preview a Mendeley import | browser session only, anyone signed in |
+| POST | [`/api/account/mendeley/pull`](#post-apiaccountmendeleypull) | Pull from Mendeley now | browser session only, anyone signed in |
+| POST | [`/api/account/mendeley/push`](#post-apiaccountmendeleypush) | Push to Mendeley now | browser session only, anyone signed in |
+| POST | [`/api/account/mendeley/push-approve`](#post-apiaccountmendeleypush-approve) | Approve the first push | browser session only, anyone signed in |
+| POST | [`/api/account/mendeley/push-off`](#post-apiaccountmendeleypush-off) | Turn pushing to Mendeley off | browser session only, anyone signed in |
+| POST | [`/api/account/mendeley/push-on`](#post-apiaccountmendeleypush-on) | Turn pushing to Mendeley back on | browser session only, anyone signed in |
+| GET | [`/api/account/mendeley/push-preview`](#get-apiaccountmendeleypush-preview) | The kept push preview | browser session only, anyone signed in |
+| POST | [`/api/account/mendeley/push-preview`](#post-apiaccountmendeleypush-preview) | Preview the first push to Mendeley | browser session only, anyone signed in |
+| POST | [`/api/account/mendeley/resolve`](#post-apiaccountmendeleyresolve) | Settle a paper edited on both sides | browser session only, anyone signed in |
 | POST | [`/api/account/mendeley/sync`](#post-apiaccountmendeleysync) | Sync your Mendeley account now | browser session only, anyone signed in |
+| POST | [`/api/account/mendeley/two-way`](#post-apiaccountmendeleytwo-way) | Save the two-way sync settings | browser session only, anyone signed in |
 | POST | [`/api/account/pin`](#post-apiaccountpin) | Set or clear your PIN | browser session only, anyone signed in |
 | POST | [`/api/account/proxy`](#post-apiaccountproxy) | Set your library proxy | browser session only, anyone signed in |
 | POST | [`/api/account/proxy/clear`](#post-apiaccountproxyclear) | Forget your library proxy | browser session only, anyone signed in |
@@ -278,6 +288,21 @@ Whether your Mendeley account syncs by itself every hour, by the choices of your
 
 [`MyMendeley`](#mymendeley).
 
+### GET /api/account/mendeley/conflicts
+
+Papers waiting for your choice
+
+Papers edited both here and in Mendeley, with the two values of each field in question.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 401, 403, 409, 429, 503 |
+
+**Reply 200**: Success
+
+[`MendeleyConflicts`](#mendeleyconflicts).
+
 ### POST /api/account/mendeley/connect
 
 Connect your Mendeley account
@@ -381,6 +406,171 @@ Starts working out, in the background, what an import would do: every Mendeley d
 
 [`MyMendeley`](#mymendeley).
 
+### POST /api/account/mendeley/pull
+
+Pull from Mendeley now
+
+Starts a sync in the background that only brings Mendeley's changes here; nothing is pushed.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`MyMendeley`](#mymendeley).
+
+### POST /api/account/mendeley/push
+
+Push to Mendeley now
+
+Starts a sync in the background that only sends this library's changes to Mendeley. Needs two-way sync switched on and approved.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`MyMendeley`](#mymendeley).
+
+### POST /api/account/mendeley/push-approve
+
+Approve the first push
+
+After looking at the push preview: switches two-way sync on, remembers the papers left out, and starts a sync that pushes. Later syncs push too.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `unticked` | array of string | no |  | Keys of the papers to leave out of the first push (those the preview listed as create). At most 20000. |
+
+**Reply 200**: Success
+
+[`MyMendeley`](#mymendeley).
+
+### POST /api/account/mendeley/push-off
+
+Turn pushing to Mendeley off
+
+Stops sending changes to Mendeley. The approval is kept: turning it on again needs no new preview.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`MyMendeley`](#mymendeley).
+
+### POST /api/account/mendeley/push-on
+
+Turn pushing to Mendeley back on
+
+Switches pushing on again after it was approved once.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`MyMendeley`](#mymendeley).
+
+### GET /api/account/mendeley/push-preview
+
+The kept push preview
+
+The last push preview: each paper and what a push would do with it.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 401, 403, 404, 409, 429, 503 |
+
+**Reply 200**: Success
+
+[`MendeleyPushPreview`](#mendeleypushpreview).
+
+### POST /api/account/mendeley/push-preview
+
+Preview the first push to Mendeley
+
+Starts working out, in the background, what a push would do: nothing is sent and nothing is written. GET /api/account/mendeley says how it goes; GET /api/account/mendeley/push-preview has the result.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`MyMendeley`](#mymendeley).
+
+### POST /api/account/mendeley/resolve
+
+Settle a paper edited on both sides
+
+Says, field by field, whose value stays. Mendeley gets the fields won here; this library gets the ones Mendeley won. ok is false with an error when it was not settled (for example Mendeley changed the paper again: the conflict is kept, read it once more).
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 409, 424, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `choice` | map of string | no |  | By field name: "here" keeps the value here (and sends it to Mendeley), "there" takes Mendeley's. A field not named keeps the value here. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `doc_id` | string | yes |  | The Mendeley document id of the held paper. |
+
+**Reply 200**: Success
+
+[`MendeleyResolve`](#mendeleyresolve).
+
 ### POST /api/account/mendeley/sync
 
 Sync your Mendeley account now
@@ -397,6 +587,30 @@ Starts a sync in the background by your saved choices, once an import was asked 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`MyMendeley`](#mymendeley).
+
+### POST /api/account/mendeley/two-way
+
+Save the two-way sync settings
+
+Saves which papers are pushed to Mendeley, what happens to a paper edited on both sides and what happens to a trashed paper. Allowed at any time; it does not switch pushing on.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `conflicts` | string | yes | one of `hold`, `prma`, `mendeley`, `merge` | A paper edited on both sides: "hold" (wait for your choice), "prma" (this server wins), "mendeley" (Mendeley wins) or "merge" (hold only the fields changed on both). |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `deletions` | string | yes | one of `both`, `never`, `to_mendeley` | A paper trashed on one side: "both" (trash it on the other too), "never", or "to_mendeley" (a trash here goes to Mendeley's trash; nothing comes back). |
+| `scope` | string | yes | one of `linked_new`, `linked`, `all` | Which papers are pushed: "linked_new" (papers linked to Mendeley, plus papers added here from the first push on), "linked" (only papers linked to Mendeley) or "all" (every paper here). |
 
 **Reply 200**: Success
 
@@ -7032,6 +7246,22 @@ One of these:
 | `unpaired_local` | integer | yes |  |  |
 | `unpaired_server` | integer | yes |  |  |
 
+### MendeleyConflict
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `at` | number | no |  | When the conflict was found, in Unix seconds. |
+| `doc_id` | string | yes |  | The Mendeley document id. |
+| `fields` | map of object | no |  | By field name: {here, there}, the two values. A value is a string, a list of strings (tags) or a list of [type, first, last] (creators). |
+| `key` | string | no |  | The paper's key here. |
+| `title` | string | no |  |  |
+
+### MendeleyConflicts
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `conflicts` | array of [`MendeleyConflict`](#mendeleyconflict) | no |  |  |
+
 ### MendeleyConnect
 
 | Field | Type | Required | Limits | Description |
@@ -7054,6 +7284,27 @@ One of these:
 | `report` | object | no |  | The preview's counts, as if every paper were wanted. |
 | `rows` | array of object | no |  | One per Mendeley document: id, title, authors, year; kind (new: not in your library; existing: already in it; mendeley: brought by an earlier import; duplicate: another copy of a paper in Mendeley; deleted: imported once, since deleted here); action (add, fill, same, duplicate, none); key and matched (the paper here); fields (those an import fills); notes, pdfs, highlights (how many it brings); folders (Mendeley folder ids). |
 | `unticked` | array of string | no |  | Mendeley document ids left out by hand, saved with the last import. |
+
+### MendeleyPushPreview
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `approved` | boolean | no |  |  |
+| `at` | number | yes |  | When the push preview started, in Unix seconds. |
+| `error` | string | no |  |  |
+| `ok` | boolean | yes |  |  |
+| `report` | object | no |  | The counts: pushed_new, pushed_updated, pushed_notes, pushed_files, pushed_highlights, pushed_folders, pushed_filed, trashed_there, restored_there, trashed_here, restored_here, conflicts, push_held, push_failed, push_skipped_by_you, push_errors. |
+| `rows` | array of object | no |  | One per paper: key, title, authors, year, doc_id (Mendeley document id, empty if none yet); action (create, update, held, skipped, failed, conflict or empty); fields (those pushed); notes, pdfs, highlights, folders (how many); trash (trash, restore or empty). |
+| `seconds` | number | no |  | How long it took. |
+| `unticked` | array of string | no |  | Paper keys left out of the push by hand, saved with the approval. |
+
+### MendeleyResolve
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `conflict_count` | integer | no |  | How many papers still wait for a choice. |
+| `error` | string | no |  | Why it was not settled. Empty when ok. |
+| `ok` | boolean | yes |  |  |
 
 ### MyLibrary
 
@@ -7078,6 +7329,7 @@ One of these:
 | `approved` | boolean | no |  | Whether an import was asked for after a preview. Until then nothing is imported. |
 | `auto` | boolean | no |  | Whether the account syncs by itself every hour (once approved). |
 | `configured` | boolean | yes |  | Whether this server has a Mendeley app set up (config.yaml mendeley:). false: nothing can be connected. |
+| `conflict_count` | integer | no |  | How many papers wait for a choice (edited on both sides). |
 | `connected` | boolean | yes |  |  |
 | `future_since` | string | no |  | For "future": the time (UTC, ISO 8601) from which papers added to Mendeley come. |
 | `last_at` | number | no |  | When the last sync started, in Unix seconds. 0: none yet. |
@@ -7091,6 +7343,16 @@ One of these:
 | `preview_counts` | map of integer | no |  | The kept preview's papers by kind: new, existing, mendeley, duplicate, deleted. |
 | `preview_error` | string | no |  |  |
 | `preview_ok` | boolean | no |  |  |
+| `push` | boolean | no |  | Whether two-way sync is switched on: changes made here go to Mendeley too. It only pushes once push_approved is true as well. |
+| `push_approved` | boolean | no |  | Whether the first push was looked at and approved. |
+| `push_conflicts` | string | no | default `hold` | A paper edited on both sides: "hold" (wait for your choice), "prma" (this server wins), "mendeley" (Mendeley wins) or "merge" (hold only the fields changed on both). |
+| `push_deletions` | string | no | default `both` | A paper trashed on one side: "both" (trash it on the other too), "never" or "to_mendeley" (a trash here goes to Mendeley's trash; nothing comes back). |
+| `push_preview_at` | number | no |  | When the last push preview started, in Unix seconds. 0: none kept. |
+| `push_preview_counts` | map of integer | no |  | The kept push preview's counts: pushed_new, pushed_updated, conflicts, push_held, push_failed ... |
+| `push_preview_error` | string | no |  |  |
+| `push_preview_ok` | boolean | no |  |  |
+| `push_scope` | string | no | default `linked_new` | Which papers are pushed: "linked_new" (papers linked to Mendeley, plus papers added here from push_since), "linked" (only papers linked to Mendeley) or "all". |
+| `push_since` | string | no |  | The time (UTC, ISO 8601) the first push was approved; papers added here from then on count as new. Empty before that. |
 | `running` | string | no |  | What a sync running now is doing. Empty when none runs. |
 | `running_kind` | string | no |  | "preview" or "sync" while one runs, else empty. |
 

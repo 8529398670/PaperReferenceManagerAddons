@@ -101,10 +101,12 @@ BUCKET_PAPER_TRASH = "paper_trash"
 # the last sync went. And which Mendeley document, folder, file or
 # annotation each library record came from, keyed "<user id>/<Mendeley id>".
 # And the last preview of an import (what it would do, nothing written),
-# keyed by user id.
+# keyed by user id. And papers edited on both sides that wait for their
+# user's choice (two-way sync), keyed "<user id>/<Mendeley document id>".
 BUCKET_MENDELEY_ACCOUNTS = "mendeley_accounts"
 BUCKET_MENDELEY_LINKS = "mendeley_links"
 BUCKET_MENDELEY_PREVIEWS = "mendeley_previews"
+BUCKET_MENDELEY_CONFLICTS = "mendeley_conflicts"
 
 BUCKETS = (
     BUCKET_USERS,
@@ -136,6 +138,7 @@ BUCKETS = (
     BUCKET_MENDELEY_ACCOUNTS,
     BUCKET_MENDELEY_LINKS,
     BUCKET_MENDELEY_PREVIEWS,
+    BUCKET_MENDELEY_CONFLICTS,
 )
 
 # How long a writer waits for another writer before giving up. Without it a

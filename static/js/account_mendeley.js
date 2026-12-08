@@ -11,6 +11,15 @@ const AccountMendeley = {
     Dom.onPress( Dom.get( "account-mendeley-connect" ) , () => this.connect() );
     Dom.onPress( Dom.get( "account-mendeley-sync" ) , () => this.sync() );
     Dom.onPress( Dom.get( "account-mendeley-preview" ) , () => this.preview() );
+    Dom.onPress( Dom.get( "account-mendeley-pull" ) , () => this.start( "pull" ) );
+    Dom.onPress( Dom.get( "account-mendeley-push" ) , () => this.start( "push" ) );
+    Dom.onPress( Dom.get( "account-mendeley-twoway-save" ) , () => this.saveTwoWay() );
+    Dom.onPress( Dom.get( "account-mendeley-push-preview" ) , () => this.pushPreview() );
+    Dom.onPress( Dom.get( "account-mendeley-push-toggle" ) , () => this.pushToggle() );
+    // A link to a tab of the import screen: that screen reads which one.
+    Dom.all( "[data-mendeley-tab]" , this.panel ).forEach( ( link ) => link.addEventListener( "click" , () => {
+      sessionStorage.setItem( "mendeley-import-tab" , link.getAttribute( "data-mendeley-tab" ) );
+    } ) );
     Dom.get( "account-mendeley-auto" ).addEventListener( "change" , ( event ) => this.auto( event.target.checked ) );
     Dom.onPress( Dom.get( "account-mendeley-disconnect" ) , () => this.disconnect() );
     this.returned();
@@ -56,6 +65,11 @@ const AccountMendeley = {
     Dom.show( Dom.get( "account-mendeley-auto-row" ) , ready && state.approved );
     Dom.get( "account-mendeley-auto" ).checked = Boolean( state.auto );
     Dom.get( "account-mendeley-sync" ).disabled = Boolean( state.running );
+    Dom.show( Dom.get( "account-mendeley-pull" ) , ready && state.approved );
+    Dom.show( Dom.get( "account-mendeley-push" ) , ready && state.approved && state.push && state.push_approved );
+    Dom.get( "account-mendeley-pull" ).disabled = Boolean( state.running );
+    Dom.get( "account-mendeley-push" ).disabled = Boolean( state.running );
+    this.twoWay( state , ready );
     Dom.get( "account-mendeley-preview" ).disabled = Boolean( state.running );
     // Before the first import, the preview is the button that matters.
     Dom.get( "account-mendeley-preview" ).classList.toggle( "btn-outline-primary" , !state.preview_at );
@@ -66,7 +80,8 @@ const AccountMendeley = {
       lines.push( I18n.get( "account.mendeley_connected" ).replace( "{name}" , () => state.name || "Mendeley" ) );
       if ( state.needs_connect ) lines.push( I18n.get( "account.mendeley_needs_connect" ) );
       else if ( state.running ) {
-        const key = state.running_kind === "preview" ? "account.mendeley_previewing" : "account.mendeley_running";
+        const key = state.running_kind === "preview" ? "account.mendeley_previewing"
+          : state.running_kind === "push_preview" ? "account.mendeley_push_previewing" : "account.mendeley_running";
         lines.push( I18n.get( key ).replace( "{step}" , () => state.running ) );
       } else if ( !state.approved ) {
         if ( state.preview_at && state.preview_ok ) {
@@ -91,6 +106,44 @@ const AccountMendeley = {
     this.report( state.connected && state.approved && state.last_ok && !state.running ? state.last_report : null );
     clearTimeout( this.timer );
     if ( state.running ) this.timer = setTimeout( () => this.load() , 2000 );
+  },
+
+  // The two-way section: shown once the import is approved.
+  twoWay( state , ready ) {
+    const shown = ready && state.approved;
+    Dom.show( Dom.get( "account-mendeley-twoway" ) , shown );
+    if ( !shown ) return;
+    // The saved values, unless one is being changed right now.
+    [ [ "scope" , state.push_scope ] , [ "conflicts" , state.push_conflicts ] , [ "deletions" , state.push_deletions ] ].forEach( ( [ name , value ] ) => {
+      const select = Dom.get( "account-mendeley-" + name );
+      if ( document.activeElement !== select ) select.value = value;
+    } );
+    const on = state.push && state.push_approved;
+    const toggle = Dom.get( "account-mendeley-push-toggle" );
+    Dom.show( toggle , state.push_approved );
+    Dom.text( toggle , I18n.get( on ? "account.mendeley_push_turn_off" : "account.mendeley_push_turn_on" ) );
+    toggle.disabled = Boolean( state.running );
+    Dom.show( Dom.get( "account-mendeley-push-preview" ) , !state.push_approved );
+    Dom.get( "account-mendeley-push-preview" ).disabled = Boolean( state.running );
+    Dom.show( Dom.get( "account-mendeley-push-review" ) , !state.push_approved && !state.running && state.push_preview_ok );
+    const link = Dom.get( "account-mendeley-conflicts-link" );
+    Dom.show( link , state.conflict_count > 0 );
+    Dom.text( link , I18n.get( "account.mendeley_conflicts_link" ).replace( "{count}" , () => String( state.conflict_count ) ) );
+    let line;
+    if ( state.running && state.running_kind === "push_preview" ) {
+      line = I18n.get( "account.mendeley_push_previewing" ).replace( "{step}" , () => state.running );
+    } else if ( on ) {
+      line = I18n.get( "account.mendeley_push_status_on" ).replace( "{since}" , () => state.push_since ? new Date( state.push_since ).toLocaleString() : "" );
+    } else if ( state.push_approved ) line = I18n.get( "account.mendeley_push_status_paused" );
+    else if ( state.push_preview_at && !state.push_preview_ok ) {
+      line = I18n.get( "account.mendeley_push_preview_failed" ).replace( "{error}" , () => state.push_preview_error );
+    } else if ( state.push_preview_at ) {
+      const counts = state.push_preview_counts || {};
+      line = I18n.get( "account.mendeley_push_preview_ready" )
+        .replace( "{created}" , () => String( counts.pushed_new || 0 ) )
+        .replace( "{updated}" , () => String( counts.pushed_updated || 0 ) );
+    } else line = I18n.get( "account.mendeley_push_status_off" );
+    Dom.text( Dom.get( "account-mendeley-push-status" ) , line );
   },
 
   report( counts ) {
@@ -131,6 +184,50 @@ const AccountMendeley = {
       // The run starts a moment after the answer.
       clearTimeout( this.timer );
       this.timer = setTimeout( () => this.load() , 1000 );
+    } catch ( error ) {
+      Dom.toast( error.message , "error" );
+    }
+  },
+
+  // Pull now or Push now.
+  async start( which ) {
+    try {
+      this.fill( await Api.post( "/api/account/mendeley/" + which , {} ) );
+      clearTimeout( this.timer );
+      this.timer = setTimeout( () => this.load() , 1000 );
+    } catch ( error ) {
+      Dom.toast( error.message , "error" );
+    }
+  },
+
+  async saveTwoWay() {
+    try {
+      this.fill( await Api.post( "/api/account/mendeley/two-way" , {
+        scope: Dom.get( "account-mendeley-scope" ).value,
+        conflicts: Dom.get( "account-mendeley-conflicts" ).value,
+        deletions: Dom.get( "account-mendeley-deletions" ).value,
+      } ) );
+      Dom.toast( I18n.get( "account.mendeley_twoway_saved" ) , "success" );
+    } catch ( error ) {
+      Dom.toast( error.message , "error" );
+    }
+  },
+
+  async pushPreview() {
+    try {
+      this.fill( await Api.post( "/api/account/mendeley/push-preview" , {} ) );
+      clearTimeout( this.timer );
+      this.timer = setTimeout( () => this.load() , 1000 );
+    } catch ( error ) {
+      Dom.toast( error.message , "error" );
+    }
+  },
+
+  async pushToggle() {
+    const on = Boolean( this.state && this.state.push && this.state.push_approved );
+    try {
+      this.fill( await Api.post( "/api/account/mendeley/" + ( on ? "push-off" : "push-on" ) , {} ) );
+      Dom.toast( I18n.get( on ? "account.mendeley_push_off_toast" : "account.mendeley_push_on_toast" ) , "success" );
     } catch ( error ) {
       Dom.toast( error.message , "error" );
     }

@@ -9,9 +9,11 @@ Every request goes through curl_cffi impersonating Chrome: the API sits
 behind a Cloudflare check that a plain client's TLS fingerprint fails. The
 opener is a parameter, so tests answer without the network.
 
-Only reads are made here, apart from the token endpoint: this is the one-way
-import (Mendeley 2). Lists come in pages of up to 500, following the Link
-header's rel="next".
+Reads (Mendeley 2) and writes (Mendeley 3, two-way sync): a change sent to
+a document carries If-Unmodified-Since, and Mendeley's 412 for a document
+edited there since is raised as Conflict, so nothing made there is
+overwritten. Lists come in pages of up to 500, following the Link header's
+rel="next".
 """
 from __future__ import annotations
 
@@ -52,6 +54,11 @@ class AuthError(MendeleyError):
     """The account's tokens no longer work: it has to be connected again."""
 
 
+class Conflict(MendeleyError):
+    """A write refused because the record changed in Mendeley since it was
+    last read (412 for If-Unmodified-Since)."""
+
+
 @dataclass(frozen=True)
 class App:
     """The OAuth app registered at dev.mendeley.com (config.yaml mendeley:)."""
@@ -85,11 +92,12 @@ class Answer:
 
 
 # opener(method, url, params, headers, data, follow_redirects, timeout) -> Answer
-Opener = Callable[[str, str, dict[str, Any] | None, dict[str, str], dict[str, str] | None, bool, float], Answer]
+# data: a form (the token endpoint), raw bytes (a JSON body or a file), or None.
+Opener = Callable[[str, str, dict[str, Any] | None, dict[str, str], dict[str, str] | bytes | None, bool, float], Answer]
 
 
 def curl_opener(method: str, url: str, params: dict[str, Any] | None, headers: dict[str, str],
-                data: dict[str, str] | None, follow_redirects: bool, timeout: float) -> Answer:
+                data: dict[str, str] | bytes | None, follow_redirects: bool, timeout: float) -> Answer:
     from curl_cffi import requests as curl
     from curl_cffi.requests.exceptions import RequestException
 
@@ -151,6 +159,20 @@ def stamp(seconds: float) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(seconds))
 
 
+def http_date(modified: str) -> str:
+    """Mendeley's last_modified (2026-07-10T10:13:42.370Z) as the HTTP date
+    If-Unmodified-Since wants, or "" when it is not a time. HTTP dates have
+    whole seconds, so the second after it is sent: an edit within the same
+    second as the last read is not caught (the next pull still sees it)."""
+    import calendar
+
+    try:
+        seconds = calendar.timegm(time.strptime(str(modified)[:19], "%Y-%m-%dT%H:%M:%S"))
+    except ValueError:
+        return ""
+    return time.strftime("%a, %d %b %Y %H:%M:%S GMT", time.gmtime(seconds + 1))
+
+
 class Client:
     """One account's view of the API. on_tokens is told of renewed tokens,
     to keep them (sealed) before anything else happens."""
@@ -168,20 +190,22 @@ class Client:
         self.on_tokens(self.tokens)
 
     def request(self, url: str, accept: str, params: dict[str, Any] | None = None, follow_redirects: bool = True,
-                timeout: float = TIMEOUT_SECONDS) -> Answer:
+                timeout: float = TIMEOUT_SECONDS, method: str = "GET", body: bytes | None = None,
+                extra: dict[str, str] | None = None) -> Answer:
         if not url.startswith("https://"):
             url = API + url
         if self.tokens.expires_at - EXPIRY_MARGIN_SECONDS < time.time():
             self._renew()
         renewed = waited = False
         while True:
-            headers = {"Authorization": f"Bearer {self.tokens.access}", "Accept": accept}
-            answer = self.opener("GET", url, params, headers, None, follow_redirects, timeout)
+            headers = {"Authorization": f"Bearer {self.tokens.access}", "Accept": accept, **(extra or {})}
+            answer = self.opener(method, url, params, headers, body, follow_redirects, timeout)
             if answer.status == 401 and not renewed:
                 renewed = True
                 self._renew()
                 continue
-            if (answer.status == 429 or answer.status >= 500) and not waited:
+            # A 5xx to a write may have been carried out: only a read is sent again.
+            if (answer.status == 429 or (answer.status >= 500 and method == "GET")) and not waited:
                 waited = True
                 try:
                     wait = min(float(answer.headers.get("retry-after") or RETRY_WAIT_SECONDS), 120.0)
@@ -193,6 +217,8 @@ class Client:
                 raise AuthError("Mendeley no longer accepts this account's sign-in: connect it again", 401)
             if answer.status == 429:
                 raise MendeleyError("Mendeley asked to slow down (429): the next sync carries on", 429)
+            if answer.status == 412:
+                raise Conflict(f"changed in Mendeley since it was read ({urllib.parse.urlparse(url).path})", 412)
             if answer.status >= 400:
                 raise MendeleyError(f"Mendeley answered {answer.status} for {urllib.parse.urlparse(url).path}", answer.status)
             return answer
@@ -253,3 +279,74 @@ class Client:
         if len(got.body) > MAX_FILE_BYTES:
             raise MendeleyError("the file is larger than 512 MB")
         return got.body
+
+    # -- what is written (Mendeley 3) ----------------------------------------
+
+    def _send(self, method: str, path: str, kind: str, body: dict[str, Any] | None = None,
+              unmodified_since: str = "") -> Any:
+        """A JSON write; the answer's body (None when there is none)."""
+        import json
+
+        extra = {"Content-Type": kind} if body is not None else {}
+        if unmodified_since and http_date(unmodified_since):
+            extra["If-Unmodified-Since"] = http_date(unmodified_since)
+        raw = json.dumps(body, separators=(",", ":")).encode() if body is not None else None
+        answer = self.request(path, kind, method=method, body=raw, extra=extra)
+        return answer.json() if answer.body else None
+
+    @staticmethod
+    def _id(value: str) -> str:
+        return urllib.parse.quote(value, safe="")
+
+    def document(self, doc_id: str) -> dict[str, Any]:
+        body = self.request(f"/documents/{self._id(doc_id)}", ACCEPT_DOCUMENT, {"view": "all"}).json()
+        return body if isinstance(body, dict) else {}
+
+    def create_document(self, fields: dict[str, Any]) -> dict[str, Any]:
+        return self._send("POST", "/documents", ACCEPT_DOCUMENT, fields) or {}
+
+    def patch_document(self, doc_id: str, fields: dict[str, Any], unmodified_since: str = "") -> dict[str, Any]:
+        """Raises Conflict when the document changed there after unmodified_since."""
+        return self._send("PATCH", f"/documents/{self._id(doc_id)}", ACCEPT_DOCUMENT, fields, unmodified_since) or {}
+
+    def trash_document(self, doc_id: str) -> None:
+        """Into Mendeley's trash, from where it can be restored."""
+        self._send("POST", f"/documents/{self._id(doc_id)}/trash", ACCEPT_DOCUMENT)
+
+    def create_folder(self, name: str, parent_id: str = "") -> dict[str, Any]:
+        fields = {"name": name, **({"parent_id": parent_id} if parent_id else {})}
+        return self._send("POST", "/folders", ACCEPT_FOLDER, fields) or {}
+
+    def patch_folder(self, folder_id: str, fields: dict[str, Any]) -> dict[str, Any]:
+        return self._send("PATCH", f"/folders/{self._id(folder_id)}", ACCEPT_FOLDER, fields) or {}
+
+    def add_to_folder(self, folder_id: str, doc_id: str) -> None:
+        self._send("POST", f"/folders/{self._id(folder_id)}/documents", ACCEPT_DOCUMENT, {"id": doc_id})
+
+    def remove_from_folder(self, folder_id: str, doc_id: str) -> None:
+        self._send("DELETE", f"/folders/{self._id(folder_id)}/documents/{self._id(doc_id)}", ACCEPT_DOCUMENT)
+
+    def upload_file(self, doc_id: str, name: str, content_type: str, body: bytes) -> dict[str, Any]:
+        """A file attached to a document; the new file's record."""
+        safe = name.replace('"', "").replace("\\", "") or "file"
+        extra = {"Content-Type": content_type or "application/octet-stream",
+                 "Content-Disposition": f'attachment; filename="{safe}"',
+                 "Link": f'<{API}/documents/{self._id(doc_id)}>; rel="document"'}
+        answer = self.request("/files", ACCEPT_FILE, method="POST", body=body, extra=extra,
+                              timeout=DOWNLOAD_TIMEOUT_SECONDS)
+        got = answer.json() if answer.body else {}
+        return got if isinstance(got, dict) else {}
+
+    def create_annotation(self, fields: dict[str, Any]) -> dict[str, Any]:
+        return self._send("POST", "/annotations", ACCEPT_ANNOTATION, fields) or {}
+
+    def patch_annotation(self, ann_id: str, fields: dict[str, Any], unmodified_since: str = "") -> dict[str, Any]:
+        return self._send("PATCH", f"/annotations/{self._id(ann_id)}", ACCEPT_ANNOTATION, fields, unmodified_since) or {}
+
+    def trashed_documents(self) -> Iterator[dict[str, Any]]:
+        """What is in the account's trash now."""
+        return self.pages("/trash", ACCEPT_DOCUMENT)
+
+    def restore_document(self, doc_id: str) -> None:
+        """Out of Mendeley's trash."""
+        self._send("POST", f"/trash/{self._id(doc_id)}/restore", ACCEPT_DOCUMENT)

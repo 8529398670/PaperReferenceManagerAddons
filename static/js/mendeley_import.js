@@ -13,6 +13,12 @@
 //
 // A paper left unticked stays left out in later syncs too, until it is ticked
 // here and imported again.
+//
+// Two more tabs belong to two-way sync (Mendeley 3): First push, what the
+// first push to Mendeley would do (GET /api/account/mendeley/push-preview),
+// a tick per paper that would be created there, approved with
+// POST /api/account/mendeley/push-approve; and Conflicts, the papers edited on
+// both sides, a choice per field (GET .../conflicts, POST .../resolve).
 const MendeleyImport = {
   rows: [],
   folders: [],
@@ -21,6 +27,11 @@ const MendeleyImport = {
   kinds: new Set(),
   loaded: false,
   kindNames: [ "new" , "existing" , "mendeley" , "duplicate" , "deleted" ],
+  tab: "import",
+  partsShown: false,
+  pushRows: [],
+  pushTicked: new Set(),
+  pushReady: false,
 
   init( me ) {
     const panel = Dom.get( "mendeley-import-panel" );
@@ -34,6 +45,20 @@ const MendeleyImport = {
     Dom.onPress( Dom.get( "mi-import" ) , () => this.submit() );
     Dom.onPress( Dom.get( "mi-again" ) , () => this.again() );
     Dom.onPress( Dom.get( "mi-start" ) , () => this.again() );
+    Dom.all( "[data-mi-tab]" ).forEach( ( button ) => button.addEventListener( "click" , () => this.setTab( button.getAttribute( "data-mi-tab" ) ) ) );
+    Dom.typed( Dom.get( "mp-search" ) , () => this.drawPush() , 200 );
+    Dom.onPress( Dom.get( "mp-select-all" ) , () => this.tickPush( true ) );
+    Dom.onPress( Dom.get( "mp-select-none" ) , () => this.tickPush( false ) );
+    Dom.onPress( Dom.get( "mp-approve" ) , () => this.approve() );
+    Dom.onPress( Dom.get( "mp-again" ) , () => this.pushAgain() );
+    this.pushTable = new DataTable( {
+      name: "mendeley-push",
+      holder: Dom.get( "mp-table" ),
+      menu: Dom.get( "mp-columns" ),
+      columns: this.pushColumns(),
+      sort: [ { col: "title" , desc: false } ],
+      rowClass: ( row ) => this.pushSelectable( row ) ? "" : "text-body-tertiary",
+    } );
     this.drawKinds();
     this.table = new DataTable( {
       name: "mendeley-import",
@@ -52,8 +77,13 @@ const MendeleyImport = {
         this.draw();
       } );
     window.addEventListener( "nav" , () => {
-      if ( Nav.current() === "mendeley-import" ) this.load();
-      else clearTimeout( this.timer );
+      if ( Nav.current() === "mendeley-import" ) {
+        // The Account screen's links name the tab they want.
+        const want = sessionStorage.getItem( "mendeley-import-tab" );
+        sessionStorage.removeItem( "mendeley-import-tab" );
+        if ( want ) this.setTab( want );
+        else this.load();
+      } else clearTimeout( this.timer );
     } );
   },
 
@@ -74,11 +104,21 @@ const MendeleyImport = {
       this.showParts( false );
       return;
     }
+    this.countConflicts( state.conflict_count );
     if ( state.running ) {
-      const key = state.running_kind === "preview" ? "mendeley_import.previewing" : "mendeley_import.syncing";
+      const key = state.running_kind === "preview" ? "mendeley_import.previewing"
+        : state.running_kind === "push_preview" ? "account.mendeley_push_previewing" : "mendeley_import.syncing";
       this.status( I18n.get( key ).replace( "{step}" , () => state.running ) );
       this.showParts( false );
       this.timer = setTimeout( () => this.load() , 2000 );
+      return;
+    }
+    if ( this.tab === "push" ) {
+      await this.loadPush( state );
+      return;
+    }
+    if ( this.tab === "conflicts" ) {
+      await this.loadConflicts();
       return;
     }
     if ( !state.preview_at ) {
@@ -123,14 +163,35 @@ const MendeleyImport = {
   },
 
   status( text ) {
-    Dom.text( Dom.get( "mi-status" ) , text );
+    const ids = { import: "mi-status" , push: "mp-status" , conflicts: "mc-status" };
+    Dom.text( Dom.get( ids[ this.tab ] ) , text );
   },
 
   showParts( shown ) {
+    this.partsShown = shown;
+    this.layout();
+    Dom.show( Dom.get( "mi-start" ) , false );
+  },
+
+  // What each tab shows. The import tab's parts come and go with showParts;
+  // the push tab's with pushReady (a preview to look at).
+  layout() {
+    const onImport = this.tab === "import";
+    const shown = this.partsShown && onImport;
+    Dom.show( Dom.get( "mi-head-card" ) , onImport );
     [ "mi-controls" , "mi-folders-card" , "mi-papers-card" ].forEach( ( id ) => Dom.show( Dom.get( id ) , shown ) );
     // With no papers coming, folders have nothing to file.
     Dom.show( Dom.get( "mi-folders-card" ) , shown && this.folders.length > 0 && this.mode !== "none" );
-    Dom.show( Dom.get( "mi-start" ) , false );
+    Dom.show( Dom.get( "mp-head-card" ) , this.tab === "push" );
+    Dom.show( Dom.get( "mp-papers-card" ) , this.tab === "push" && this.pushReady );
+    Dom.show( Dom.get( "mc-card" ) , this.tab === "conflicts" );
+  },
+
+  setTab( name ) {
+    this.tab = [ "import" , "push" , "conflicts" ].includes( name ) ? name : "import";
+    Dom.all( "[data-mi-tab]" ).forEach( ( button ) => button.classList.toggle( "active" , button.getAttribute( "data-mi-tab" ) === this.tab ) );
+    this.layout();
+    this.load();
   },
 
   async again() {
@@ -371,6 +432,276 @@ const MendeleyImport = {
 
   folderText( row ) {
     return ( row.folders || [] ).map( ( id ) => this.folderNames.get( id ) || "" ).filter( Boolean ).join( ", " );
+  },
+
+  // -- first push -----------------------------------------------------------
+
+  async loadPush( state ) {
+    this.pushReady = false;
+    Dom.show( Dom.get( "mp-actions" ) , true );
+    Dom.show( Dom.get( "mp-errors" ) , false );
+    Dom.show( Dom.get( "mp-approve" ) , false );
+    Dom.text( Dom.get( "mp-summary" ) , "" );
+    const again = Dom.get( "mp-again" );
+    again.classList.remove( "ms-auto" );
+    Dom.text( again , I18n.get( state.push_preview_at ? "mendeley_import.push_again" : "mendeley_import.push_start" ) );
+    if ( !state.approved ) {
+      this.status( I18n.get( "mendeley_import.no_preview" ) );
+      Dom.show( Dom.get( "mp-actions" ) , false );
+      this.layout();
+      return;
+    }
+    if ( !state.push_preview_at ) {
+      this.status( I18n.get( "mendeley_import.push_none" ) );
+      this.layout();
+      return;
+    }
+    if ( !state.push_preview_ok ) {
+      this.status( I18n.get( "mendeley_import.push_failed" ).replace( "{error}" , () => state.push_preview_error ) );
+      this.layout();
+      return;
+    }
+    let preview;
+    try {
+      preview = await Api.request( "/api/account/mendeley/push-preview" );
+    } catch ( error ) {
+      this.status( error.message );
+      this.layout();
+      return;
+    }
+    this.takePush( preview );
+  },
+
+  takePush( preview ) {
+    this.pushPreview = preview;
+    this.pushRows = preview.rows || [];
+    const left = new Set( preview.unticked || [] );
+    this.pushTicked = new Set( this.pushRows.filter( ( row ) => this.pushSelectable( row ) && !left.has( this.pushId( row ) ) ).map( ( row ) => this.pushId( row ) ) );
+    this.pushReady = true;
+    this.status( I18n.get( "mendeley_import.push_from" ).replace( "{when}" , () => Dom.ago( new Date( preview.at * 1000 ) ) ) );
+    const errors = Dom.get( "mp-errors" );
+    Dom.clear( errors );
+    ( ( preview.report || {} ).push_errors || [] ).forEach( ( text ) => errors.appendChild( Dom.el( "li" , { text: text } ) ) );
+    Dom.show( errors , errors.children.length > 0 );
+    Dom.show( Dom.get( "mp-approve" ) , true );
+    Dom.get( "mp-again" ).classList.add( "ms-auto" );
+    this.layout();
+    this.drawPush();
+  },
+
+  pushId( row ) {
+    return row.key || row.doc_id || "";
+  },
+
+  // Only a paper that would be created in Mendeley can be left out.
+  pushSelectable( row ) {
+    return row.action === "create" && Boolean( row.key );
+  },
+
+  pushShown() {
+    const words = Dom.get( "mp-search" ).value.trim().toLowerCase().split( /\s+/ ).filter( Boolean );
+    if ( !words.length ) return this.pushRows;
+    return this.pushRows.filter( ( row ) => {
+      const text = [ row.title , row.authors , row.year ].join( " " ).toLowerCase();
+      return words.every( ( word ) => text.includes( word ) );
+    } );
+  },
+
+  drawPush() {
+    if ( !this.pushReady ) return;
+    const shown = this.pushShown();
+    this.pushTable.rows( shown , false );
+    this.pushShownCount = shown.length;
+    this.summarizePush();
+  },
+
+  summarizePush() {
+    const selectable = this.pushRows.filter( ( row ) => this.pushSelectable( row ) ).length;
+    Dom.text( Dom.get( "mp-count" ) , I18n.get( "mendeley_import.push_count" )
+      .replace( "{ticked}" , () => this.pushTicked.size.toLocaleString() )
+      .replace( "{selectable}" , () => selectable.toLocaleString() )
+      .replace( "{shown}" , () => ( this.pushShownCount || 0 ).toLocaleString() )
+      .replace( "{total}" , () => this.pushRows.length.toLocaleString() ) );
+    const report = ( this.pushPreview || {} ).report || {};
+    const update = this.pushRows.filter( ( row ) => row.action === "update" ).length;
+    const trash = this.pushRows.filter( ( row ) => row.trash ).length;
+    Dom.text( Dom.get( "mp-summary" ) , I18n.get( "mendeley_import.push_summary" )
+      .replace( "{create}" , () => this.pushTicked.size.toLocaleString() )
+      .replace( "{update}" , () => update.toLocaleString() )
+      .replace( "{held}" , () => ( report.push_held || 0 ).toLocaleString() )
+      .replace( "{conflicts}" , () => ( report.conflicts || 0 ).toLocaleString() )
+      .replace( "{trash}" , () => trash.toLocaleString() ) );
+  },
+
+  tickPush( on ) {
+    this.pushShown().forEach( ( row ) => {
+      if ( !this.pushSelectable( row ) ) return;
+      if ( on ) this.pushTicked.add( this.pushId( row ) );
+      else this.pushTicked.delete( this.pushId( row ) );
+    } );
+    this.drawPush();
+  },
+
+  pushColumns() {
+    const count = ( id , label , field , width ) => ( { id: id , label: label , sort: true , align: "end" , width: width ,
+      value: ( row ) => ( row[ field ] || 0 ) || null , cell: ( row ) => row[ field ] || "" } );
+    return [
+      { id: "tick" , text: "" , width: 2.5 , lock: true , cell: ( row ) => this.pushTickCell( row ) ,
+        sort: true , value: ( row ) => this.pushTicked.has( this.pushId( row ) ) ? 0 : this.pushSelectable( row ) ? 1 : 2 },
+      { id: "title" , label: "mendeley_import.col_title" , sort: true , flex: true , lock: true , width: 18 ,
+        value: ( row ) => ( row.title || "" ).toLowerCase() , cell: ( row ) => row.title },
+      { id: "authors" , label: "mendeley_import.col_authors" , sort: true , width: 10 , value: ( row ) => ( row.authors || "" ).toLowerCase() , cell: ( row ) => row.authors },
+      { id: "year" , label: "table.col_year" , sort: true , align: "end" , width: 4.5 , value: ( row ) => row.year || null , cell: ( row ) => row.year },
+      { id: "action" , label: "mendeley_import.col_action" , sort: true , width: 9 , value: ( row ) => row.action || "" , cell: ( row ) => this.actionCell( row ) },
+      { id: "fields" , label: "mendeley_import.col_fields" , sort: true , width: 12 , cellClass: "small" ,
+        value: ( row ) => ( row.fields || [] ).join( ", " ).toLowerCase() , cell: ( row ) => ( row.fields || [] ).join( ", " ) },
+      count( "notes" , "mendeley_import.col_notes" , "notes" , 4.5 ),
+      count( "pdfs" , "mendeley_import.col_pdfs" , "pdfs" , 4.5 ),
+      count( "highlights" , "mendeley_import.col_highlights" , "highlights" , 5.5 ),
+      count( "folders" , "mendeley_import.col_folders" , "folders" , 5 ),
+      { id: "trash" , label: "mendeley_import.col_trash" , sort: true , width: 8 , value: ( row ) => row.trash || "" ,
+        cell: ( row ) => row.trash ? I18n.get( "mendeley_import.trash_" + row.trash ) : "" },
+    ];
+  },
+
+  actionCell( row ) {
+    const tones = { create: "success" , update: "info" , held: "warning" , conflict: "warning" , failed: "danger" , skipped: "secondary" };
+    return Dom.badge( I18n.get( "mendeley_import.action_" + ( row.action || "none" ) ) , tones[ row.action ] || "light" );
+  },
+
+  pushTickCell( row ) {
+    if ( !this.pushSelectable( row ) ) return null;
+    const id = this.pushId( row );
+    const box = Dom.el( "input" , { class: "form-check-input" , attrs: { type: "checkbox" , "aria-label": I18n.get( "mendeley_import.push_tick_label" ).replace( "{title}" , () => row.title ) } } );
+    box.checked = this.pushTicked.has( id );
+    box.addEventListener( "change" , () => {
+      if ( box.checked ) this.pushTicked.add( id );
+      else this.pushTicked.delete( id );
+      this.summarizePush();
+    } );
+    return box;
+  },
+
+  async pushAgain() {
+    try {
+      await Api.post( "/api/account/mendeley/push-preview" , {} );
+    } catch ( error ) {
+      Dom.toast( error.message , "error" );
+      return;
+    }
+    this.pushReady = false;
+    this.layout();
+    this.timer = setTimeout( () => this.load() , 800 );
+  },
+
+  async approve() {
+    const unticked = this.pushRows.filter( ( row ) => this.pushSelectable( row ) && !this.pushTicked.has( this.pushId( row ) ) ).map( ( row ) => this.pushId( row ) );
+    const question = I18n.get( "mendeley_import.push_confirm" ).replace( "{summary}" , () => Dom.get( "mp-summary" ).textContent );
+    if ( !await Dom.confirm( question ) ) return;
+    try {
+      await Api.post( "/api/account/mendeley/push-approve" , { unticked: unticked } );
+    } catch ( error ) {
+      Dom.toast( error.message , "error" );
+      return;
+    }
+    Dom.toast( I18n.get( "mendeley_import.push_started" ) , "success" );
+    Nav.go( "/account/mendeley" );
+  },
+
+  // -- conflicts ------------------------------------------------------------
+
+  countConflicts( count ) {
+    const n = Number( count || 0 );
+    Dom.text( Dom.get( "mi-tab-conflicts" ) , n > 0
+      ? I18n.get( "mendeley_import.tab_conflicts_count" ).replace( "{count}" , () => String( n ) )
+      : I18n.get( "mendeley_import.tab_conflicts" ) );
+  },
+
+  async loadConflicts( failed ) {
+    let answer;
+    try {
+      answer = await Api.request( "/api/account/mendeley/conflicts" );
+    } catch ( error ) {
+      this.status( error.message );
+      return;
+    }
+    const list = answer.conflicts || [];
+    this.countConflicts( list.length );
+    this.status( list.length ? "" : I18n.get( "mendeley_import.conflicts_none" ) );
+    const holder = Dom.get( "mc-list" );
+    Dom.clear( holder );
+    list.forEach( ( held ) => holder.appendChild( this.conflictCard( held , failed && failed.docId === held.doc_id ? failed.text : "" ) ) );
+  },
+
+  conflictCard( held , error ) {
+    const radios = [];
+    const rows = Object.entries( held.fields || {} ).map( ( [ name , values ] ) => {
+      const group = "mc-" + held.doc_id + "-" + name;
+      const pick = ( side ) => {
+        const id = group + "-" + side;
+        const input = Dom.el( "input" , { class: "form-check-input" , attrs: { type: "radio" , name: group , id: id , value: side , "data-field": name } } );
+        input.checked = side === "here";
+        radios.push( input );
+        return input;
+      };
+      const cell = ( side , value ) => {
+        const input = pick( side );
+        return Dom.el( "td" , { children: [ Dom.el( "div" , { class: "form-check" , children: [ input ,
+          Dom.el( "label" , { class: "form-check-label" , attrs: { for: input.id } , children: [ this.valueNode( value ) ] } ) ] } ) ] } );
+      };
+      return Dom.el( "tr" , { children: [ Dom.el( "th" , { class: "fw-normal" , attrs: { scope: "row" } , text: name } ) ,
+        cell( "here" , values.here ) , cell( "there" , values.there ) ] } );
+    } );
+    const choose = ( side ) => {
+      const choice = {};
+      radios.forEach( ( input ) => {
+        if ( side ) input.checked = input.value === side;
+        if ( input.checked ) choice[ input.getAttribute( "data-field" ) ] = input.value;
+      } );
+      return this.resolve( held.doc_id , choice );
+    };
+    const head = Dom.el( "tr" , { children: [
+      Dom.el( "th" , { attrs: { scope: "col" } , text: I18n.get( "mendeley_import.conflicts_field" ) } ),
+      Dom.el( "th" , { attrs: { scope: "col" } , text: I18n.get( "mendeley_import.conflicts_here" ) } ),
+      Dom.el( "th" , { attrs: { scope: "col" } , text: I18n.get( "mendeley_import.conflicts_there" ) } ),
+    ] } );
+    const message = Dom.el( "p" , { class: "small text-danger mb-2" , attrs: { role: "alert" } , text: error } );
+    message.hidden = !error;
+    return Dom.el( "div" , { class: "card" , children: [ Dom.el( "div" , { class: "card-body" , children: [
+      Dom.el( "h3" , { class: "h6 card-title" , text: held.title || held.key } ),
+      Dom.el( "div" , { class: "table-responsive" , children: [ Dom.el( "table" , { class: "table table-sm align-top mb-2" , children: [
+        Dom.el( "thead" , { children: [ head ] } ), Dom.el( "tbody" , { children: rows } ) ] } ) ] } ),
+      message,
+      Dom.el( "div" , { class: "d-flex flex-wrap gap-2" , children: [
+        Dom.el( "button" , { class: "btn btn-outline-secondary" , text: I18n.get( "mendeley_import.conflicts_keep_here" ) , attrs: { type: "button" } , on: { click: () => choose( "here" ) } } ),
+        Dom.el( "button" , { class: "btn btn-outline-secondary" , text: I18n.get( "mendeley_import.conflicts_keep_there" ) , attrs: { type: "button" } , on: { click: () => choose( "there" ) } } ),
+        Dom.el( "button" , { class: "btn btn-primary" , text: I18n.get( "mendeley_import.conflicts_apply" ) , attrs: { type: "button" } , on: { click: () => choose( "" ) } } ),
+      ] } ),
+    ] } ) ] } );
+  },
+
+  async resolve( docId , choice ) {
+    let answer;
+    try {
+      answer = await Api.post( "/api/account/mendeley/resolve" , { doc_id: docId , choice: choice } );
+    } catch ( error ) {
+      Dom.toast( error.message , "error" );
+      return;
+    }
+    if ( answer.ok ) Dom.toast( I18n.get( "mendeley_import.conflicts_applied" ) , "success" );
+    await this.loadConflicts( answer.ok ? null : { docId: docId , text: I18n.get( "mendeley_import.conflicts_error" ).replace( "{error}" , () => answer.error ) } );
+  },
+
+  // A field's value as a reader would write it: a string as it is, tags
+  // joined, creators ([type, first, last]) one a line.
+  valueNode( value ) {
+    const empty = () => Dom.el( "span" , { class: "text-body-secondary fst-italic" , text: I18n.get( "mendeley_import.value_empty" ) } );
+    if ( value == null || value === "" || ( Array.isArray( value ) && !value.length ) ) return empty();
+    if ( !Array.isArray( value ) ) return Dom.el( "span" , { text: typeof value === "object" ? JSON.stringify( value ) : String( value ) } );
+    if ( value.every( ( item ) => Array.isArray( item ) ) ) {
+      return Dom.el( "div" , { children: value.map( ( item ) => Dom.el( "div" , { text: item.slice( 1 ).filter( Boolean ).join( " " ) } ) ) } );
+    }
+    return Dom.el( "span" , { text: value.map( ( item ) => typeof item === "object" ? JSON.stringify( item ) : String( item ) ).join( ", " ) } );
   },
 
   // -- importing ------------------------------------------------------------
