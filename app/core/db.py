@@ -100,8 +100,11 @@ BUCKET_PAPER_TRASH = "paper_trash"
 # user id: its OAuth tokens (sealed), where the last poll stopped, and how
 # the last sync went. And which Mendeley document, folder, file or
 # annotation each library record came from, keyed "<user id>/<Mendeley id>".
+# And the last preview of an import (what it would do, nothing written),
+# keyed by user id.
 BUCKET_MENDELEY_ACCOUNTS = "mendeley_accounts"
 BUCKET_MENDELEY_LINKS = "mendeley_links"
+BUCKET_MENDELEY_PREVIEWS = "mendeley_previews"
 
 BUCKETS = (
     BUCKET_USERS,
@@ -132,6 +135,7 @@ BUCKETS = (
     BUCKET_PAPER_TRASH,
     BUCKET_MENDELEY_ACCOUNTS,
     BUCKET_MENDELEY_LINKS,
+    BUCKET_MENDELEY_PREVIEWS,
 )
 
 # How long a writer waits for another writer before giving up. Without it a

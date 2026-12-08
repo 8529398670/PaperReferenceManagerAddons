@@ -66,8 +66,12 @@ An error reply is a JSON object whose `error` says what went wrong.
 | POST | [`/api/account/login-link`](#post-apiaccountlogin-link) | A login link for yourself | browser session or API key, anyone signed in |
 | POST | [`/api/account/login-link/cancel`](#post-apiaccountlogin-linkcancel) | Stop your own login link working | browser session or API key, anyone signed in |
 | GET | [`/api/account/mendeley`](#get-apiaccountmendeley) | Your Mendeley account | browser session only, anyone signed in |
+| POST | [`/api/account/mendeley/auto`](#post-apiaccountmendeleyauto) | Hourly Mendeley sync on or off | browser session only, anyone signed in |
 | POST | [`/api/account/mendeley/connect`](#post-apiaccountmendeleyconnect) | Connect your Mendeley account | browser session only, anyone signed in |
 | POST | [`/api/account/mendeley/disconnect`](#post-apiaccountmendeleydisconnect) | Disconnect your Mendeley account | browser session only, anyone signed in |
+| POST | [`/api/account/mendeley/import`](#post-apiaccountmendeleyimport) | Import from Mendeley | browser session only, anyone signed in |
+| GET | [`/api/account/mendeley/preview`](#get-apiaccountmendeleypreview) | The kept Mendeley preview | browser session only, anyone signed in |
+| POST | [`/api/account/mendeley/preview`](#post-apiaccountmendeleypreview) | Preview a Mendeley import | browser session only, anyone signed in |
 | POST | [`/api/account/mendeley/sync`](#post-apiaccountmendeleysync) | Sync your Mendeley account now | browser session only, anyone signed in |
 | POST | [`/api/account/pin`](#post-apiaccountpin) | Set or clear your PIN | browser session only, anyone signed in |
 | POST | [`/api/account/proxy`](#post-apiaccountproxy) | Set your library proxy | browser session only, anyone signed in |
@@ -252,6 +256,28 @@ Whether a Mendeley account is connected, and how its last sync went.
 
 [`MyMendeley`](#mymendeley).
 
+### POST /api/account/mendeley/auto
+
+Hourly Mendeley sync on or off
+
+Whether your Mendeley account syncs by itself every hour, by the choices of your last import.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `auto` | boolean | yes |  | Whether the account syncs by itself every hour. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`MyMendeley`](#mymendeley).
+
 ### POST /api/account/mendeley/connect
 
 Connect your Mendeley account
@@ -294,11 +320,72 @@ Forgets the account's sign-in. The papers it brought stay in your library. To wi
 
 [`MyMendeley`](#mymendeley).
 
+### POST /api/account/mendeley/import
+
+Import from Mendeley
+
+Saves your choices (which papers, the folders, the papers left out, hourly or not) and starts an import of everything they allow, in the background. Later syncs keep to the same choices.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `auto` | boolean | no | default `true` | Sync by itself every hour after this, by these choices. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `folders` | map of string | no |  | Mendeley folder id -> a collection key, "new" or "skip". A folder not named: where it went before, else the collection at the same path, else a new one. |
+| `papers` | string | yes | one of `all`, `have`, `missing` | "all": add papers and fill the ones you have; "have": only fill the ones you have; "missing": only add the ones you do not have. |
+| `unticked` | array of string | no |  | Mendeley document ids to leave out, now and in later syncs. At most 20000. |
+
+**Reply 200**: Success
+
+[`MyMendeley`](#mymendeley).
+
+### GET /api/account/mendeley/preview
+
+The kept Mendeley preview
+
+The last preview: each document and folder and what an import would do with it, your saved choices, and your collections to choose from.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 401, 403, 404, 409, 429, 503 |
+
+**Reply 200**: Success
+
+[`MendeleyPreview`](#mendeleypreview).
+
+### POST /api/account/mendeley/preview
+
+Preview a Mendeley import
+
+Starts working out, in the background, what an import would do: every Mendeley document and folder, and what each would become here. Nothing is written. GET /api/account/mendeley says how it goes; GET /api/account/mendeley/preview has the result.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`MyMendeley`](#mymendeley).
+
 ### POST /api/account/mendeley/sync
 
 Sync your Mendeley account now
 
-Starts a sync in the background (one runs every hour anyway). GET /api/account/mendeley says how it goes.
+Starts a sync in the background by your saved choices, once an import was asked for after a preview. GET /api/account/mendeley says how it goes.
 
 |  |  |
 |---|---|
@@ -6951,6 +7038,22 @@ One of these:
 |---|---|---|---|---|
 | `url` | string | yes |  | Mendeley's consent page: open it in this browser tab. |
 
+### MendeleyPreview
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `approved` | boolean | no |  |  |
+| `at` | number | yes |  | When the preview started, in Unix seconds. |
+| `auto` | boolean | no |  |  |
+| `collections` | array of map of string | no |  | Your library's collections to choose from: key, path. |
+| `error` | string | no |  |  |
+| `folders` | array of object | no |  | Mendeley's folders, parents before children: id, name, parent (a folder id or empty), papers, choice (the saved one: a collection key, "new", "skip", or empty) and suggested (what an empty choice does: a collection key or "new"). |
+| `ok` | boolean | yes |  |  |
+| `papers` | string | no | default `all` | The account's saved choice of papers: all, have or missing. |
+| `report` | object | no |  | The preview's counts, as if every paper were wanted. |
+| `rows` | array of object | no |  | One per Mendeley document: id, title, authors, year; kind (new: not in your library; existing: already in it; mendeley: brought by an earlier import; duplicate: another copy of a paper in Mendeley; deleted: imported once, since deleted here); action (add, fill, same, duplicate, none); key and matched (the paper here); fields (those an import fills); notes, pdfs, highlights (how many it brings); folders (Mendeley folder ids). |
+| `unticked` | array of string | no |  | Mendeley document ids left out by hand, saved with the last import. |
+
 ### MyLibrary
 
 | Field | Type | Required | Limits | Description |
@@ -6971,15 +7074,23 @@ One of these:
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `approved` | boolean | no |  | Whether an import was asked for after a preview. Until then nothing is imported. |
+| `auto` | boolean | no |  | Whether the account syncs by itself every hour (once approved). |
 | `configured` | boolean | yes |  | Whether this server has a Mendeley app set up (config.yaml mendeley:). false: nothing can be connected. |
 | `connected` | boolean | yes |  |  |
 | `last_at` | number | no |  | When the last sync started, in Unix seconds. 0: none yet. |
 | `last_error` | string | no |  |  |
 | `last_ok` | boolean | no |  |  |
-| `last_report` | object | no |  | The last sync's counts: papers, new, updated, unchanged, notes_new, files_new, annotations_new, collections_new, deleted_upstream ... |
+| `last_report` | object | no |  | The last sync's counts: papers, new, updated, unchanged, notes_new, files_new, annotations_new, collections_new, deleted_upstream, not_added, left_alone, skipped_by_you ... |
 | `name` | string | yes |  | The connected Mendeley account's display name. Empty when none is. |
 | `needs_connect` | boolean | no |  | true when Mendeley no longer accepts the stored sign-in: connect again. |
+| `papers` | string | no | default `all` | Which papers a sync brings: "all", "have" (only papers already in your library) or "missing" (only papers not in it yet). |
+| `preview_at` | number | no |  | When the last preview started, in Unix seconds. 0: none kept. |
+| `preview_counts` | map of integer | no |  | The kept preview's papers by kind: new, existing, mendeley, duplicate, deleted. |
+| `preview_error` | string | no |  |  |
+| `preview_ok` | boolean | no |  |  |
 | `running` | string | no |  | What a sync running now is doing. Empty when none runs. |
+| `running_kind` | string | no |  | "preview" or "sync" while one runs, else empty. |
 
 ### MyProxy
 

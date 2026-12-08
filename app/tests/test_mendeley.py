@@ -205,9 +205,17 @@ class SyncTest(unittest.TestCase):
         account.connect(self.store, 7, Tokens("access-1", "refresh-1", time.time() + 3600), {"id": "profile-1"}, KEY_HEX)
         self.addCleanup(native.FETCHERS.pop, importer.FETCH_SCHEME, None)
 
-    def sync(self) -> dict[str, Any]:
+    def sync(self, **options: Any) -> dict[str, Any]:
         api = Client(APP, Tokens("access-1", "refresh-1", time.time() + 3600), opener=self.fake, sleep=lambda _: None)
-        return importer.sync(self.lib, self.store, 7, api)
+        return importer.sync(self.lib, self.store, 7, api, **options)
+
+    def have(self, **fields: Any) -> None:
+        data = {"key": "HAVE0001", "itemType": "journalArticle", "title": "Inner speech and aphasia", "date": "2024",
+                "pages": "", "publicationTitle": "My journal", "abstractNote": "",
+                "creators": [{"creatorType": "author", "firstName": "J", "lastName": "Stark"}],
+                "tags": [{"tag": "mine"}], "collections": [], "dateAdded": "2020-01-01T00:00:00Z"}
+        data.update(fields)
+        self.lib.put_records([], [("HAVE0001", data)])
 
     def items(self) -> dict[str, dict[str, Any]]:
         return self.lib.snapshot()[0]
@@ -291,7 +299,7 @@ class SyncTest(unittest.TestCase):
             document("d1", "A paper about speech", identifiers={"doi": "10.1000/dup"}, pages="1-9"),
         ]
         first = self.sync()
-        self.assertEqual((first["new"], first["duplicates"]), (1, 0))
+        self.assertEqual((first["new"], first["duplicates"]), (1, 1))
         self.assertEqual(len(self.papers()), 1)
         # Both changed in Mendeley: d1, the lower id, gives the fields; again and again.
         for doc in self.fake.documents:
@@ -302,6 +310,89 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(paper["pages"], "1-9")
         self.assertEqual(self.sync()["updated"], 0)
         self.assertEqual(len([d for d in self.items().values() if d["itemType"] == "note"]), 1, "the duplicate's notes still come")
+
+    def test_a_preview_writes_nothing_and_says_what_an_import_would_do(self) -> None:
+        self.have()
+        self.lib.put_records([("COLL0001", {"key": "COLL0001", "name": "Speech", "parentCollection": False})], [])
+        before = (self.lib.snapshot(), self.store.get(db.BUCKET_MENDELEY_ACCOUNTS, 7))
+        self.fake.documents = [
+            document("d1", "Inner Speech and Aphasia", abstract="An abstract", pages="1-9", notes="a note"),
+            document("d2", "A new paper"),
+        ]
+        self.fake.folders = [{"id": "f1", "name": "Speech"}, {"id": "f2", "name": "Fresh", "parent_id": "f1"}]
+        self.fake.members = {"f2": ["d2"]}
+        self.fake.files = [{"id": "file1", "document_id": "d2", "mime_type": "application/pdf", "file_name": "p.pdf"}]
+        report = self.sync(apply=False, full=True)
+        self.assertEqual((self.lib.snapshot(), self.store.get(db.BUCKET_MENDELEY_ACCOUNTS, 7)), before)
+        self.assertEqual(account.links(self.store, 7), {})
+        rows = {r["id"]: r for r in report["rows"]}
+        self.assertEqual((rows["d1"]["kind"], rows["d1"]["action"], rows["d1"]["key"]), ("existing", "fill", "HAVE0001"))
+        self.assertEqual(set(rows["d1"]["fields"]), {"abstractNote", "pages", "tags", "url"})
+        self.assertEqual(rows["d1"]["notes"], 1)
+        self.assertEqual((rows["d2"]["kind"], rows["d2"]["action"], rows["d2"]["pdfs"], rows["d2"]["folders"]),
+                         ("new", "add", 1, ["f2"]))
+        folders = {f["id"]: f for f in report["folders"]}
+        self.assertEqual(folders["f1"]["suggested"], "COLL0001", "a collection at the same path is suggested")
+        self.assertEqual((folders["f2"]["suggested"], folders["f2"]["parent"], folders["f2"]["papers"]), ("new", "f1", 1))
+        self.assertEqual(report["collections"], [{"key": "COLL0001", "path": "Speech"}])
+
+    def test_a_paper_already_here_only_gets_its_empty_fields_filled(self) -> None:
+        self.have()
+        self.fake.documents = [document("d1", "Inner Speech and Aphasia", source="Brain", abstract="From Mendeley",
+                                        pages="1-9", identifiers={"doi": "10.1000/new"},
+                                        authors=[{"first_name": "Julia Maria", "last_name": "Stark"}])]
+        self.sync()
+        paper = self.papers()["HAVE0001"]
+        self.assertEqual((paper["title"], paper["publicationTitle"]), ("Inner speech and aphasia", "My journal"))
+        self.assertEqual(paper["creators"][0]["firstName"], "J", "authors are kept when the paper has some")
+        self.assertEqual((paper["abstractNote"], paper["pages"]), ("From Mendeley", "1-9"))
+        self.assertNotIn("DOI", paper, "a DOI is never given to a paper that was here")
+        self.assertEqual([t["tag"] for t in paper["tags"]], ["mine", "speech"])
+
+    def test_only_papers_i_have(self) -> None:
+        self.have()
+        self.fake.documents = [document("d1", "Inner Speech and Aphasia", abstract="From Mendeley"), document("d2", "A new paper")]
+        report = self.sync(choices=account.Choices(papers="have"))
+        self.assertEqual((report["new"], report["updated"], report["not_added"]), (0, 1, 1))
+        self.assertEqual(list(self.papers()), ["HAVE0001"])
+        self.assertNotIn("d2", account.links(self.store, 7), "left out unlinked, so a later choice can still add it")
+
+    def test_only_papers_i_do_not_have(self) -> None:
+        self.have()
+        before = self.papers()["HAVE0001"]
+        self.fake.documents = [document("d1", "Inner Speech and Aphasia", abstract="From Mendeley", notes="note"),
+                               document("d2", "A new paper")]
+        self.fake.folders = [{"id": "f1", "name": "Speech"}]
+        self.fake.members = {"f1": ["d1", "d2"]}
+        self.fake.files = [{"id": "file1", "document_id": "d1", "mime_type": "application/pdf", "file_name": "p.pdf"}]
+        report = self.sync(choices=account.Choices(papers="missing"))
+        self.assertEqual((report["new"], report["left_alone"], report["files_new"], report["notes_new"]), (1, 1, 0, 0))
+        self.assertEqual(self.papers()["HAVE0001"], before)
+        self.assertEqual([d for d in self.items().values() if d.get("parentItem") == "HAVE0001"], [])
+
+    def test_unticked_papers_stay_out(self) -> None:
+        self.fake.documents = [document("d1", "One paper"), document("d2", "Another paper")]
+        report = self.sync(choices=account.Choices(unticked=frozenset({"d2"})))
+        self.assertEqual((report["new"], report["skipped_by_you"]), (1, 1))
+        self.assertEqual([p["title"] for p in self.papers().values()], ["One paper"])
+
+    def test_folders_go_where_they_are_told(self) -> None:
+        self.lib.put_records([("COLL0001", {"key": "COLL0001", "name": "Mine", "parentCollection": False})], [])
+        self.fake.documents = [document("d1", "One paper"), document("d2", "Another paper"), document("d3", "Third")]
+        self.fake.folders = [{"id": "f1", "name": "Top"}, {"id": "f2", "name": "Child", "parent_id": "f1"},
+                             {"id": "f3", "name": "Out"}]
+        self.fake.members = {"f1": ["d1"], "f2": ["d2"], "f3": ["d3"]}
+        self.sync(choices=account.Choices(folders={"f1": "COLL0001", "f2": "new", "f3": "skip"}))
+        collections = self.lib.snapshot()[1]
+        child = next(k for k, c in collections.items() if c["name"] == "Child")
+        self.assertEqual(collections[child]["parentCollection"], "COLL0001", "a new one sits in its parent's collection")
+        self.assertEqual({c["name"] for c in collections.values()}, {"Mine", "Child"})
+        by_title = {p["title"]: p for p in self.papers().values()}
+        self.assertEqual((by_title["One paper"]["collections"], by_title["Another paper"]["collections"],
+                          by_title["Third"]["collections"]), (["COLL0001"], [child], []))
+        # Again: the collection made is kept, not made twice.
+        self.sync(choices=account.Choices(folders={"f1": "COLL0001", "f2": "new", "f3": "skip"}), full=True)
+        self.assertEqual(len(self.lib.snapshot()[1]), 2)
 
     def test_a_document_deleted_in_mendeley_stays(self) -> None:
         self.fake.documents = [document("d1", "A paper about speech")]
@@ -374,6 +465,20 @@ class AccountTest(unittest.TestCase):
             account.connect(store, 3, tokens, {"id": "p2"}, KEY_HEX)
             self.assertFalse(account.get(store, 3, KEY_HEX).documents_since)
 
+    def test_an_account_synced_before_previews_counts_as_approved(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            store = open_store(Path(folder))
+            account.connect(store, 3, Tokens("a", "r", 1.0), {"id": "p1"}, KEY_HEX)
+            held = account.get(store, 3, KEY_HEX)
+            self.assertEqual((held.approved, held.auto, held.choices.papers), (False, False, "all"))
+            account.set_cursors(store, 3, documents_since="2026-01-01T00:00:00.000Z")
+            held = account.get(store, 3, KEY_HEX)
+            self.assertEqual((held.approved, held.auto), (True, True))
+            account.set_choices(store, 3, account.Choices(papers="have", unticked=frozenset({"x"})), auto=False)
+            held = account.get(store, 3, KEY_HEX)
+            self.assertEqual((held.approved, held.auto, held.choices.papers, held.choices.unticked),
+                             (True, False, "have", frozenset({"x"})))
+
 
 try:
     from app.tests.route_support import RoutesTestCase
@@ -392,7 +497,10 @@ if RoutesTestCase is not None:
             self.set_config(mendeley=MendeleySection(APP.client_id, APP.client_secret, APP.redirect_uri))
             self.fake = FakeMendeley()
             self.app.state.mendeley.opener = self.fake
-            self.app.state.mendeley.start = lambda user_id: True  # the tests run a sync themselves
+            # The tests run a sync or preview themselves; these say what was started.
+            self.started: list[tuple[str, bool]] = []
+            self.app.state.mendeley.start = lambda user_id, full=False: self.started.append(("sync", full)) or True
+            self.app.state.mendeley.start_preview = lambda user_id: self.started.append(("preview", True)) or True
             user_library.set_native(self.store, self.user.id, True)
 
         def post(self, path: str, cookie: str) -> tuple[int, Any]:
@@ -418,7 +526,8 @@ if RoutesTestCase is not None:
             return response.headers["location"]
 
         def test_connect_sync_and_disconnect(self) -> None:
-            self.assertEqual(self.connect(), "/account?mendeley=connected#mendeley")
+            self.assertEqual(self.connect(), "/account/mendeley?mendeley=connected")
+            self.assertEqual(self.started, [("preview", True)], "connecting imports nothing: it makes a preview")
             self.fake.documents = [document("d1", "A paper about speech")]
             last = self.app.state.mendeley.run(self.user.id)
             self.assertTrue(last["ok"], last)
@@ -430,6 +539,56 @@ if RoutesTestCase is not None:
                 self.assertNotIn(secret, text)
             status, body = self.post("/api/account/mendeley/disconnect", self.user_cookie)
             self.assertEqual((status, body["connected"]), (200, False))
+
+        def test_preview_then_import(self) -> None:
+            self.connect()
+            self.assertEqual(self.call("GET", "/api/account/mendeley/preview", cookie=self.user_cookie)[0], 404)
+            self.assertEqual(self.post("/api/account/mendeley/sync", self.user_cookie)[0], 409, "no sync before an import")
+            self.fake.documents = [document("d1", "A paper about speech"), document("d2", "Another")]
+            self.fake.folders = [{"id": "f1", "name": "Speech"}]
+            result = self.app.state.mendeley.preview(self.user.id)
+            self.assertTrue(result["ok"], result)
+            status, body = self.call("GET", "/api/account/mendeley", cookie=self.user_cookie)
+            self.assertEqual((body["approved"], body["preview_ok"], body["preview_counts"]), (False, True, {"new": 2}))
+            status, preview = self.call("GET", "/api/account/mendeley/preview", cookie=self.user_cookie)
+            self.assertEqual(status, 200)
+            self.assertEqual(({r["id"] for r in preview["rows"]}, preview["auto"]), ({"d1", "d2"}, True))
+            self.assertEqual(preview["folders"][0]["suggested"], "new")
+            text = json.dumps(preview)
+            for secret in (self.fake.access, self.fake.refresh, APP.client_secret):
+                self.assertNotIn(secret, text)
+            self.assertEqual(self.store.get(db.BUCKET_MENDELEY_LINKS, f"{self.user.id}/d1"), None, "a preview links nothing")
+
+            bad = self.call("POST", "/api/account/mendeley/import", cookie=self.user_cookie,
+                            body={"csrf_token": self.csrf(self.user_cookie), "papers": "some"})
+            self.assertEqual(bad[0], 400)
+            status, body = self.call("POST", "/api/account/mendeley/import", cookie=self.user_cookie, body={
+                "csrf_token": self.csrf(self.user_cookie), "papers": "missing", "auto": False,
+                "folders": {"f1": "skip"}, "unticked": ["d2"]})
+            self.assertEqual((status, body["approved"], body["auto"], body["papers"]), (200, True, False, "missing"))
+            self.assertEqual(self.started[-1], ("sync", True), "the import asks Mendeley for everything")
+            held = account.get(self.store, self.user.id, self.cfg.secret_key)
+            self.assertEqual((held.choices.folders, held.choices.unticked), ({"f1": "skip"}, frozenset({"d2"})))
+            last = self.app.state.mendeley.run(self.user.id, full=True)
+            self.assertEqual((last["report"]["new"], last["report"]["skipped_by_you"]), (1, 1))
+            self.assertIsNone(account.preview(self.store, self.user.id), "an import done, its preview goes")
+            status, body = self.call("POST", "/api/account/mendeley/auto", cookie=self.user_cookie,
+                                     body={"csrf_token": self.csrf(self.user_cookie), "auto": True})
+            self.assertEqual((status, body["auto"]), (200, True))
+
+        def test_the_hourly_job_waits_for_an_import(self) -> None:
+            self.connect()
+            ran: list[int] = []
+            service = self.app.state.mendeley
+            service.run = lambda user_id, full=False: ran.append(user_id) or {"ok": True, "report": {}}
+            service.job()
+            self.assertEqual(ran, [])
+            account.set_choices(self.store, self.user.id, account.Choices(), auto=False, approved=True)
+            service.job()
+            self.assertEqual(ran, [], "approved, but not hourly")
+            account.set_auto(self.store, self.user.id, True)
+            service.job()
+            self.assertEqual(ran, [self.user.id])
 
         def test_callback_without_the_cookie_asks_again_from_here(self) -> None:
             # Coming back from Mendeley, the SameSite=Strict cookie is left off.
@@ -446,8 +605,8 @@ if RoutesTestCase is not None:
             url = f"/mendeley/callback?code=good-code&state={state}&hop=1"
             first = self.client.get(url, headers={"cookie": self.user_cookie}, follow_redirects=False)
             again = self.client.get(url, headers={"cookie": self.user_cookie}, follow_redirects=False)
-            self.assertEqual(first.headers["location"], "/account?mendeley=connected#mendeley")
-            self.assertEqual(again.headers["location"], "/account?mendeley=connected#mendeley")
+            self.assertEqual(first.headers["location"], "/account/mendeley?mendeley=connected")
+            self.assertEqual(again.headers["location"], "/account/mendeley?mendeley=connected")
             other = self.client.get(url, headers={"cookie": self.admin_cookie}, follow_redirects=False)
             self.assertIn("mendeley=error", other.headers["location"])
 

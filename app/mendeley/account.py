@@ -8,7 +8,19 @@ mendeley_accounts (app/core/db.py):
      documents_since,               where the last poll of each list stopped
      annotations_since,             (Mendeley's modified_since / deleted_since)
      deleted_since,
-     last}                          the last sync: {at, ok, error, report}
+     last,                          the last sync: {at, ok, error, report}
+     papers,                        which papers a sync brings: all | have |
+                                    missing (only those already here / only
+                                    those not here yet)
+     approved,                      true once the first import was asked for
+                                    (after its preview); syncs run only then
+     auto,                          whether the hourly job syncs it
+     folders,                       {Mendeley folder id: collection key |
+                                    "new" | "skip"}
+     unticked}                      Mendeley document ids left out by hand
+
+The preview of an import, which writes nothing, is kept apart in
+mendeley_previews under the same user id (it can hold a few thousand rows).
 
 The tokens are sealed on top of the record's own encryption, because
 server.encrypt_at_rest can be off, and are never sent back to anyone: the
@@ -27,8 +39,20 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.core import encryption
-from app.core.db import BUCKET_MENDELEY_ACCOUNTS, BUCKET_MENDELEY_LINKS, Record, Store
+from app.core.db import BUCKET_MENDELEY_ACCOUNTS, BUCKET_MENDELEY_LINKS, BUCKET_MENDELEY_PREVIEWS, Record, Store
 from app.mendeley.client import Tokens
+
+
+PAPERS = ("all", "have", "missing")
+FOLDER_NEW, FOLDER_SKIP = "new", "skip"
+
+
+@dataclass(frozen=True)
+class Choices:
+    """What a sync may bring. The default brings everything."""
+    papers: str = "all"
+    folders: dict[str, str] = field(default_factory=dict)
+    unticked: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -42,6 +66,9 @@ class Account:
     annotations_since: str
     deleted_since: str
     last: dict[str, Any] = field(default_factory=dict)
+    choices: Choices = field(default_factory=Choices)
+    approved: bool = False
+    auto: bool = False
 
 
 def _seal(secret_key: str, value: str) -> str:
@@ -70,7 +97,28 @@ def get(store: Store, user_id: int, secret_key: str) -> Account | None:
         annotations_since=str(record.get("annotations_since") or ""),
         deleted_since=str(record.get("deleted_since") or ""),
         last=dict(record.get("last") or {}),
+        choices=choices_of(record), approved=approved_of(record), auto=auto_of(record),
     )
+
+
+def choices_of(record: Record) -> Choices:
+    papers = str(record.get("papers") or "all")
+    folders = record.get("folders") if isinstance(record.get("folders"), dict) else {}
+    return Choices(
+        papers=papers if papers in PAPERS else "all",
+        folders={str(k): str(v) for k, v in folders.items() if v},
+        unticked=frozenset(str(i) for i in record.get("unticked") or [] if i),
+    )
+
+
+def approved_of(record: Record) -> bool:
+    # An account synced before previews existed has cursors and no flag: it
+    # was approved by being synced, and kept syncing every hour.
+    return bool(record.get("approved", bool(record.get("documents_since"))))
+
+
+def auto_of(record: Record) -> bool:
+    return bool(record.get("auto", bool(record.get("documents_since"))))
 
 
 def connected_users(store: Store) -> list[int]:
@@ -92,6 +140,7 @@ def connect(store: Store, user_id: int, tokens: Tokens, profile: dict[str, Any],
         })
         record.setdefault("last", {})
         tx.put(BUCKET_MENDELEY_ACCOUNTS, user_id, record)
+        tx.delete(BUCKET_MENDELEY_PREVIEWS, user_id)
 
 
 def save_tokens(store: Store, user_id: int, tokens: Tokens, secret_key: str) -> None:
@@ -111,6 +160,25 @@ def set_cursors(store: Store, user_id: int, **cursors: str) -> None:
     store.update_value(BUCKET_MENDELEY_ACCOUNTS, user_id, mutate)
 
 
+def set_choices(store: Store, user_id: int, choices: Choices, auto: bool, approved: bool | None = None) -> None:
+    def mutate(record: Record) -> None:
+        record["papers"] = choices.papers
+        record["folders"] = dict(choices.folders)
+        record["unticked"] = sorted(choices.unticked)
+        record["auto"] = bool(auto)
+        if approved is not None:
+            record["approved"] = bool(approved)
+
+    store.update_value(BUCKET_MENDELEY_ACCOUNTS, user_id, mutate)
+
+
+def set_auto(store: Store, user_id: int, auto: bool) -> None:
+    def mutate(record: Record) -> None:
+        record["auto"] = bool(auto)
+
+    store.update_value(BUCKET_MENDELEY_ACCOUNTS, user_id, mutate)
+
+
 def set_last(store: Store, user_id: int, last: dict[str, Any]) -> None:
     def mutate(record: Record) -> None:
         record["last"] = last
@@ -126,7 +194,26 @@ def disconnect(store: Store, user_id: int) -> bool:
         if tx.get(BUCKET_MENDELEY_ACCOUNTS, user_id) is None:
             return False
         tx.delete(BUCKET_MENDELEY_ACCOUNTS, user_id)
+        tx.delete(BUCKET_MENDELEY_PREVIEWS, user_id)
     return True
+
+
+# -- previews -----------------------------------------------------------------
+
+
+def preview(store: Store, user_id: int) -> dict[str, Any] | None:
+    record = store.get(BUCKET_MENDELEY_PREVIEWS, user_id)
+    return dict(record) if record is not None else None
+
+
+def put_preview(store: Store, user_id: int, value: dict[str, Any]) -> None:
+    with store.transaction() as tx:
+        tx.put(BUCKET_MENDELEY_PREVIEWS, user_id, value)
+
+
+def drop_preview(store: Store, user_id: int) -> None:
+    with store.transaction() as tx:
+        tx.delete(BUCKET_MENDELEY_PREVIEWS, user_id)
 
 
 # -- links --------------------------------------------------------------------

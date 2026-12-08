@@ -1444,3 +1444,10 @@ body.data-table-dragging, body.data-table-dragging * { cursor: col-resize !impor
   cursor: not-allowed;
   opacity: 0.5;
 }
+
+/* The Mendeley import screen's folder list scrolls in its own box, so a long
+   tree leaves the papers table in sight. */
+.mendeley-folders {
+  max-height: 18rem;
+  overflow-y: auto;
+}

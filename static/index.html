@@ -1028,6 +1028,99 @@
           </section>
         </section>
 
+        <!-- A Mendeley import, looked at before anything is written: which papers, the
+             folders, a tick per paper. static/js/mendeley_import.js,
+             app/routes/account_mendeley.py. Opened from the Account screen's Mendeley card. -->
+        <section class="view view-fill" data-view="mendeley-import" data-path="/mendeley-import" id="mendeley-import-panel" hidden>
+          <h2 class="view-title visually-hidden" data-i18n="mendeley_import.heading"></h2>
+          <section class="card mb-3">
+            <div class="card-body">
+              <p class="text-body-secondary mb-2" data-i18n="mendeley_import.help"></p>
+              <p id="mi-status" class="small mb-3" role="status"></p>
+              <div id="mi-controls" class="row g-3 align-items-end" hidden>
+                <fieldset class="col-12 col-lg-auto">
+                  <legend class="form-label fs-6 mb-1" data-i18n="mendeley_import.papers_label"></legend>
+                  <div class="btn-group flex-wrap" role="group">
+                    <input type="radio" class="btn-check" name="mi-papers" id="mi-papers-all" value="all" autocomplete="off" />
+                    <label class="btn btn-outline-primary" for="mi-papers-all" data-i18n="mendeley_import.papers_all"></label>
+                    <input type="radio" class="btn-check" name="mi-papers" id="mi-papers-have" value="have" autocomplete="off" />
+                    <label class="btn btn-outline-primary" for="mi-papers-have" data-i18n="mendeley_import.papers_have"></label>
+                    <input type="radio" class="btn-check" name="mi-papers" id="mi-papers-missing" value="missing" autocomplete="off" />
+                    <label class="btn btn-outline-primary" for="mi-papers-missing" data-i18n="mendeley_import.papers_missing"></label>
+                  </div>
+                </fieldset>
+                <div class="col-12 col-lg-auto">
+                  <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch" id="mi-auto" />
+                    <label class="form-check-label" for="mi-auto" data-i18n="mendeley_import.auto"></label>
+                  </div>
+                </div>
+                <div class="col-12 col-lg-auto ms-lg-auto d-flex flex-wrap gap-2 align-items-center">
+                  <span id="mi-summary" class="small text-body-secondary"></span>
+                  <button id="mi-again" type="button" class="btn btn-outline-secondary" data-i18n="mendeley_import.again"></button>
+                  <button id="mi-import" type="button" class="btn btn-primary" data-write data-i18n="mendeley_import.import"></button>
+                </div>
+              </div>
+              <div class="d-flex flex-wrap gap-2 mt-2">
+                <a href="/account/mendeley" class="btn btn-link px-0" data-i18n="mendeley_import.back"></a>
+                <button id="mi-start" type="button" class="btn btn-outline-primary" data-i18n="mendeley_import.start" hidden></button>
+              </div>
+            </div>
+          </section>
+          <section class="card mb-3" id="mi-folders-card" hidden>
+            <div class="card-body">
+              <h3 class="h6 card-title" data-i18n="mendeley_import.folders_heading"></h3>
+              <p class="small text-body-secondary mb-2" data-i18n="mendeley_import.folders_help"></p>
+              <div class="table-responsive mendeley-folders">
+                <table class="table table-sm align-middle mb-0">
+                  <thead><tr><th scope="col" data-i18n="mendeley_import.col_folder"></th><th scope="col" class="text-end" data-i18n="mendeley_import.col_papers"></th><th scope="col" data-i18n="mendeley_import.col_goes_to"></th></tr></thead>
+                  <tbody id="mi-folders"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+          <section class="card card-fill" id="mi-papers-card" hidden>
+            <div class="card-body py-2">
+              <div class="row g-2 align-items-center" role="search">
+                <div class="col-12 col-md-6 col-xl-4">
+                  <label for="mi-search" class="visually-hidden" data-i18n="mendeley_import.search_label"></label>
+                  <input id="mi-search" class="form-control" type="search" autocomplete="off" data-i18n-attr="placeholder:mendeley_import.search_placeholder" />
+                </div>
+                <div class="col-auto dropdown">
+                  <button id="mi-filter" type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                    <i class="bi bi-funnel" aria-hidden="true"></i> <span data-i18n="table.filter"></span> <span class="badge text-bg-light ms-1" hidden></span>
+                  </button>
+                  <div class="dropdown-menu p-3 filter-menu">
+                    <fieldset class="mb-3">
+                      <legend class="form-label fs-6" data-i18n="mendeley_import.filter_kind"></legend>
+                      <div id="mi-kinds"></div>
+                    </fieldset>
+                    <fieldset class="mb-3">
+                      <legend class="form-label fs-6" data-i18n="mendeley_import.filter_ticked"></legend>
+                      <div class="form-check"><input type="radio" class="form-check-input" name="mi-ticked" id="mi-ticked-any" value="" checked /><label class="form-check-label" for="mi-ticked-any" data-i18n="mendeley_import.ticked_any"></label></div>
+                      <div class="form-check"><input type="radio" class="form-check-input" name="mi-ticked" id="mi-ticked-yes" value="yes" /><label class="form-check-label" for="mi-ticked-yes" data-i18n="mendeley_import.ticked_yes"></label></div>
+                      <div class="form-check"><input type="radio" class="form-check-input" name="mi-ticked" id="mi-ticked-no" value="no" /><label class="form-check-label" for="mi-ticked-no" data-i18n="mendeley_import.ticked_no"></label></div>
+                    </fieldset>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-filter-clear data-i18n="table.clear_filters"></button>
+                  </div>
+                </div>
+                <div class="col-auto dropdown">
+                  <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                    <i class="bi bi-layout-three-columns" aria-hidden="true"></i> <span data-i18n="table.columns"></span>
+                  </button>
+                  <ul id="mi-columns" class="dropdown-menu data-table-menu"></ul>
+                </div>
+                <div class="col-auto d-flex gap-2">
+                  <button id="mi-select-all" type="button" class="btn btn-outline-secondary"><i class="bi bi-check2-square" aria-hidden="true"></i> <span data-i18n="mendeley_import.select_all"></span></button>
+                  <button id="mi-select-none" type="button" class="btn btn-outline-secondary"><i class="bi bi-square" aria-hidden="true"></i> <span data-i18n="mendeley_import.select_none"></span></button>
+                </div>
+                <div class="col-auto ms-auto small text-body-secondary" id="mi-count"></div>
+              </div>
+            </div>
+            <div id="mi-table" class="table-fill"></div>
+          </section>
+        </section>
+
         <!-- The review screener's rule setups, editable, with a test panel (admins). static/js/review_rules.js -->
         <section class="view" data-view="review-rules" data-path="/review-rules" id="review-rules-panel" hidden>
           <h2 class="view-title visually-hidden" data-i18n="review_rules.heading"></h2>
@@ -1758,14 +1851,20 @@
 
           <!-- Your Mendeley account, synced into your library every hour
                (static/js/account_mendeley.js, app/routes/account_mendeley.py). -->
-          <section class="card" id="mendeley" data-write>
+          <section class="card" id="mendeley" data-path="/account/mendeley" data-write>
             <div class="card-body">
               <h3 class="card-title" data-i18n="account.mendeley_heading"></h3>
               <p class="text-body-secondary" data-i18n="account.mendeley_description"></p>
               <p id="account-mendeley-status" class="small mb-2" role="status"></p>
               <ul id="account-mendeley-report" class="small text-body-secondary mb-3" hidden></ul>
+              <div class="form-check form-switch mb-3" id="account-mendeley-auto-row" hidden>
+                <input class="form-check-input" type="checkbox" role="switch" id="account-mendeley-auto" />
+                <label class="form-check-label" for="account-mendeley-auto" data-i18n="account.mendeley_auto"></label>
+              </div>
               <div class="d-flex flex-wrap gap-2">
                 <button type="button" id="account-mendeley-connect" class="btn btn-primary" data-i18n="account.mendeley_connect" hidden></button>
+                <a href="/mendeley-import" id="account-mendeley-review" class="btn btn-primary" data-i18n="account.mendeley_review" hidden></a>
+                <button type="button" id="account-mendeley-preview" class="btn btn-outline-secondary" data-i18n="account.mendeley_preview" hidden></button>
                 <button type="button" id="account-mendeley-sync" class="btn btn-outline-secondary" data-i18n="account.mendeley_sync" hidden></button>
                 <button type="button" id="account-mendeley-disconnect" class="btn btn-outline-danger" data-i18n="account.mendeley_disconnect" hidden></button>
               </div>
@@ -2825,6 +2924,7 @@
   <script src="/js/import_papers.js"></script>
   <script src="/js/account_proxy.js"></script>
   <script src="/js/account_mendeley.js"></script>
+  <script src="/js/mendeley_import.js"></script>
   <script src="/js/export_page.js"></script>
   <script src="/js/board_view.js"></script>
   <script src="/js/board_columns.js"></script>

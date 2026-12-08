@@ -214,6 +214,7 @@ const App = {
     ImportPapers.init( me );
     AccountProxy.init( me );
     AccountMendeley.init( me );
+    MendeleyImport.init( me );
     ExportPage.init();
     Trash.init();
     SummariesView.init();

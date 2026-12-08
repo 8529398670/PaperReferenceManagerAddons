@@ -1434,6 +1434,71 @@
         ],
         "type": "object"
       },
+      "MendeleyPreview": {
+        "properties": {
+          "approved": {
+            "type": "boolean"
+          },
+          "at": {
+            "description": "When the preview started, in Unix seconds.",
+            "type": "number"
+          },
+          "auto": {
+            "type": "boolean"
+          },
+          "collections": {
+            "description": "Your library's collections to choose from: key, path.",
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "string"
+          },
+          "folders": {
+            "description": "Mendeley's folders, parents before children: id, name, parent (a folder id or empty), papers, choice (the saved one: a collection key, \"new\", \"skip\", or empty) and suggested (what an empty choice does: a collection key or \"new\").",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "papers": {
+            "default": "all",
+            "description": "The account's saved choice of papers: all, have or missing.",
+            "type": "string"
+          },
+          "report": {
+            "description": "The preview's counts, as if every paper were wanted.",
+            "type": "object"
+          },
+          "rows": {
+            "description": "One per Mendeley document: id, title, authors, year; kind (new: not in your library; existing: already in it; mendeley: brought by an earlier import; duplicate: another copy of a paper in Mendeley; deleted: imported once, since deleted here); action (add, fill, same, duplicate, none); key and matched (the paper here); fields (those an import fills); notes, pdfs, highlights (how many it brings); folders (Mendeley folder ids).",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "unticked": {
+            "description": "Mendeley document ids left out by hand, saved with the last import.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "at",
+          "ok"
+        ],
+        "type": "object"
+      },
       "MyLibrary": {
         "properties": {
           "error": {
@@ -1494,6 +1559,14 @@
       },
       "MyMendeley": {
         "properties": {
+          "approved": {
+            "description": "Whether an import was asked for after a preview. Until then nothing is imported.",
+            "type": "boolean"
+          },
+          "auto": {
+            "description": "Whether the account syncs by itself every hour (once approved).",
+            "type": "boolean"
+          },
           "configured": {
             "description": "Whether this server has a Mendeley app set up (config.yaml mendeley:). false: nothing can be connected.",
             "type": "boolean"
@@ -1512,7 +1585,7 @@
             "type": "boolean"
           },
           "last_report": {
-            "description": "The last sync's counts: papers, new, updated, unchanged, notes_new, files_new, annotations_new, collections_new, deleted_upstream ...",
+            "description": "The last sync's counts: papers, new, updated, unchanged, notes_new, files_new, annotations_new, collections_new, deleted_upstream, not_added, left_alone, skipped_by_you ...",
             "type": "object"
           },
           "name": {
@@ -1523,8 +1596,34 @@
             "description": "true when Mendeley no longer accepts the stored sign-in: connect again.",
             "type": "boolean"
           },
+          "papers": {
+            "default": "all",
+            "description": "Which papers a sync brings: \"all\", \"have\" (only papers already in your library) or \"missing\" (only papers not in it yet).",
+            "type": "string"
+          },
+          "preview_at": {
+            "description": "When the last preview started, in Unix seconds. 0: none kept.",
+            "type": "number"
+          },
+          "preview_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "The kept preview's papers by kind: new, existing, mendeley, duplicate, deleted.",
+            "type": "object"
+          },
+          "preview_error": {
+            "type": "string"
+          },
+          "preview_ok": {
+            "type": "boolean"
+          },
           "running": {
             "description": "What a sync running now is doing. Empty when none runs.",
+            "type": "string"
+          },
+          "running_kind": {
+            "description": "\"preview\" or \"sync\" while one runs, else empty.",
             "type": "string"
           }
         },
@@ -3676,6 +3775,75 @@
         ]
       }
     },
+    "/api/account/mendeley/auto": {
+      "post": {
+        "description": "Whether your Mendeley account syncs by itself every hour, by the choices of your last import.",
+        "operationId": "post_api_account_mendeley_auto",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "auto": {
+                    "description": "Whether the account syncs by itself every hour.",
+                    "type": "boolean"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "auto"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMendeley"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Hourly Mendeley sync on or off",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
     "/api/account/mendeley/connect": {
       "post": {
         "description": "Starts connecting: answers with Mendeley's consent page, which sends the browser back to this server's /mendeley/callback once you allow it.",
@@ -3797,9 +3965,207 @@
         ]
       }
     },
+    "/api/account/mendeley/import": {
+      "post": {
+        "description": "Saves your choices (which papers, the folders, the papers left out, hourly or not) and starts an import of everything they allow, in the background. Later syncs keep to the same choices.",
+        "operationId": "post_api_account_mendeley_import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "auto": {
+                    "default": true,
+                    "description": "Sync by itself every hour after this, by these choices.",
+                    "type": "boolean"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "folders": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Mendeley folder id -> a collection key, \"new\" or \"skip\". A folder not named: where it went before, else the collection at the same path, else a new one.",
+                    "type": "object"
+                  },
+                  "papers": {
+                    "description": "\"all\": add papers and fill the ones you have; \"have\": only fill the ones you have; \"missing\": only add the ones you do not have.",
+                    "enum": [
+                      "all",
+                      "have",
+                      "missing"
+                    ],
+                    "type": "string"
+                  },
+                  "unticked": {
+                    "description": "Mendeley document ids to leave out, now and in later syncs. At most 20000.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "papers"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMendeley"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Import from Mendeley",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/account/mendeley/preview": {
+      "get": {
+        "description": "The last preview: each document and folder and what an import would do with it, your saved choices, and your collections to choose from.",
+        "operationId": "get_api_account_mendeley_preview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MendeleyPreview"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The kept Mendeley preview",
+        "tags": [
+          "Account"
+        ]
+      },
+      "post": {
+        "description": "Starts working out, in the background, what an import would do: every Mendeley document and folder, and what each would become here. Nothing is written. GET /api/account/mendeley says how it goes; GET /api/account/mendeley/preview has the result.",
+        "operationId": "post_api_account_mendeley_preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMendeley"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Preview a Mendeley import",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
     "/api/account/mendeley/sync": {
       "post": {
-        "description": "Starts a sync in the background (one runs every hour anyway). GET /api/account/mendeley says how it goes.",
+        "description": "Starts a sync in the background by your saved choices, once an import was asked for after a preview. GET /api/account/mendeley says how it goes.",
         "operationId": "post_api_account_mendeley_sync",
         "requestBody": {
           "content": {
