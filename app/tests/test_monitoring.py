@@ -170,6 +170,8 @@ class LogsOffTest(MonitoringTestCase):
         self.assertEqual(self.call("GET", "/api/owner/logs/stream", cookie=self.owner_cookie)[0], 404)
 
 
+
+
 class ReadyTest(MonitoringTestCase):
     def test_ready_says_nothing_more(self) -> None:
         response = self.client.get("/api/ready")

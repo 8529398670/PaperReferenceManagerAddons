@@ -54,6 +54,15 @@ class Page:
     def is_html(self) -> bool:
         return "html" in self.content_type or self.body[:512].lstrip().lower().startswith((b"<!doctype html", b"<html"))
 
+    @property
+    def bot_check(self) -> bool:
+        """A refusal that is a browser check (Cloudflare's "Just a moment...")
+        rather than the page: only a web browser gets past it."""
+        if self.status not in (403, 429, 503) or not self.is_html:
+            return False
+        head = self.body[:4096].lower()
+        return b"<title>just a moment" in head or b"challenge-platform" in self.body.lower() or b"cf-chl" in head
+
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     """Hands a 3xx back instead of following it, so each hop is checked."""

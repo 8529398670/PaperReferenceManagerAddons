@@ -46,10 +46,12 @@ ZOTERO_KEY_CHARS = "23456789ABCDEFGHIJKLMNPQRSTUVWXYZ"
 ARXIV_URL_RE = re.compile(r"arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5}|[a-z][a-z.\-]+/\d{7})(?:v\d+)?", re.IGNORECASE)
 ARXIV_ID_RE = re.compile(r"^(?:arxiv:)?\s*(\d{4}\.\d{4,5}|[a-z][a-z.\-]+/\d{7})(?:v\d+)?$", re.IGNORECASE)
 ARXIV_DOI_RE = re.compile(r"^10\.48550/arxiv\.(.+)$", re.IGNORECASE)
-PREPRINT_PREFIXES = {"10.1101": "bioRxiv", "10.31234": "PsyArXiv", "10.21203": "Research Square", "10.20944": "Preprints",
-                     "10.48550": "arXiv", "10.31219": "OSF Preprints", "10.2139": "SSRN"}
+PREPRINT_PREFIXES = {"10.1101": "bioRxiv", "10.64898": "bioRxiv", "10.31234": "PsyArXiv", "10.21203": "Research Square",
+                     "10.20944": "Preprints", "10.48550": "arXiv", "10.31219": "OSF Preprints", "10.2139": "SSRN"}
 PDF_ACCEPT = "application/pdf,text/html;q=0.8,*/*;q=0.5"
 MAX_TITLE = 1000
+BOT_CHECK = ("{host} lets only a web browser in, so its PDF cannot be fetched here: "
+             "add the PDF itself, or save the paper with the browser connector")
 
 # What a row ends as.
 ADDED = "added"          # stored with its PDF
@@ -154,6 +156,8 @@ def item_data(key: str, *, work: dict[str, Any] | None, meta: dict[str, Any], do
     pages = f"{first_page}-{last_page}" if first_page and last_page and first_page != last_page else first_page
     prefix = doi.split("/", 1)[0] if doi else ""
     repository = "arXiv" if arxiv else PREPRINT_PREFIXES.get(prefix, "")
+    if repository == "bioRxiv" and "medrxiv.org" in (url or "").lower():
+        repository = "medRxiv"  # openRxiv's 10.64898 DOIs cover both
     preprint = bool(arxiv) or work.get("type") == "preprint" or bool(repository)
     now = _now()
     data: dict[str, Any] = {
@@ -249,12 +253,16 @@ class Importer:
             found, _ = self.match("", title)
         return found
 
+    def _note(self, text: str) -> None:
+        if text not in self.notes:
+            self.notes.append(text)
+
     def _get(self, url: str, proxied: bool) -> Page | None:
         address = proxy.to_proxy(url, self.suffix) if proxied else url
         try:
             return self.fetcher.get(address, max_bytes=MAX_PDF_BYTES, accept=PDF_ACCEPT)
         except FetchError as error:
-            self.notes.append(str(error))
+            self._note(str(error))
             return None
 
     def _pdf_at(self, url: str, proxied: bool, meta_out: dict[str, Any] | None = None) -> tuple[bytes | None, bool]:
@@ -265,8 +273,11 @@ class Importer:
             return None, False
         if page.login:
             return None, True
+        if page.bot_check:
+            self._note(BOT_CHECK.format(host=urlparse(page.url).hostname))
+            return None, False
         if page.status >= 400:
-            self.notes.append(f"{urlparse(page.url).hostname} answered {page.status}")
+            self._note(f"{urlparse(page.url).hostname} answered {page.status}")
             return None, False
         if page.is_pdf:
             return page.body, False
@@ -288,6 +299,9 @@ class Importer:
             return None, False
         if inner.login:
             return None, True
+        if inner.bot_check:
+            self._note(BOT_CHECK.format(host=urlparse(inner.url).hostname))
+            return None, False
         return (inner.body if inner.status < 400 and inner.is_pdf else None), False
 
     def _find_pdf(self, *, arxiv: str, oa_pdf: str, page_url: str, doi: str) -> tuple[bytes | None, str, bool]:

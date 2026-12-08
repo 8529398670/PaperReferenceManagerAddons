@@ -166,6 +166,12 @@ class FetchTest(unittest.TestCase):
         page = fetch.Fetcher(cookie="old=1", suffix=SUFFIX, host_ok=lambda url: True, open=web.open).get(proxied)
         self.assertTrue(page.login)
 
+    def test_bot_check_is_told_apart(self) -> None:
+        challenge = b'<!DOCTYPE html><html><head><title>Just a moment...</title></head><body></body></html>'
+        self.assertTrue(fetch.Page("https://x.example/", 403, "text/html", challenge).bot_check)
+        self.assertFalse(fetch.Page("https://x.example/", 403, "text/html", b"<html>Forbidden</html>").bot_check)
+        self.assertFalse(fetch.Page("https://x.example/", 200, "text/html", challenge).bot_check)
+
 
 class ImportCase(unittest.TestCase):
     def setUp(self) -> None:

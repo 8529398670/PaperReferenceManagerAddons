@@ -88,6 +88,13 @@ const Theme = {
   builtIn: [
     { id: "default" , mode: "light" , accent: "#1f5fd6" , second: "#0b7a75" ,
       dark: { accent: "#6ea0ff" , second: "#5fd3c4" } },
+    // Mono is the app's own color (server/brand, from app.accent in
+    // config.yaml, served as /js/brand.js) in both modes, so the page matches
+    // the tab icon. A page without brand.js has no Mono.
+    ...( typeof Brand === "object"
+      ? [ { id: "mono" , since: 4 , mode: "light" , accent: Brand.accent , second: Brand.second ,
+            dark: { accent: Brand.accent , second: Brand.second_dark } } ]
+      : [] ),
     { id: "ocean" , mode: "light" , accent: "#0b7285" , second: "#bd5418" , background: "#eef6f8" , surface: "#ffffff" ,
       dark: { accent: "#3bc9db" , second: "#ff922b" , background: "#0b1a1f" , surface: "#12262d" } },
     { id: "forest" , mode: "light" , accent: "#28843b" , second: "#8a6a12" , background: "#f1f6ef" , surface: "#ffffff" ,
