@@ -189,6 +189,7 @@ PURPOSE_FILES = "files"  # each uploaded file's own key, inside its record
 PURPOSE_WEBHOOKS = "webhooks"  # each webhook's signing secret, inside its record
 PURPOSE_LIBRARY = "library"  # a user's own library address and key, inside the user record
 PURPOSE_PROXY = "proxy"  # a user's library-proxy (EZproxy) session cookie, inside the user record
+PURPOSE_MENDELEY = "mendeley"  # a user's Mendeley OAuth tokens, inside their mendeley_accounts record
 
 
 def subkey(key_hex: str, purpose: str) -> str:

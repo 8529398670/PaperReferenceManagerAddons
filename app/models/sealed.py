@@ -9,7 +9,7 @@ from typing import Callable
 
 from app.core import encryption
 from app.core.db import Record
-from app.core.db import BUCKET_USERS
+from app.core.db import BUCKET_MENDELEY_ACCOUNTS, BUCKET_USERS
 
 # Every field sealed on its own, by bucket, with the purpose whose subkey of
 # secret.key seals it (see encryption.subkey). Anything else that seals a field
@@ -18,6 +18,7 @@ SEALED_FIELDS: dict[str, dict[str, str]] = {
     BUCKET_USERS: {"totp_secret": encryption.PURPOSE_TOTP, "totp_pending": encryption.PURPOSE_TOTP,
                    "library_url": encryption.PURPOSE_LIBRARY, "library_key": encryption.PURPOSE_LIBRARY,
                    "proxy_cookie": encryption.PURPOSE_PROXY},
+    BUCKET_MENDELEY_ACCOUNTS: {"access_token": encryption.PURPOSE_MENDELEY, "refresh_token": encryption.PURPOSE_MENDELEY},
 }
 
 

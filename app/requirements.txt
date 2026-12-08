@@ -30,3 +30,10 @@ et-xmlfile==2.0.0
 # Reading a dropped PDF's metadata and first pages on the Import screen
 # (app/imports/pdfmeta.py). The same pin as the worker's; musllinux wheels.
 pypdfium2==4.30.0
+# Mendeley's API (app/mendeley/): it sits behind a Cloudflare check that only
+# a browser's TLS fingerprint passes, which curl_cffi gives (impersonate
+# "chrome"). abi3 musllinux wheels; cffi, pycparser and certifi are its own.
+curl_cffi==0.17.0
+cffi==2.1.1
+pycparser==3.12
+certifi==2026.11.20

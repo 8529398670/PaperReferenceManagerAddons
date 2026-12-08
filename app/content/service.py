@@ -48,7 +48,7 @@ from app.content import store as st
 from app.content.pool import Pool
 from app.core import db, graceful
 from app.library.catalogue import Catalogue, Paper
-from app.library.remote import JsonLibrary, is_remote_path
+from app.library.remote import JsonLibrary, RemoteLibrary, is_remote_path
 from app.review import screen as review_screen
 from app.search import query as q
 
@@ -333,12 +333,15 @@ class ContentService:
         if any(not self._settled(rows, paper.key, s) for s in text_stages) and not self._settled(rows, paper.key, st.OCR):
             out.append((st.OCR, sig, {"pdf": pdf}))
         owner = self._owner(paper.key)
-        if out and owner is not None:
-            # The worker fetches only the server library's files: a user
-            # library's PDF is fetched here, with that user's key -- and only
-            # for a task about to be queued, never for a paper whose figures
-            # are done and whose text needs no OCR.
-            if owner.library.ensure_pdf(pdf) is None:
+        library = owner.library if owner is not None else getattr(self.catalogue, "library", None)
+        if out and library is not None and (owner is not None or not isinstance(library, RemoteLibrary)):
+            # The worker fetches only a ZoteroWebDAV server library's files:
+            # a user library's PDF is fetched here, with that user's key, and
+            # so is a file a library kept here knows but has not downloaded
+            # yet (a Mendeley file, app/library/native.py) -- only for a task
+            # about to be queued, never for a paper whose figures are done
+            # and whose text needs no OCR.
+            if library.ensure_pdf(pdf) is None:
                 return []
         return out
 

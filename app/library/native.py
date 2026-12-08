@@ -28,6 +28,13 @@ already worked out for its papers is done again. A file arrives in pieces in
 The database is backed up with everything else; the files are not (they are
 far too large for the daily backup): `manage verify-library` checks them, and
 copying remote-files/ elsewhere is a backup.
+
+A file can also be known before it is here: a library_files row with a
+fetch field ("<scheme>:<what>", ok false) names where it comes from, and its
+path is <attachment key>/<dir>/<name>, dir chosen when the row was written.
+The first ensure_pdf downloads it through FETCHERS[scheme] (a Mendeley
+account's files, app/mendeley/) and keeps it at that same path, so what the
+content queue recorded for the paper stays true.
 """
 from __future__ import annotations
 
@@ -52,6 +59,7 @@ from app.library.remote import (
     JsonLibrary,
     RemoteError,
     RemoteLibrary,
+    attachment_of,
     fetch_file,
     file_path,
     safe_name,
@@ -59,6 +67,11 @@ from app.library.remote import (
 
 INCOMING_DIR = "incoming"
 HASH_CHUNK = 1024 * 1024
+
+# Who downloads a file that is known but not here yet, by the scheme of its
+# row's fetch field: fetcher(fetch, dest) writes the whole file to dest or
+# raises. Registered at startup (app/mendeley/service.py).
+FETCHERS: dict[str, Callable[[str, Path], None]] = {}
 
 
 class NativeError(Exception):
@@ -142,10 +155,45 @@ class NativeLibrary(JsonLibrary):
         """Any attachment whose file was stored here, linked ones too: the
         plugin sends a linked file's bytes like an imported one's."""
         held = self._attachments.get(attach_key)
-        if not held or not held.get("ok"):
+        if not held or not (held.get("ok") or held.get("fetch")):
             return None
         name = str(held.get("name") or "") or str(data.get("filename") or "") or "file.pdf"
-        return str(file_path(self.files_dir, attach_key, str(held.get("md5") or ""), name))
+        return str(file_path(self.files_dir, attach_key, str(held.get("dir") or held.get("md5") or ""), name))
+
+    def ensure_pdf(self, path: str | Path) -> Path | None:
+        """The file at path when it is one of this library's: on disk, or
+        downloaded now when its row says where from (FETCHERS). None when
+        it is neither, or the download failed."""
+        path = Path(path)
+        attach_key = attachment_of(path)
+        if attach_key is None or self.files_dir not in path.parents:
+            return None
+        if path.is_file():
+            return path
+        with self._lock:
+            if not self._loaded:
+                self._load_mirror()
+            held = dict(self._attachments.get(attach_key) or {})
+            lock = self._piece_locks.setdefault("fetch:" + attach_key, threading.Lock())
+        fetch = str(held.get("fetch") or "")
+        fetcher = FETCHERS.get(fetch.partition(":")[0])
+        if held.get("ok") or not fetch or fetcher is None:
+            return None
+        with lock:
+            if path.is_file():
+                return path
+            self.incoming_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            part = self.incoming_dir / f"fetch-{attach_key}.part"
+            try:
+                fetcher(fetch, part)
+                self.place(attach_key, part, str(held.get("name") or "file.pdf"), int(held.get("mtime") or 0),
+                           folder=str(held.get("dir") or ""))
+            except Exception as error:  # noqa: BLE001 -- any failure means "no file yet"; the next open tries again
+                print(f"[library] could not fetch {attach_key} ({fetch.partition(':')[0]}): {error}", flush=True)
+                return None
+            finally:
+                part.unlink(missing_ok=True)
+        return path if path.is_file() else None
 
     def stamp(self) -> tuple[Any, ...]:
         """Changes whenever the library does, in this process or another.
@@ -309,14 +357,18 @@ class NativeLibrary(JsonLibrary):
             self.place(key, part, filename, mtime)
             return {"received": size, "done": True}
 
-    def place(self, key: str, source: Path, filename: str, mtime: int, md5: str = "", move: bool = True) -> dict[str, Any]:
+    def place(self, key: str, source: Path, filename: str, mtime: int, md5: str = "", move: bool = True,
+              folder: str = "") -> dict[str, Any]:
         """Puts a whole file in place as the attachment's, and records it.
         The file is moved (or copied, move false) to its path first, so the
         record never points at a file that is not there. Any older file of
-        the same attachment is removed afterwards."""
+        the same attachment is removed afterwards. folder: the directory it
+        goes in, when not its md5 (a file whose path was given out before it
+        arrived, see ensure_pdf)."""
         md5 = md5 or md5_of(source)
+        folder = folder or md5
         name = safe_name(unicodedata.normalize("NFC", filename or "file.pdf"))
-        dest = file_path(self.files_dir, key, md5, name)
+        dest = file_path(self.files_dir, key, folder, name)
         if source.resolve() != dest.resolve():
             dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             tmp = dest.with_name(f".{dest.name}.{os.getpid()}.{threading.get_ident()}.tmp")
@@ -332,10 +384,12 @@ class NativeLibrary(JsonLibrary):
             os.utime(dest, (mtime / 1000, mtime / 1000))
         record = {"md5": md5, "size": dest.stat().st_size, "mtime": int(mtime or dest.stat().st_mtime * 1000), "name": name,
                   "ok": True, "updated": _now()}
+        if folder != md5:
+            record["dir"] = folder
         self.put_files({key: record})
         # A replaced file's old copy: nothing points at it any more.
         for older in (self.files_dir / key).iterdir():
-            if older.is_dir() and older.name != md5:
+            if older.is_dir() and older.name != folder:
                 shutil.rmtree(older, ignore_errors=True)
         return record
 

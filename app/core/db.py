@@ -96,6 +96,12 @@ BUCKET_LIBRARY_FILES = "library_files"
 # Papers deleted from the app (app/library/trash.py): hidden until put back,
 # or for good once the trash is emptied. Keyed "<library id>/<paper key>".
 BUCKET_PAPER_TRASH = "paper_trash"
+# A Mendeley account connected to a user (app/mendeley/account.py), keyed by
+# user id: its OAuth tokens (sealed), where the last poll stopped, and how
+# the last sync went. And which Mendeley document, folder, file or
+# annotation each library record came from, keyed "<user id>/<Mendeley id>".
+BUCKET_MENDELEY_ACCOUNTS = "mendeley_accounts"
+BUCKET_MENDELEY_LINKS = "mendeley_links"
 
 BUCKETS = (
     BUCKET_USERS,
@@ -124,6 +130,8 @@ BUCKETS = (
     BUCKET_LIBRARY_COLLECTIONS,
     BUCKET_LIBRARY_FILES,
     BUCKET_PAPER_TRASH,
+    BUCKET_MENDELEY_ACCOUNTS,
+    BUCKET_MENDELEY_LINKS,
 )
 
 # How long a writer waits for another writer before giving up. Without it a

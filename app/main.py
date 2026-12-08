@@ -40,6 +40,7 @@ from app.extras.searches import SavedSearches
 from app.extras.summaries import Summaries
 from app.library.service import LibraryService
 from app.library.registry import LibraryRegistry
+from app.mendeley.service import MendeleyService
 from app.library.scratch import Scratch, is_scratch
 from app.review.missing import MissingReview
 from app.review.service import ReviewService
@@ -99,6 +100,11 @@ def build_app(
     # And every user's own library (the Account screen): a request reads its
     # user's. The content queue reads them all at once (libraries.union).
     libraries = LibraryRegistry(cfg, settings, store, library)
+    # Connected Mendeley accounts, synced into their users' libraries every
+    # hour; their files are downloaded when first opened. See app/mendeley/.
+    mendeley = MendeleyService(store, settings, libraries, cfg.secret_key)
+    mendeley.register()
+    registry.register("mendeley-sync", housekeeping.HOUR_SECONDS, mendeley.job)
     # Scratch lists' papers: worked out in full, in nobody's library until
     # someone imports them. See app/library/scratch.py.
     scratch = Scratch(cfg, store, libraries.root / "scratch")
@@ -288,6 +294,7 @@ def build_app(
     app.state.log_hub = log_hub
     app.state.library = library
     app.state.libraries = libraries
+    app.state.mendeley = mendeley
     app.state.boards = boards
     app.state.content = content
     app.state.figures = figures

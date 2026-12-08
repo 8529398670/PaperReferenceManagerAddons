@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 
 from app.core.db import BUCKET_USERS, Store, Transaction
-from app.core.db import BUCKET_API_KEYS
+from app.core.db import BUCKET_API_KEYS, BUCKET_MENDELEY_ACCOUNTS, BUCKET_MENDELEY_LINKS
 from app.models import from_iso, to_iso, utc_now
 from app.models.api_keys import APIKey, void_what_keys_made_tx
 from app.models.login_tokens import delete_login_tokens_for_user, delete_pending_login_tokens
@@ -274,6 +274,10 @@ def delete_user(store: Store, user_id: int, actor_id: int | None) -> Revoked | N
             api_keys=tx.delete_where(BUCKET_API_KEYS, lambda _key, key_record: key_record["user_id"] == user_id),
         )
         delete_challenges_for_user(tx, user_id)
+        # A connected Mendeley account's tokens go with the account; the
+        # papers it brought stay in the library.
+        tx.delete(BUCKET_MENDELEY_ACCOUNTS, user_id)
+        tx.delete_where(BUCKET_MENDELEY_LINKS, lambda key, _record: str(key).startswith(f"{user_id}/"))
         tx.delete(BUCKET_USERS, user_id)
     return removed
 

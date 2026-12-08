@@ -1756,6 +1756,22 @@
             </div>
           </section>
 
+          <!-- Your Mendeley account, synced into your library every hour
+               (static/js/account_mendeley.js, app/routes/account_mendeley.py). -->
+          <section class="card" id="mendeley" data-write>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="account.mendeley_heading"></h3>
+              <p class="text-body-secondary" data-i18n="account.mendeley_description"></p>
+              <p id="account-mendeley-status" class="small mb-2" role="status"></p>
+              <ul id="account-mendeley-report" class="small text-body-secondary mb-3" hidden></ul>
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" id="account-mendeley-connect" class="btn btn-primary" data-i18n="account.mendeley_connect" hidden></button>
+                <button type="button" id="account-mendeley-sync" class="btn btn-outline-secondary" data-i18n="account.mendeley_sync" hidden></button>
+                <button type="button" id="account-mendeley-disconnect" class="btn btn-outline-danger" data-i18n="account.mendeley_disconnect" hidden></button>
+              </div>
+            </div>
+          </section>
+
           <!-- A login link for your own account, to sign in on another device.
                Any signed-in user may mint one; see Api.createMyLoginLink.
                A viewer may not, so the whole card is a write. -->
@@ -2808,6 +2824,7 @@
   <script src="/js/import_page.js"></script>
   <script src="/js/import_papers.js"></script>
   <script src="/js/account_proxy.js"></script>
+  <script src="/js/account_mendeley.js"></script>
   <script src="/js/export_page.js"></script>
   <script src="/js/board_view.js"></script>
   <script src="/js/board_columns.js"></script>

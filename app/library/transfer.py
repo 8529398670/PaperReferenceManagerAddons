@@ -412,6 +412,34 @@ def _without(data: dict[str, Any], *names: str) -> dict[str, Any]:
     return {k: v for k, v in data.items() if k not in names}
 
 
+def merge_paper(existing: dict[str, Any], data: dict[str, Any], collections: set[str], key: str) -> dict[str, Any]:
+    """A paper already in the library, updated from an import's copy of it
+    (this module's and the Mendeley import's rule): the import's fields win
+    where it has a value, its tags and creators replace the old ones when it
+    has any, the date added stays, and collections are only added to."""
+    merged = dict(existing)
+    for name, value in data.items():
+        if name == "tags":
+            if value and _tag_set(value) != _tag_set(existing.get("tags")):
+                merged[name] = value
+        elif name == "creators":
+            if value:
+                merged[name] = value
+        elif name in ("dateAdded", "collections", "key"):
+            continue
+        elif value not in ("", None):
+            merged[name] = value
+    had = list(existing.get("collections") or [])
+    merged["collections"] = had + sorted(collections - set(had))
+    merged["key"] = key
+    return merged
+
+
+def same_paper(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Whether two copies of a paper differ in more than dateModified."""
+    return _without(a, "dateModified") == _without(b, "dateModified")
+
+
 def import_zip(path: Path, native: NativeLibrary, apply: bool, log: Callable[[str], None] = lambda _: None,
                cancelled: Callable[[], bool] = lambda: False) -> dict[str, Any]:
     """Reads the .zip at path into native. Without apply, only the report.
@@ -518,21 +546,7 @@ def _import(archive: Archive, native: NativeLibrary, apply: bool, log: Callable[
         imported_collections = filed.get(item.resource, set())
         if existing is not None:
             report["matched_by"][how] += 1
-            merged = dict(existing)
-            for name, value in data.items():
-                if name == "tags":
-                    if value and _tag_set(value) != _tag_set(existing.get("tags")):
-                        merged[name] = value
-                elif name == "creators":
-                    if value:
-                        merged[name] = value
-                elif name == "dateAdded":
-                    continue
-                elif value not in ("", None):
-                    merged[name] = value
-            had = list(existing.get("collections") or [])
-            merged["collections"] = had + sorted(imported_collections - set(had))
-            merged["key"] = key
+            merged = merge_paper(existing, data, imported_collections, key)
             if _without(merged, "dateModified") == _without(existing, "dateModified"):
                 report["unchanged"] += 1
             else:

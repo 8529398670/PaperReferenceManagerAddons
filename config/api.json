@@ -1422,6 +1422,18 @@
         ],
         "type": "object"
       },
+      "MendeleyConnect": {
+        "properties": {
+          "url": {
+            "description": "Mendeley's consent page: open it in this browser tab.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
       "MyLibrary": {
         "properties": {
           "error": {
@@ -1477,6 +1489,49 @@
           "papers",
           "ready",
           "url"
+        ],
+        "type": "object"
+      },
+      "MyMendeley": {
+        "properties": {
+          "configured": {
+            "description": "Whether this server has a Mendeley app set up (config.yaml mendeley:). false: nothing can be connected.",
+            "type": "boolean"
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "last_at": {
+            "description": "When the last sync started, in Unix seconds. 0: none yet.",
+            "type": "number"
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "last_ok": {
+            "type": "boolean"
+          },
+          "last_report": {
+            "description": "The last sync's counts: papers, new, updated, unchanged, notes_new, files_new, annotations_new, collections_new, deleted_upstream ...",
+            "type": "object"
+          },
+          "name": {
+            "description": "The connected Mendeley account's display name. Empty when none is.",
+            "type": "string"
+          },
+          "needs_connect": {
+            "description": "true when Mendeley no longer accepts the stored sign-in: connect again.",
+            "type": "boolean"
+          },
+          "running": {
+            "description": "What a sync running now is doing. Empty when none runs.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "configured",
+          "connected",
+          "name"
         ],
         "type": "object"
       },
@@ -3577,6 +3632,228 @@
           }
         ],
         "summary": "Stop your own login link working",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/account/mendeley": {
+      "get": {
+        "description": "Whether a Mendeley account is connected, and how its last sync went.",
+        "operationId": "get_api_account_mendeley",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMendeley"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Your Mendeley account",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/account/mendeley/connect": {
+      "post": {
+        "description": "Starts connecting: answers with Mendeley's consent page, which sends the browser back to this server's /mendeley/callback once you allow it.",
+        "operationId": "post_api_account_mendeley_connect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MendeleyConnect"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Connect your Mendeley account",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/account/mendeley/disconnect": {
+      "post": {
+        "description": "Forgets the account's sign-in. The papers it brought stay in your library. To withdraw this server's access on Mendeley's side too, remove it under Mendeley's Settings > Connections.",
+        "operationId": "post_api_account_mendeley_disconnect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMendeley"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Disconnect your Mendeley account",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/account/mendeley/sync": {
+      "post": {
+        "description": "Starts a sync in the background (one runs every hour anyway). GET /api/account/mendeley says how it goes.",
+        "operationId": "post_api_account_mendeley_sync",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMendeley"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Sync your Mendeley account now",
         "tags": [
           "Account"
         ]

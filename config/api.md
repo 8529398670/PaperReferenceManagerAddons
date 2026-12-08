@@ -65,6 +65,10 @@ An error reply is a JSON object whose `error` says what went wrong.
 | POST | [`/api/account/library/native`](#post-apiaccountlibrarynative) | Keep your library on this server | browser session only, anyone signed in |
 | POST | [`/api/account/login-link`](#post-apiaccountlogin-link) | A login link for yourself | browser session or API key, anyone signed in |
 | POST | [`/api/account/login-link/cancel`](#post-apiaccountlogin-linkcancel) | Stop your own login link working | browser session or API key, anyone signed in |
+| GET | [`/api/account/mendeley`](#get-apiaccountmendeley) | Your Mendeley account | browser session only, anyone signed in |
+| POST | [`/api/account/mendeley/connect`](#post-apiaccountmendeleyconnect) | Connect your Mendeley account | browser session only, anyone signed in |
+| POST | [`/api/account/mendeley/disconnect`](#post-apiaccountmendeleydisconnect) | Disconnect your Mendeley account | browser session only, anyone signed in |
+| POST | [`/api/account/mendeley/sync`](#post-apiaccountmendeleysync) | Sync your Mendeley account now | browser session only, anyone signed in |
 | POST | [`/api/account/pin`](#post-apiaccountpin) | Set or clear your PIN | browser session only, anyone signed in |
 | POST | [`/api/account/proxy`](#post-apiaccountproxy) | Set your library proxy | browser session only, anyone signed in |
 | POST | [`/api/account/proxy/clear`](#post-apiaccountproxyclear) | Forget your library proxy | browser session only, anyone signed in |
@@ -232,6 +236,84 @@ Void your account's live login link without making a new one. Devices it already
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 | `removed` | integer | yes |  | Links removed: 0 or 1. |
+
+### GET /api/account/mendeley
+
+Your Mendeley account
+
+Whether a Mendeley account is connected, and how its last sync went.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 401, 403, 429, 503 |
+
+**Reply 200**: Success
+
+[`MyMendeley`](#mymendeley).
+
+### POST /api/account/mendeley/connect
+
+Connect your Mendeley account
+
+Starts connecting: answers with Mendeley's consent page, which sends the browser back to this server's /mendeley/callback once you allow it.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`MendeleyConnect`](#mendeleyconnect).
+
+### POST /api/account/mendeley/disconnect
+
+Disconnect your Mendeley account
+
+Forgets the account's sign-in. The papers it brought stay in your library. To withdraw this server's access on Mendeley's side too, remove it under Mendeley's Settings > Connections.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`MyMendeley`](#mymendeley).
+
+### POST /api/account/mendeley/sync
+
+Sync your Mendeley account now
+
+Starts a sync in the background (one runs every hour anyway). GET /api/account/mendeley says how it goes.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`MyMendeley`](#mymendeley).
 
 ### POST /api/account/pin
 
@@ -6863,6 +6945,12 @@ One of these:
 | `unpaired_local` | integer | yes |  |  |
 | `unpaired_server` | integer | yes |  |  |
 
+### MendeleyConnect
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `url` | string | yes |  | Mendeley's consent page: open it in this browser tab. |
+
 ### MyLibrary
 
 | Field | Type | Required | Limits | Description |
@@ -6878,6 +6966,20 @@ One of these:
 | `server_allowed` | boolean | no | default `true` | Whether you may read the server's library (library.users_read_server; always for the owner and admins). false: until you connect your own, you see no papers. |
 | `server_source` | string | no |  | Where the server's library comes from (library.source): none, local, remote or native. |
 | `url` | string | yes |  | Your server's address. Empty when own is false. |
+
+### MyMendeley
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `configured` | boolean | yes |  | Whether this server has a Mendeley app set up (config.yaml mendeley:). false: nothing can be connected. |
+| `connected` | boolean | yes |  |  |
+| `last_at` | number | no |  | When the last sync started, in Unix seconds. 0: none yet. |
+| `last_error` | string | no |  |  |
+| `last_ok` | boolean | no |  |  |
+| `last_report` | object | no |  | The last sync's counts: papers, new, updated, unchanged, notes_new, files_new, annotations_new, collections_new, deleted_upstream ... |
+| `name` | string | yes |  | The connected Mendeley account's display name. Empty when none is. |
+| `needs_connect` | boolean | no |  | true when Mendeley no longer accepts the stored sign-in: connect again. |
+| `running` | string | no |  | What a sync running now is doing. Empty when none runs. |
 
 ### MyProxy
 

@@ -213,6 +213,7 @@ const App = {
     ImportPage.init();
     ImportPapers.init( me );
     AccountProxy.init( me );
+    AccountMendeley.init( me );
     ExportPage.init();
     Trash.init();
     SummariesView.init();

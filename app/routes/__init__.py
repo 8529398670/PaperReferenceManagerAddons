@@ -45,6 +45,7 @@ from app.core.static_files import StaticServer
 from app.routes import (
     account,
     account_library,
+    account_mendeley,
     account_proxy,
     admin,
     api_docs_md,
@@ -135,6 +136,7 @@ class RequireLogs(Guard):
 MODULES = [
     account,
     account_library,
+    account_mendeley,
     account_proxy,
     admin,
     api_docs_md,
@@ -280,6 +282,9 @@ def build_routes(static_server: StaticServer, live_reload: Watcher | None = None
         # The Word add-in's manifest, written for the address it is served
         # from (app/routes/word.py). The add-in's pages are static/word/.
         Route("/word/manifest.xml", word.manifest),
+        # Where Mendeley sends the browser back after connecting an account
+        # (mendeley.redirect_uri; app/routes/account_mendeley.py).
+        Route("/mendeley/callback", account_mendeley.callback),
     ]
     for declared in declared_routes():
         middleware = [Middleware(guard) for guard in declared.guards]
