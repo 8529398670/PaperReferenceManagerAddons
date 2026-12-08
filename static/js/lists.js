@@ -284,10 +284,51 @@ const Lists = {
     Dom.get( "list-picker" ).addEventListener( "change" , () => panel.classList.remove( "is-compact" ) );
   },
 
+  // The calculated columns: worked out from the library for each paper, never
+  // typed in or stored on the list. Shown or not per list, per browser
+  // (localStorage "list-calc-cols": { slug: [ ids ] }), off until ticked.
+  CALC_COLUMNS: [
+    { id: "_date_added" , label: "lists.added_column" , width: 8 , value: ( paper ) => Lists.dayMonYear( paper.added ) },
+  ],
+
+  // "2026-12-08 16:02:52" -> "08DEC2026"; anything else as it came.
+  dayMonYear( text ) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec( text || "" );
+    if ( !m ) return text || "";
+    const months = [ "JAN" , "FEB" , "MAR" , "APR" , "MAY" , "JUN" , "JUL" , "AUG" , "SEP" , "OCT" , "NOV" , "DEC" ];
+    return m[ 3 ] + ( months[ Number( m[ 2 ] ) - 1 ] || m[ 2 ] ) + m[ 1 ];
+  },
+
+  calcShown() {
+    try {
+      const all = JSON.parse( this.local( "list-calc-cols" ) || "{}" ) || {};
+      return new Set( all[ this.slug ] || [] );
+    } catch ( error ) {
+      return new Set();
+    }
+  },
+
+  setCalcShown( id , on ) {
+    let all = {};
+    try {
+      all = JSON.parse( this.local( "list-calc-cols" ) || "{}" ) || {};
+    } catch ( error ) { /* start again */ }
+    const shown = new Set( all[ this.slug ] || [] );
+    if ( on ) shown.add( id );
+    else shown.delete( id );
+    if ( shown.size ) all[ this.slug ] = [ ...shown ];
+    else delete all[ this.slug ];
+    this.local( "list-calc-cols" , JSON.stringify( all ) );
+    this.draw();
+  },
+
   columns() {
     const doc = this.view.doc;
     const folded = new Set( ( doc.options && doc.options.fold_cols ) || [] );
-    return ( doc.columns || [] ).filter( ( column ) => !folded.has( column.id ) );
+    const shown = this.calcShown();
+    const calc = this.CALC_COLUMNS.filter( ( column ) => shown.has( column.id ) )
+      .map( ( column ) => ( { id: column.id , label: I18n.get( column.label ) , calc: column.value , width: column.width } ) );
+    return calc.concat( ( doc.columns || [] ).filter( ( column ) => !folded.has( column.id ) ) );
   },
 
   draw() {

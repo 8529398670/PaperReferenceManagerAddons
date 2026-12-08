@@ -97,7 +97,7 @@ const ListTools = {
     // Order by, once.
     const order = Dom.get( "list-order-items" );
     [ [ "tags" , "lists.order_tags" ] , [ "year" , "lists.order_year_desc" ] , [ "year_asc" , "lists.order_year_asc" ] ,
-      [ "cites" , "lists.order_cites" ] , [ "title" , "lists.order_title" ] , [ "added" , "lists.order_added" ] ].forEach( ( [ by , key ] ) => {
+      [ "cites" , "lists.order_cites" ] , [ "title" , "lists.order_title" ] , [ "added" , "lists.order_added" ] , [ "imported" , "lists.order_imported" ] ].forEach( ( [ by , key ] ) => {
       const button = Dom.el( "button" , { class: "dropdown-item" , attrs: { type: "button" } , text: I18n.get( key ) , on: { click: () => this.orderBy( by ) } } );
       if ( by === "cites" ) {
         // OpenAlex counts arrive with the per-paper content (phase 4).

@@ -811,6 +811,8 @@ lists:
   unlocked_by: "{by} made this list editable again."
   close: "Close"
   paper_column: "Paper"
+  # A column worked out from the library, not typed in: when the paper was first imported.
+  added_column: "Date Added"
   resize_help: "Drag to resize; double-click to reset"
   # A cell: {column} is its column, {title} the paper.
   cell_label: "{column}: {title}"
@@ -872,6 +874,7 @@ lists:
   order_cites_later: "Needs citation counts, which arrive with the paper content (phase 4)."
   order_title: "Title"
   order_added: "Date added to this list"
+  order_imported: "Date imported, newest first"
   auto_move: "Auto-move"
   auto_move_help: "When a row's tags change, slide it next to the rows with the same tags"
   add_where: "Add to"

@@ -135,10 +135,11 @@ class BoardService:
         (links), as the content stages have them so far."""
         catalogue = catalogue if catalogue is not None else self.catalogue
         out = {}
-        here = [key for key in keys if catalogue.get(key) is not None]
+        papers = {key: catalogue.get(key) for key in keys}
+        here = [key for key, paper in papers.items() if paper is not None]
         found = self.content.meta(here, links) if (self.content is not None and (mods or links)) else {}
         for key in here:
-            out[key] = {"in_library": True, **found.get(key, {})}
+            out[key] = {"in_library": True, "added": papers[key].record.get("date_added") or "", **found.get(key, {})}
         return out
 
     def parse_refs(self, text: str) -> list[dict[str, Any]]:
@@ -450,6 +451,7 @@ class BoardService:
                     "authors": paper.record.get("authors", [])[:3],
                     "n_authors": len(paper.record.get("authors", [])),
                     "content": badges.get(row["key"]),
+                    "added": paper.record.get("date_added") or "",
                 }
         return out
 

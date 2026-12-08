@@ -33,6 +33,7 @@ const BoardColumns = {
   sheet: null,
   rule: null,
   ids: [],
+  defaults: {},
   drawn: [],
 
   init( lists ) {
@@ -89,7 +90,7 @@ const BoardColumns = {
     let others = 0;
     this.ids.forEach( ( id ) => {
       if ( id === "paper" ) return;
-      out[ id ] = kept[ id ] || Math.round( this.COLUMN * rem );
+      out[ id ] = kept[ id ] || Math.round( ( this.defaults[ id ] || this.COLUMN ) * rem );
       others += out[ id ];
     } );
     if ( kept.paper ) {
@@ -109,6 +110,10 @@ const BoardColumns = {
   // columns: the shown columns in order (not the Paper one).
   layout( columns ) {
     this.ids = [ "paper" ].concat( columns.map( ( column ) => column.id ) );
+    this.defaults = {};
+    columns.forEach( ( column ) => {
+      if ( column.width ) this.defaults[ column.id ] = column.width;
+    } );
     this.apply();
   },
 

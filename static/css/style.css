@@ -1091,6 +1091,8 @@ body.board-resizing, body.board-resizing * { cursor: col-resize !important; user
   cursor: text;
 }
 .board-cell:hover, .board-cell:focus-visible { border-color: var(--app-border); }
+.board-cell-calc { cursor: auto; color: var(--bs-secondary-color); }
+.board-cell-calc:hover { border-color: transparent; }
 .board-cell a { color: var(--app-link); }
 .board-cell-placeholder { color: var(--bs-secondary-color); opacity: 0.55; }
 .board-cell:has(textarea) { padding: 0; border: 0; overflow: visible; max-height: none; }

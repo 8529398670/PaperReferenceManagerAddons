@@ -198,7 +198,8 @@ const ListPanels = {
     const folded = new Set( ( doc.options && doc.options.fold_cols ) || [] );
     const cols = doc.columns || [];
     // Not while someone is typing in it: that would throw their text away.
-    const sig = JSON.stringify( [ cols , [ ...folded ] , locked ] );
+    const calcShown = lists.calcShown();
+    const sig = JSON.stringify( [ lists.slug , cols , [ ...folded ] , [ ...calcShown ] , locked ] );
     if ( menu.contains( document.activeElement ) && document.activeElement.matches( "input[type=text]" ) ) return;
     if ( sig === this.columnsSig && menu.childElementCount ) return;
     this.columnsSig = sig;
@@ -233,6 +234,18 @@ const ListPanels = {
       items.push( Dom.el( "li" , { children: [ Dom.el( "div" , {
         class: "dropdown-item-text d-flex align-items-center gap-2 data-table-menu-item",
         children: [ box , Dom.el( "span" , { class: "flex-grow-1 text-nowrap" , text: I18n.get( key ) } ) ],
+      } ) ] } ) );
+    } );
+    // The calculated columns (Lists.CALC_COLUMNS): after Paper, before the
+    // list's own. Shown per browser, so they can be ticked on a view-only list.
+    lists.CALC_COLUMNS.forEach( ( column ) => {
+      const id = "list-col-" + column.id;
+      const box = Dom.el( "input" , { class: "form-check-input mt-0" , attrs: { type: "checkbox" , id: id } } );
+      box.checked = calcShown.has( column.id );
+      box.addEventListener( "change" , () => lists.setCalcShown( column.id , box.checked ) );
+      items.push( Dom.el( "li" , { children: [ Dom.el( "div" , {
+        class: "dropdown-item-text d-flex align-items-center gap-2 data-table-menu-item",
+        children: [ box , Dom.el( "label" , { class: "form-check-label flex-grow-1 text-nowrap" , text: I18n.get( column.label ) , attrs: { for: id } } ) ],
       } ) ] } ) );
     } );
     cols.forEach( ( column , index ) => {

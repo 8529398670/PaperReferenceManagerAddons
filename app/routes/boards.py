@@ -312,7 +312,15 @@ def run_ops(service: BoardService, slug: str, batch: Any, user_name: str, if_rev
     if slug == LIBRARY:
         raise boards.BoardError("the Library is read-only: add its papers to a list instead", 403)
     slug = boards.find_board(service.store, slug)["slug"]
-    applied = boards.apply_ops(service.store, slug, batch, service.ctx(), user_name, if_rev=if_rev, dry_run=dry_run)
+    ctx = service.ctx()
+    if catalogue is not None:
+        # What ops ask about papers (meta: date imported, modalities, links)
+        # comes from the reader's own library first, then the server's -- as
+        # the page they are looking at has it.
+        server_meta = ctx.meta
+        ctx.meta = lambda keys, mods=False, links=False, titles=None: {  # noqa: E731
+            **server_meta(keys, mods, links, titles), **service.meta(keys, mods, links, titles, catalogue)}
+    applied = boards.apply_ops(service.store, slug, batch, ctx, user_name, if_rev=if_rev, dry_run=dry_run)
     mirrored: list[dict[str, Any]] = []
     if applied.changed:
         service.changed(slug, applied.rev, user_name)

@@ -635,14 +635,16 @@ def op_reorder( doc , ctx , p ):
     return { "rows": [ _brief( "items" , it , doc ) for _ , it in picks ] }
 
 
-SORTS = ( "year" , "year_asc" , "cites" , "title" , "added" , "tags" )
+SORTS = ( "year" , "year_asc" , "cites" , "title" , "added" , "imported" , "tags" )
 
 
 def op_sort( doc , ctx , p ):
     """Re-stack the whole list and KEEP it -- the "Order by" lens followed by
     ⇩ Keep this order. year ( newest first ) , year_asc , cites ( most cited
     first ) , title , added ( oldest first ) , tags ( papers with the same tags
-    together , each group in the order you had it )."""
+    together , each group in the order you had it ) , imported ( when the paper
+    was first imported into the library , newest first ; papers not in the
+    library last , in the order you had them )."""
     by    = p.get( "by" )
     items = _items( doc )
     if by not in SORTS:
@@ -660,6 +662,11 @@ def op_sort( doc , ctx , p ):
     elif by == "cites":
         m = ctx.meta( [ it[ "key" ] for it in items ] , False , False , None )
         doc[ "items" ] = sorted( items , key=lambda it: -( ( m.get( it[ "key" ] ) or {} ).get( "cited_by" ) or 0 ) )
+    elif by == "imported":
+        m    = ctx.meta( [ it[ "key" ] for it in items ] , False , False , None )
+        when = { it[ "key" ]: str( ( m.get( it[ "key" ] ) or {} ).get( "added" ) or "" ) for it in items }
+        have = sorted( ( it for it in items if when[ it[ "key" ] ] ) , key=lambda it: when[ it[ "key" ] ] , reverse=True )
+        doc[ "items" ] = have + [ it for it in items if not when[ it[ "key" ] ] ]
     elif by == "year":
         doc[ "items" ] = sorted( items , key=lambda it: -( it.get( "year" ) or 0 ) )
     elif by == "year_asc":

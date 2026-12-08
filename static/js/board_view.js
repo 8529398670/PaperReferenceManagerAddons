@@ -476,6 +476,15 @@ const BoardView = {
   // The cell as it reads: text, with every URL a link that opens in a
   // background tab. Clicking anywhere else in it edits it.
   cell( item , column , ctx ) {
+    // A calculated column: read from the library, never edited.
+    if ( column.calc ) {
+      const shown = column.calc( ( ctx.papers || {} )[ item.key ] || {} );
+      return Dom.el( "div" , {
+        class: "board-cell board-cell-calc text-nowrap" + ( shown ? "" : " is-empty" ),
+        text: shown,
+        attrs: { "data-col": column.id , "aria-label": I18n.get( "lists.cell_label" ).replace( "{column}" , () => column.label ).replace( "{title}" , () => item.title || "" ) },
+      } );
+    }
     const value = ( item.fields || {} )[ column.id ] || "";
     const cell = Dom.el( "div" , {
       class: "board-cell" + ( value ? "" : " is-empty" ),
