@@ -81,15 +81,15 @@
           <a class="nav-link" href="/lists" data-nav="lists"><i class="bi bi-book" aria-hidden="true"></i><span data-i18n="nav.lists"></span></a>
           <a class="nav-link" href="/missing" data-nav="missing"><i class="bi bi-search-heart" aria-hidden="true"></i><span data-i18n="nav.missing"></span></a>
           <a class="nav-link" href="/searches" data-nav="searches"><i class="bi bi-bookmark-star" aria-hidden="true"></i><span data-i18n="nav.searches"></span></a>
-          <a class="nav-link" href="/import" data-nav="import"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i><span data-i18n="nav.import"></span></a>
-          <a class="nav-link" href="/export" data-nav="export"><i class="bi bi-box-arrow-up" aria-hidden="true"></i><span data-i18n="nav.export"></span></a>
           <a class="nav-link" href="/figures" data-nav="figures"><i class="bi bi-images" aria-hidden="true"></i><span data-i18n="nav.figures"></span></a>
+          <a class="nav-link" href="/summaries" data-nav="summaries"><i class="bi bi-card-text" aria-hidden="true"></i><span data-i18n="nav.summaries"></span></a>
           <a class="nav-link" href="/code" data-nav="code"><i class="bi bi-code-slash" aria-hidden="true"></i><span data-i18n="nav.code"></span></a>
           <a class="nav-link" href="/datasets" data-nav="datasets"><i class="bi bi-database" aria-hidden="true"></i><span data-i18n="nav.datasets"></span></a>
           <a class="nav-link" href="/review" data-nav="review"><i class="bi bi-clipboard-check" aria-hidden="true"></i><span data-i18n="nav.review"></span></a>
           <a class="nav-link" href="/review-rules" data-nav="review-rules"><i class="bi bi-funnel" aria-hidden="true"></i><span data-i18n="nav.review_rules"></span></a>
-          <a class="nav-link" href="/summaries" data-nav="summaries"><i class="bi bi-card-text" aria-hidden="true"></i><span data-i18n="nav.summaries"></span></a>
-          <a class="nav-link" href="/trash" data-nav="trash"><i class="bi bi-trash" aria-hidden="true"></i><span data-i18n="nav.trash"></span><span id="sidebar-trash-count" class="badge text-bg-light border ms-auto" hidden></span></a>
+          <a class="nav-link" href="/import" data-nav="import"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i><span data-i18n="nav.import"></span></a>
+          <a class="nav-link" href="/export" data-nav="export"><i class="bi bi-box-arrow-up" aria-hidden="true"></i><span data-i18n="nav.export"></span></a>
+          <a class="nav-link" href="/trash" data-nav="trash"><i class="bi bi-trash" aria-hidden="true"></i><span data-i18n="nav.trash"></span></a>
           <a class="nav-link" href="/status" data-nav="status"><i class="bi bi-activity" aria-hidden="true"></i><span data-i18n="nav.status"></span></a>
           <hr class="sidebar-rule" />
           <!-- Account: its second line names who is signed in (App.labelAccount). -->
@@ -559,6 +559,16 @@
           </ul>
           <!-- PDFs and URLs: static/js/import_papers.js (app/routes/imports.py). -->
           <div id="import-target-off" class="alert alert-warning small" role="status" hidden></div>
+          <div id="import-lists" class="d-flex flex-wrap align-items-center gap-2 mb-3" data-write hidden>
+            <span class="small" data-i18n="import_papers.lists_label"></span>
+            <div class="dropdown">
+              <button id="import-lists-button" type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                <i class="bi bi-collection" aria-hidden="true"></i> <span id="import-lists-chosen"></span>
+              </button>
+              <ul id="import-lists-menu" class="dropdown-menu import-lists-menu"></ul>
+            </div>
+            <span class="small text-body-secondary" data-i18n="import_papers.lists_help"></span>
+          </div>
           <div id="import-pdf-pane" data-import-pane="pdf">
             <div class="card" data-write>
               <div class="card-body">
@@ -704,7 +714,9 @@
                 <h3 class="h5 card-title" data-i18n="export_page.lists_title"></h3>
                 <p class="mb-0 small text-body-secondary" data-i18n="export_page.lists_help"></p>
               </div>
-              <button id="export-lists-zip" type="button" class="btn btn-primary"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i> <span data-i18n="export_page.lists_button"></span></button>
+              <label for="export-list-pick" class="visually-hidden" data-i18n="export_page.lists_pick"></label>
+              <select id="export-list-pick" class="form-select w-auto"></select>
+              <button id="export-lists-go" type="button" class="btn btn-primary"><i class="bi bi-download" aria-hidden="true"></i> <span data-i18n="export_page.lists_button"></span></button>
             </div>
           </div>
           <div class="card mb-3">
@@ -1298,18 +1310,12 @@
                 <select id="list-picker" class="form-select w-auto"></select>
                 <div class="dropdown" id="list-menu-holder" hidden>
                   <button id="list-menu" data-i18n-attr="title:lists.menu" type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                    <i class="bi bi-list-ul" aria-hidden="true"></i> <span data-i18n="lists.menu"></span>
+                    <i class="bi bi-gear" aria-hidden="true"></i> <span data-i18n="lists.menu"></span>
                   </button>
                   <div id="list-menu-items" class="dropdown-menu list-menu"></div>
                 </div>
                 <button id="list-new" data-i18n-attr="title:lists.new" type="button" class="btn btn-outline-secondary btn-sm">
                   <i class="bi bi-plus-lg" aria-hidden="true"></i> <span data-i18n="lists.new"></span>
-                </button>
-                <button id="list-import" data-i18n-attr="title:lists.import" type="button" class="btn btn-outline-secondary btn-sm">
-                  <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> <span data-i18n="lists.import"></span>
-                </button>
-                <button id="list-export-all" data-i18n-attr="title:lists.export_all" type="button" class="btn btn-outline-secondary btn-sm">
-                  <i class="bi bi-file-earmark-zip" aria-hidden="true"></i> <span data-i18n="lists.export_all"></span>
                 </button>
                 <span id="list-count" class="text-body-secondary small"></span>
                 <span id="list-state" class="ms-auto small text-body-secondary" role="status"></span>

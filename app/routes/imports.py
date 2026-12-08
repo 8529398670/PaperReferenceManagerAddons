@@ -8,6 +8,7 @@ job a person; the page polls GET /api/import for how each row is getting on.
 from __future__ import annotations
 
 import re
+import time
 from typing import Annotated, Any, Callable, ClassVar
 
 from msgspec import Meta
@@ -31,10 +32,86 @@ MAX_URLS = 200
 MAX_URL_LENGTH = 2000
 SPLIT_RE = re.compile(r"[\s,]+")
 RETRY_STATES = (resolve.LOGIN, resolve.FAILED)
+LANDED = (resolve.ADDED, resolve.METADATA, resolve.EXISTS)
+MAX_LISTS = 50
+LISTS_DESCRIPTION = "Lists each paper also joins, by slug, once it is in your library (or found already there). Empty: the library only."
 
 
 def get_imports(request: Request) -> jobs.Imports:
     return request.app.state.imports
+
+
+def target_lists(request: Request, slugs: list[str]) -> list[str]:
+    """The lists an import puts its papers on, by their current slugs, or
+    Refused: each must exist and be an ordinary list."""
+    from app.boards import store as boards
+    from app.boards.service import LIBRARY
+    from app.library.scratch import is_scratch
+
+    found: list[str] = []
+    for slug in slugs:
+        slug = (slug or "").strip()
+        if not slug or slug == LIBRARY:
+            continue
+        try:
+            record = boards.find_board(get_store(request), slug)
+        except boards.BoardError as refusal:
+            raise Refused(refusal.status, str(refusal)) from None
+        if is_scratch(record):
+            raise Refused(409, f"{record.get('name') or slug!r} is a scratch list: send papers to it from its own page")
+        if record["slug"] not in found:
+            found.append(record["slug"])
+    if len(found) > MAX_LISTS:
+        raise Refused(400, f"at most {MAX_LISTS} lists at once")
+    return found
+
+
+def lists_on_row(request: Request) -> Callable[[dict[str, Any]], None]:
+    """Puts each paper a row stored (or found already had) on the lists the
+    row names. Runs on the job's thread."""
+    from app.library.zotero import normalize_doi, synthetic_key
+    from app.routes.boards import actor_name, get_service, run_ops
+    from app.routes.library import get_catalogue
+
+    service = get_service(request)
+    by = actor_name(request)
+    target = _target(request)
+    catalogue = getattr(target.service, "catalogue", None) or get_catalogue(request)
+
+    def paper_for(row: dict[str, Any]) -> Any:
+        key = str(row.get("key") or "")
+        paper = catalogue.find(key) if key else None
+        # A paper just stored reaches the catalogue at its next sync.
+        for _ in range(5):
+            if paper is not None or row.get("state") == resolve.EXISTS:
+                break
+            catalogue.sync()
+            paper = catalogue.find(key)
+            if paper is None:
+                time.sleep(1)
+        return paper
+
+    def on_row(row: dict[str, Any]) -> None:
+        slugs = row.get("lists") or []
+        if not slugs or row.get("state") not in LANDED:
+            return
+        paper = paper_for(row)
+        record = paper.record if paper is not None else {}
+        key = paper.key if paper is not None else (normalize_doi(row.get("doi") or "") or synthetic_key(row.get("key")))
+        if not key:
+            return
+        hit = {"key": key, "title": record.get("title") or row.get("title") or "", "doi": record.get("doi") or row.get("doi") or "",
+               "year": record.get("year"), "journal": record.get("journal") or "", "in_library": paper is not None}
+        missed: list[str] = []
+        for slug in slugs:
+            try:
+                run_ops(service, slug, [{"op": "add", "paper": hit, "if_absent": True}], by, None, False, catalogue)
+            except Exception as error:  # noqa: BLE001 - the paper is stored; the other lists go on
+                missed.append(f"{slug}: {error}")
+        if missed:
+            row["message"] = ((row.get("message") or "") + " (not put on " + "; ".join(missed) + ")").strip()
+
+    return on_row
 
 
 def importer_factory(request: Request, target: ingest.Target | None = None, match: Any = None,
@@ -118,6 +195,7 @@ def import_status(request: Request, body: Empty) -> ImportStatus:
 class ImportUrls(RequestType):
     text: Annotated[str, Meta(max_length=MAX_URLS * MAX_URL_LENGTH, description="URLs, DOIs or arXiv ids, one a line (or separated by spaces).")] = ""
     urls: Annotated[list[str], Meta(max_length=MAX_URLS, description="The same, as a list.")] = []
+    lists: Annotated[list[str], Meta(max_length=MAX_LISTS, description=LISTS_DESCRIPTION)] = []
 
 
 def split_urls(text: str, urls: list[str]) -> list[str]:
@@ -145,9 +223,11 @@ def import_urls(request: Request, body: ImportUrls) -> ImportStatus:
         raise Refused(400, f"at most {MAX_URLS} at once")
     if any(len(u) > MAX_URL_LENGTH for u in wanted):
         raise Refused(400, f"a URL may be at most {MAX_URL_LENGTH} characters")
+    slugs = target_lists(request, body.lists)
     make = importer_factory(request)
     try:
-        job = get_imports(request).add(actor_from(request).user.id, make, [("url", u) for u in wanted])
+        job = get_imports(request).add(actor_from(request).user.id, make, [("url", u, slugs) for u in wanted],
+                                       lists_on_row(request) if slugs else None)
     except jobs.ImportRefused as error:
         raise refused(error) from None
     return status_of(request, job)
@@ -158,6 +238,7 @@ class ImportPdf(RequestType):
     filename: Annotated[str, QUERY, Meta(max_length=255, description="The file's name.")] = ""
     size: Annotated[int, QUERY, Meta(ge=1, description="The whole file's size in bytes.")] = 1
     offset: Annotated[int, QUERY, Meta(ge=0, description="Where this piece starts: a multiple of chunk_bytes. 0 starts the file over.")] = 0
+    lists: Annotated[str, QUERY, Meta(max_length=4000, description=LISTS_DESCRIPTION + " Comma-separated; read with the last piece.")] = ""
 
 
 class ImportPdfReply(Reply, kw_only=True):
@@ -183,12 +264,15 @@ async def import_pdf(request: Request, body: ImportPdf) -> ImportPdfReply:
     name = (body.filename or "").replace("\\", "/").rsplit("/", 1)[-1].strip() or "paper.pdf"
     imports = get_imports(request)
     user_id = actor_from(request).user.id
-    make = await run_in_threadpool(importer_factory, request) if body.offset == 0 or body.offset + len(data) >= body.size else None
+    last = body.offset + len(data) >= body.size
+    make = await run_in_threadpool(importer_factory, request) if body.offset == 0 or last else None
+    slugs = await run_in_threadpool(target_lists, request, body.lists.split(",")) if last else []
+    on_row = await run_in_threadpool(lists_on_row, request) if slugs else None
     try:
         received, whole = await run_in_threadpool(imports.piece, user_id, body.upload, body.size, body.offset, data, ingest.UPLOAD_PIECE)
         if whole is not None:
             assert make is not None
-            imports.add(user_id, make, [("pdf", (str(whole), name))])
+            imports.add(user_id, make, [("pdf", (str(whole), name), slugs)], on_row)
     except jobs.ImportRefused as error:
         raise refused(error) from None
     return ImportPdfReply(received=received, done=whole is not None)
@@ -210,7 +294,7 @@ def retry_import(request: Request, body: RetryBody) -> ImportStatus:
     if not states:
         raise Refused(400, "states may be login, failed and metadata")
     make = importer_factory(request)
-    job = get_imports(request).retry(actor_from(request).user.id, make, states)
+    job = get_imports(request).retry(actor_from(request).user.id, make, states, lists_on_row(request))
     return status_of(request, job)
 
 

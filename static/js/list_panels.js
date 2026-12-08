@@ -124,7 +124,8 @@ const ListPanels = {
       groups(
         [ item( "bi-copy" , "lists.menu_duplicate" , () => manage.duplicate() ),
           item( "bi-link-45deg" , "lists.menu_link" , () => manage.link() ) ],
-        [ item( "bi-download" , "lists.menu_csv_export" , () => this.exportCsv( false ) ),
+        [ item( "bi-filetype-csv" , "lists.menu_csv_new" , () => this.importCsv( { target: "new" } ) ),
+          item( "bi-download" , "lists.menu_csv_export" , () => this.exportCsv( false ) ),
           item( "bi-funnel" , "lists.menu_csv_export_shown" , () => this.exportCsv( true ) ) ],
         [ item( "bi-trash3" , "lists.menu_deleted" , () => manage.deleted() ) ],
       );
@@ -520,14 +521,19 @@ const ListPanels = {
   // new list, or onto the open one at the top, the bottom or a row number.
   // settings.target: "new" or "this" (the open list), picked first.
   // Every list as a CSV each, in one .zip: what Import reads back as new lists.
-  async exportAll() {
+  exportAll() {
+    return this.download( "/api/lists/export.zip" , "lists.zip" );
+  },
+
+  // A file from the server, saved under the name it gives (else fallback).
+  async download( path , fallback ) {
     try {
-      const response = await fetch( "/api/lists/export.zip" , { credentials: "same-origin" } );
+      const response = await fetch( path , { credentials: "same-origin" } );
       if ( !response.ok ) throw new Error( ( await response.json().catch( () => ( {} ) ) ).error || response.statusText );
       const disposition = response.headers.get( "Content-Disposition" ) || "";
       const named = disposition.match( /filename="([^"]+)"/ );
       const url = URL.createObjectURL( await response.blob() );
-      const link = Dom.el( "a" , { attrs: { href: url , download: named ? named[ 1 ] : "lists.zip" } } );
+      const link = Dom.el( "a" , { attrs: { href: url , download: named ? named[ 1 ] : fallback } } );
       document.body.appendChild( link );
       link.click();
       link.remove();

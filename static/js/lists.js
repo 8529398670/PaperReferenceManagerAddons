@@ -89,8 +89,6 @@ const Lists = {
     } );
     Dom.get( "list-picker" ).addEventListener( "change" , ( event ) => this.open( event.target.value ) );
     Dom.get( "list-new" ).addEventListener( "click" , () => this.showNewForm( true ) );
-    Dom.get( "list-import" ).addEventListener( "click" , () => ListPanels.importCsv( { target: "this" } ) );
-    Dom.get( "list-export-all" ).addEventListener( "click" , () => ListPanels.exportAll() );
     Dom.get( "list-new-cancel" ).addEventListener( "click" , () => this.showNewForm( false ) );
     Dom.onSubmit( Dom.get( "list-new-form" ) , this.onCreate.bind( this ) );
     this.initAdd();
@@ -111,7 +109,7 @@ const Lists = {
     } );
   },
 
-  // The toolbar (picker, list menu, New list, Import, Export all, Zotero,
+  // The toolbar (picker, Options menu, New list, Zotero,
   // count) belongs to the top bar on a wide screen, in place of the screen's
   // name, and to the sidebar on a phone. On any other screen it waits,
   // hidden, in its card. Moving the element keeps its listeners and ids.

@@ -53,9 +53,6 @@ const Trash = {
 
   draw() {
     const total = this.rows.length;
-    const badge = Dom.get( "sidebar-trash-count" );
-    Dom.text( badge , total ? total.toLocaleString() : "" );
-    Dom.show( badge , total > 0 );
     const counted = total === 1 ? I18n.get( "trash.count_one" ) : I18n.get( "trash.count" ).replace( "{count}" , total.toLocaleString() );
     Dom.text( Dom.get( "trash-count" ) , counted );
     Nav.summary( "trash" , total ? counted : "" );

@@ -6,8 +6,12 @@
 // /api/import/urls). Either way the server does the work in the background,
 // one job a person, and this asks GET /api/import how each row is going every
 // second and a half while it runs. Both panes share the one results table.
+// Papers always land in the library; the lists ticked in "Also add to" get
+// them too, once each is in (the server does it: lists, on the request).
 const ImportPapers = {
   status: null,
+  lists: [],
+  chosen: new Set(),
   timer: null,
   writable: true,
   sending: false,
@@ -67,6 +71,7 @@ const ImportPapers = {
       const off = Dom.get( "import-target-off" );
       Dom.text( off , target.writable ? "" : I18n.get( "import_papers.target_off" ).replace( "{reason}" , () => target.reason ) );
       this.place();
+      this.loadLists();
       this.show( await Api.request( "/api/import" ) );
     } catch ( error ) {
       Dom.toast( error.message , "error" );
@@ -80,10 +85,61 @@ const ImportPapers = {
   place() {
     const mine = this.mine();
     Dom.show( Dom.get( "import-target-off" ) , mine && !this.writable );
+    Dom.show( Dom.get( "import-lists" ) , mine && this.writable );
     Dom.get( "import-urls-go" ).disabled = !this.writable;
     Dom.get( "import-pdf-file" ).disabled = !this.writable;
     Dom.get( "import-drop" ).classList.toggle( "is-off" , !this.writable );
     Dom.show( Dom.get( "import-results-card" ) , mine && !!this.status && this.status.rows.length > 0 );
+  },
+
+  // -- which lists ----------------------------------------------------------------
+
+  // The lists a paper can be put on: not scratch lists, not view-only ones.
+  // A ticked list that has gone since is dropped.
+  async loadLists() {
+    try {
+      const answer = await Api.request( "/api/lists?limit=1000" );
+      this.lists = ( answer.lists || [] ).filter( ( list ) => list.kind !== "scratch" && !list.locked );
+    } catch ( error ) {
+      this.lists = [];
+    }
+    const known = new Set( this.lists.map( ( list ) => list.slug ) );
+    this.chosen.forEach( ( slug ) => { if ( !known.has( slug ) ) this.chosen.delete( slug ); } );
+    this.drawLists();
+  },
+
+  drawLists() {
+    const menu = Dom.get( "import-lists-menu" );
+    if ( !this.lists.length ) {
+      menu.replaceChildren( Dom.el( "li" , { children: [ Dom.el( "span" , { class: "dropdown-item-text small text-body-secondary" , text: I18n.get( "import_papers.lists_empty" ) } ) ] } ) );
+    } else {
+      menu.replaceChildren( ...this.lists.map( ( list ) => {
+        const id = "import-list-" + list.slug;
+        const box = Dom.el( "input" , { class: "form-check-input" , attrs: { type: "checkbox" , id } } );
+        box.checked = this.chosen.has( list.slug );
+        box.addEventListener( "change" , () => {
+          if ( box.checked ) this.chosen.add( list.slug );
+          else this.chosen.delete( list.slug );
+          this.labelLists();
+        } );
+        return Dom.el( "li" , { children: [ Dom.el( "div" , { class: "dropdown-item form-check mb-0 ps-5" , children: [
+          box, Dom.el( "label" , { class: "form-check-label w-100" , text: list.name , attrs: { for: id } } ),
+        ] } ) ] } );
+      } ) );
+    }
+    this.labelLists();
+  },
+
+  labelLists() {
+    const picked = this.lists.filter( ( list ) => this.chosen.has( list.slug ) );
+    const text = picked.length === 0 ? I18n.get( "import_papers.lists_none" )
+      : picked.length === 1 ? I18n.get( "import_papers.lists_one" ).replace( "{name}" , () => picked[ 0 ].name )
+        : I18n.get( "import_papers.lists_some" ).replace( "{count}" , String( picked.length ) );
+    Dom.text( Dom.get( "import-lists-chosen" ) , text );
+  },
+
+  chosenSlugs() {
+    return this.lists.filter( ( list ) => this.chosen.has( list.slug ) ).map( ( list ) => list.slug );
   },
 
   // -- sending ----------------------------------------------------------------
@@ -95,7 +151,7 @@ const ImportPapers = {
       return;
     }
     try {
-      this.show( await Api.post( "/api/import/urls" , { text: box.value } ) );
+      this.show( await Api.post( "/api/import/urls" , { text: box.value , lists: this.chosenSlugs() } ) );
     } catch ( error ) {
       Dom.toast( error.message , "error" );
       return;
@@ -119,6 +175,7 @@ const ImportPapers = {
     }
     const state = Dom.get( "import-pdf-state" );
     const piece = ( this.status && this.status.chunk_bytes ) || 4 * 1024 * 1024;
+    const lists = this.chosenSlugs().join( "," );
     this.sending = true;
     try {
       for ( let index = 0; index < pdfs.length; index += 1 ) {
@@ -128,6 +185,7 @@ const ImportPapers = {
         const upload = this.uploadId();
         for ( let offset = 0; offset < file.size; offset += piece ) {
           const query = new URLSearchParams( { upload , filename: file.name , size: String( file.size ) , offset: String( offset ) } );
+          if ( lists ) query.set( "lists" , lists );
           const response = await fetch( "/api/import/pdf?" + query.toString() , {
             method: "POST",
             credentials: "same-origin",

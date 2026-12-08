@@ -95,7 +95,8 @@ class Imports:
     def add(self, user_id: Any, make_importer: Callable[[], resolve.Importer], entries: list[tuple[str, Any]],
             on_row: Callable[[dict[str, Any]], None] | None = None) -> Job:
         """Queues ("url", text) and ("pdf", (path, filename)) entries on the
-        person's job, starting one when none is running."""
+        person's job, starting one when none is running. An entry may carry a
+        third item: the slugs of the lists its paper joins (row["lists"])."""
         with self._lock:
             self._forget_old()
             job = self._jobs.get(user_id)
@@ -108,9 +109,11 @@ class Imports:
                 self._jobs[user_id] = job
             if on_row is not None:
                 job.on_row = on_row
-            for kind, value in entries:
+            for entry in entries:
+                kind, value = entry[0], entry[1]
                 row = {"id": secrets.token_hex(6), "kind": kind, "input": value if kind == "url" else value[1],
-                       "title": "", "doi": "", "key": "", "via": "", "state": "queued", "message": ""}
+                       "title": "", "doi": "", "key": "", "via": "", "state": "queued", "message": "",
+                       "lists": list(entry[2]) if len(entry) > 2 else []}
                 job.rows.append(row)
                 job.queue.append((row, kind, value))
             del job.rows[:-MAX_ROWS]
@@ -131,7 +134,7 @@ class Imports:
                 return None
             again = [r for r in job.rows if r["kind"] == "url" and r["state"] in states]
             job.rows = [r for r in job.rows if r not in again]
-        return self.add(user_id, make_importer, [("url", r["input"]) for r in again], on_row) if again else job
+        return self.add(user_id, make_importer, [("url", r["input"], r.get("lists") or []) for r in again], on_row) if again else job
 
     def cancel(self, user_id: Any) -> Job | None:
         with self._lock:
