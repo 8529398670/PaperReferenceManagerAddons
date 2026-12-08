@@ -656,9 +656,6 @@ reader:
 # The Lists screen, called Library in the sidebar (static/js/lists.js, board_view.js).
 zotero:
   description: "Moving the library to and from Zotero, on the Export and Import screens: Zotero RDF with files, BibTeX or CSL JSON out; a Zotero RDF export in."
-  open: "Zotero"
-  import_link: "Import from Zotero"
-  export_link: "Export to Zotero"
   export_heading: "Export"
   export_off: "Only a library kept on this server can be exported (Account > Your library)."
   scope: "What"
