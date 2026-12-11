@@ -21,8 +21,9 @@ from app.content import reader_page, store as st
 from app.content.pool import POOLS, parse_sort
 from app.content.service import ContentService
 from app.routes.boards import actor_name
-from app.routes.helpers import PAGE_LIMIT_MESSAGE, PAGE_MAX, PAGE_OFFSET_MESSAGE, Paged, Refused
+from app.routes.helpers import PAGE_LIMIT_MESSAGE, PAGE_MAX, PAGE_OFFSET_MESSAGE, Paged, Refused, get_store
 from app.routes.library import find_paper, get_catalogue, library_for
+from app import worlds
 
 TAG = "Content"
 MISSING_TAG = "Missing papers"
@@ -36,12 +37,12 @@ STAGE_ERROR = "stage must be one of: openalex, methods, code, datasets, modaliti
 
 
 def get_content(request: Request) -> ContentService:
-    return request.app.state.content
+    return worlds.of(request).content
 
 
 def lists_holding(request: Request, key: str) -> list[dict[str, Any]]:
     """The lists a paper is on, and where: {slug, name, position}."""
-    store = request.app.state.store
+    store = get_store(request)
     out = []
     for row in boards.list_boards(store):
         record = boards.get_board(store, row["slug"])
@@ -179,13 +180,20 @@ class BadgesReply(Reply):
 @route(
     "POST /api/papers/badges", summary="What is ready, for many papers",
     tag=TAG,
-    description="A short summary of each paper's content, for the badges on every row that shows a paper.",
+    description="A short summary of each paper's content, for the badges on every row that shows a paper. A paper "
+    "with nothing worked out yet is left out; 404 when none of the papers sent has any.",
+    errors=(404,),
     mcp="content_badges", read_only=True,
 )
 def badges(request: Request, body: BadgesBody) -> BadgesReply:
     if len(body.keys) > MAX_BADGE_KEYS:
         raise Refused(400, f"at most {MAX_BADGE_KEYS} keys at once")
-    return BadgesReply(badges=get_content(request).badges([str(k) for k in body.keys]))
+    found = get_content(request).badges([str(k) for k in body.keys])
+    # Keys none of which has content here name nothing in this instance
+    # (another's, or none at all): 404, not an empty reply.
+    if body.keys and not found:
+        raise Refused(404, "none of these papers has content here")
+    return BadgesReply(badges=found)
 
 
 # -- the queue ------------------------------------------------------------------
@@ -330,10 +338,10 @@ def missing_scope(request: Request) -> tuple[set[str], set[str], set[str], set[s
     """With users' own libraries about (app/library/registry.py), the pool
     holds every library's network: narrowed to the reader's. None with only
     the server's library, which the stored counters already describe."""
-    libraries = getattr(request.app.state, "libraries", None)
+    libraries = worlds.of(request).libraries
     if libraries is None:
         return None
-    reading_server = library_for(request) is request.app.state.library
+    reading_server = library_for(request) is worlds.of(request).library
     if reading_server and len(libraries.services()) < 2:
         return None
     content = get_content(request)

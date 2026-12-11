@@ -35,6 +35,7 @@ from app.mendeley import account, client
 from app.mendeley.service import MendeleyService
 from app.routes.helpers import Refused, get_config, get_store
 from app.routes.logs import audit
+from app import worlds
 
 TAG = "Account"
 STATE_SECONDS = 600
@@ -206,7 +207,7 @@ class ConnectReply(Reply, kw_only=True):
 
 
 def _service(request: Request) -> MendeleyService:
-    service = getattr(request.app.state, "mendeley", None)
+    service = worlds.of(request).mendeley
     if service is None:
         raise Refused(409, "Mendeley is not available on this server")
     return service
@@ -215,7 +216,7 @@ def _service(request: Request) -> MendeleyService:
 def my_mendeley(request: Request, user_id: int) -> MyMendeley:
     service = _service(request)
     store = get_store(request)
-    held = account.get(store, user_id, get_config(request).secret_key)
+    held = account.get(store, user_id, get_store(request).root)
     last = held.last if held is not None else {}
     kept = account.preview(store, user_id) if held is not None else None
     counts: dict[str, int] = {}
@@ -244,7 +245,7 @@ def my_mendeley(request: Request, user_id: int) -> MyMendeley:
 
 
 def _connected(request: Request) -> Any:
-    held = account.get(get_store(request), actor_from(request).user.id, get_config(request).secret_key)
+    held = account.get(get_store(request), actor_from(request).user.id, get_store(request).root)
     if held is None:
         raise Refused(409, "connect a Mendeley account first")
     return held
@@ -576,9 +577,12 @@ def disconnect_mendeley(request: Request, body: Empty) -> MyMendeley:
 
 
 def _session_id(request: Request) -> str:
+    """The session, named with its instance: a connect started in one
+    instance never finishes in another, whatever ids the two share."""
     actor = actor_from(request)
     session = getattr(actor, "session", None) if actor is not None else None
-    return str(getattr(session, "secret_hash", "") or "")
+    secret_hash = str(getattr(session, "secret_hash", "") or "")
+    return f"{get_store(request).scope}:{secret_hash}" if secret_hash else ""
 
 
 def _back(error: str = "") -> Response:
@@ -647,7 +651,7 @@ async def _finish(request: Request, actor: Any, used: _Used) -> Response:
     code = request.query_params.get("code", "")
     if not code:
         return refuse("Mendeley sent no sign-in code")
-    service = getattr(request.app.state, "mendeley", None)
+    service = worlds.of(request).mendeley
     if service is None:
         return refuse("Mendeley is not available on this server")
 
@@ -658,8 +662,8 @@ async def _finish(request: Request, actor: Any, used: _Used) -> Response:
             profile = client.Client(app, tokens, opener=service.opener).profile()
         except client.MendeleyError as error:
             return str(error)
-        account.connect(get_store(request), actor.user.id, tokens, profile, get_config(request).secret_key)
-        held = account.get(get_store(request), actor.user.id, get_config(request).secret_key)
+        account.connect(get_store(request), actor.user.id, tokens, profile, get_store(request).root)
+        held = account.get(get_store(request), actor.user.id, get_store(request).root)
         if held is not None and held.approved:
             service.start(actor.user.id)  # connected again: it carries on by its choices
         else:

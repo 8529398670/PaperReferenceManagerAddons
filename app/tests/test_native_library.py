@@ -251,7 +251,7 @@ class NativeIngestTest(IngestCase):
             for _ in range(2):
                 status, reply = self.call("POST", "/api/import/urls", key=self.admin_key, body=body)
                 self.assertEqual(status, 202, reply)
-                job = self.app.state.imports.job(self.owner.id)
+                job = self.world.imports.job(self.owner.id)
                 deadline = time.time() + 10
                 while job.running and time.time() < deadline:
                     time.sleep(0.02)

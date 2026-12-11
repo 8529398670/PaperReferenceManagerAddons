@@ -394,7 +394,7 @@ Change the label people see on an invite link's join page (1-80 characters). exp
 
 ## admin_rename_user
 
-Change another account's display name (1-80 characters). Only the owner renames an admin. expect, when given, is the name you think it has now; if it changed meanwhile the rename is refused with the current name.
+Change another account's display name (1-80 characters). Only the owner, or an instance admin, renames an admin. expect, when given, is the name you think it has now; if it changed meanwhile the rename is refused with the current name.
 
 |  |  |
 |---|---|
@@ -698,7 +698,7 @@ expires_at is when the account stops working (RFC 3339), or null for never. Once
 
 ## admin_set_user_role
 
-Make an account an admin, an ordinary user, or a viewer, who may read but change nothing. Only the owner takes an admin's rights away; the owner is always an admin, and nobody changes their own role. Becoming an admin ends the account's sessions and live login link.
+Make an account an admin, an ordinary user, or a viewer, who may read but change nothing. Only the owner takes an admin's rights away; the owner is always an admin, and nobody changes their own role. Becoming an admin ends the account's sessions and live login link. Inside an instance, only the owner makes or unmakes an instance_admin, and an instance_admin may take an admin's rights away.
 
 |  |  |
 |---|---|
@@ -710,7 +710,7 @@ Make an account an admin, an ordinary user, or a viewer, who may read but change
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `role` | string | yes | one of `admin`, `user`, `viewer` |  |
+| `role` | string | yes | one of `instance_admin`, `admin`, `user`, `viewer` |  |
 | `user_id` | integer | yes | at least 1 | The account's id, from GET /api/admin/users (admin_list_users over MCP). |
 
 ## admin_set_user_role_bulk
@@ -728,10 +728,10 @@ Runs admin_set_user_role once per item: items holds each call's arguments, share
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `items` | array of object | yes |  | One entry per thing to change: its id, and any field that differs from shared. |
-| `items[].role` | string | no | one of `admin`, `user`, `viewer` |  |
+| `items[].role` | string | no | one of `instance_admin`, `admin`, `user`, `viewer` |  |
 | `items[].user_id` | integer | yes | at least 1 | The account's id, from GET /api/admin/users (admin_list_users over MCP). |
 | `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
-| `shared.role` | string | no | one of `admin`, `user`, `viewer` |  |
+| `shared.role` | string | no | one of `instance_admin`, `admin`, `user`, `viewer` |  |
 
 ## admin_set_user_theme
 
@@ -930,7 +930,7 @@ A document's citations rendered together, as a word processor needs them: numeri
 
 ## cite_papers
 
-Each paper's in-text and full citation in a CSL style.
+Each paper's in-text and full citation in a CSL style. A paper with no citation (not in your library or on the list, or with no author) gets empty ones; 404 when no paper sent is in your library or on the list.
 
 |  |  |
 |---|---|
@@ -963,7 +963,7 @@ The CSL styles on this server, usable or not (with why), and the default.
 
 ## content_badges
 
-A short summary of each paper's content, for the badges on every row that shows a paper.
+A short summary of each paper's content, for the badges on every row that shows a paper. A paper with nothing worked out yet is left out; 404 when none of the papers sent has any.
 
 |  |  |
 |---|---|
@@ -2066,7 +2066,7 @@ The missing pool: works your library cites, and works citing it, that are not in
 
 ## set_figure_picks
 
-Set a view's picks and skipped papers outright: Clear sends both empty, and its undo sends the old ones back.
+Set a view's picks and skipped papers outright: Clear sends both empty, and its undo sends the old ones back. Papers this library does not have (and that are not skipped now) are left out; 404 when that is all of them.
 
 |  |  |
 |---|---|
@@ -2211,7 +2211,7 @@ Replace your whole list of color themes (1 to 40) and pick the one you use. them
 
 ## skip_figure_papers
 
-Hide papers you are done with from one view, or bring them back.
+Hide papers you are done with from one view, or bring them back. Keys of papers this library does not have (and that are not skipped now) are ignored; 404 when that is all of them.
 
 |  |  |
 |---|---|
@@ -2456,6 +2456,7 @@ Routes an API key may call that have no tool, and why.
 | [`GET /api/mcp.json`](api.md#get-apimcpjson) | The MCP reference itself; tools/list gives the same list. |
 | [`GET /api/mcp.md`](api.md#get-apimcpmd) | The MCP reference itself, for people; tools/list gives the same list. |
 | [`GET /api/missing/export.xlsx`](api.md#get-apimissingexportxlsx) | A file to download. |
+| [`GET /api/owner/instances`](api.md#get-apiownerinstances) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`GET /api/paper/pdf`](api.md#get-apipaperpdf) | The file itself, for a browser to show. |
 | [`GET /api/paper/text`](api.md#get-apipapertext) | Plain text, for a browser to show (HTML with format=html). |
 | [`GET /api/review/setups/{setup}/export`](api.md#get-apireviewsetupssetupexport) | A file to download; get_screener_setup gives the same rules as JSON. |
@@ -2490,6 +2491,9 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/lists/{slug}/undelete`](api.md#post-apilistsslugundelete) | Which lists exist is a person's decision. |
 | [`POST /api/logout`](api.md#post-apilogout) | Ends a browser session; a key has none to end. |
 | [`POST /api/logs/events`](api.md#post-apilogsevents) | The browser's own activity reports (track.js), not an action. |
+| [`POST /api/owner/instances`](api.md#post-apiownerinstances) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
+| [`POST /api/owner/instances/{iid}/admins`](api.md#post-apiownerinstancesiidadmins) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
+| [`POST /api/owner/instances/{iid}/rename`](api.md#post-apiownerinstancesiidrename) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`POST /api/portal/owner-login-link`](api.md#post-apiportalowner-login-link) | ProjectPortal's own call: a way in as the owner is never an agent's tool. |
 | [`POST /api/searches/restore`](api.md#post-apisearchesrestore) | The page's undo; an agent makes the search again with create_saved_search. |
 | [`POST /api/sheet/csv`](api.md#post-apisheetcsv) | It reads a sheet for the page's import dialog; list_ops imports rows. |

@@ -30,12 +30,12 @@ class LibraryCase(RoutesTestCase):
         from app.library.service import LibraryService
         from app.boards.service import BoardService
 
-        self.app.state.library.close()
+        self.world.library.close()
         library = LibraryService(self.holder.get())
         self.addCleanup(library.close)
         library.catalogue.sync()
-        self.app.state.library = library
-        self.app.state.boards = BoardService(self.store, library.catalogue)
+        self.world.library = library
+        self.world.boards = BoardService(self.store, library.catalogue)
 
 
 class LibraryRoutesTest(LibraryCase):

@@ -33,12 +33,13 @@ from app.mcp.registry import Call
 from app.models import to_iso, utc_now
 from app.routes.helpers import Page, Paged, Refused, cut_page, error, get_config, get_store
 from app.routes.logs import audit
+from app import worlds
 
 TAG = "Lists"
 
 
 def get_service(request: Request) -> BoardService:
-    return request.app.state.boards
+    return worlds.of(request).boards
 
 
 def actor_name(request: Request) -> str:
@@ -730,7 +731,9 @@ class CiteReply(Reply):
 @route(
     "POST /api/cite", summary="Cite papers",
     tag=TAG,
-    description="Each paper's in-text and full citation in a CSL style.",
+    description="Each paper's in-text and full citation in a CSL style. A paper with no citation (not in your "
+    "library or on the list, or with no author) gets empty ones; 404 when no paper sent is in your library or on the list.",
+    errors=(404,),
     mcp="cite_papers", read_only=True,
 )
 def post_cite(request: Request, body: CiteBody) -> CiteReply:
@@ -744,7 +747,13 @@ def post_cite(request: Request, body: CiteBody) -> CiteReply:
     resolved = cite.resolve_style(body.style, ((doc or {}).get("options") or {}).get("cite_style") or "", get_config(request).library.cite_style)
     rows_by_key = {row["key"]: row for row in ((doc or {}).get("items") or []) + ((doc or {}).get("staging") or [])}
     rows = [rows_by_key.get(k) or {"key": k} for k in body.keys]
-    return CiteReply(style=resolved, cites=service.cites(resolved, rows, get_catalogue(request)))
+    catalogue = get_catalogue(request)
+    # Keys none of which is in the reader's library or on the list name
+    # nothing here (another instance's, or none at all): 404, not a reply of
+    # empty citations. A mix still cites what it can, the rest empty.
+    if body.keys and not any(k in rows_by_key or catalogue.get(k) is not None for k in body.keys):
+        raise Refused(404, "none of these papers is in your library or on the list")
+    return CiteReply(style=resolved, cites=service.cites(resolved, rows, catalogue))
 
 
 class StylesReply(Reply):

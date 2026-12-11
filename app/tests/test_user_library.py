@@ -18,9 +18,9 @@ URL = "https://zotero.example.com"
 class UserLibraryCase(LibraryCase):
     def setUp(self) -> None:
         super().setUp()
-        self.libraries = self.app.state.libraries
+        self.libraries = self.world.libraries
         # LibraryCase points app.state.library at the fake Zotero.
-        self.libraries.server = self.app.state.library
+        self.libraries.server = self.world.library
         self.remote = FakeServer()
         sample(self.remote)
         self.libraries.remote_factory = lambda source: rl.Remote(source.url, source.key, source.name, opener=self.remote)
@@ -65,7 +65,7 @@ class StoringTest(UserLibraryCase):
         self.assertEqual(self.connect(self.user_cookie)[0], 200)
         status, body = self.connect(self.user_cookie, key="")
         self.assertEqual((status, body["key_set"]), (200, True))
-        source = user_library.source_of(users.get_user(self.store, self.user.id), self.cfg.secret_key)
+        source = user_library.source_of(users.get_user(self.store, self.user.id), self.store.root)
         self.assertEqual(source.key, KEY)
 
     def test_session_only_and_csrf(self) -> None:
@@ -104,13 +104,13 @@ class StoringTest(UserLibraryCase):
                                  body={"csrf_token": self.csrf(self.user_cookie)})
         self.assertEqual((status, body["own"]), (200, False))
         self.assertFalse(folder.exists())
-        self.assertIsNone(user_library.source_of(users.get_user(self.store, self.user.id), self.cfg.secret_key))
+        self.assertIsNone(user_library.source_of(users.get_user(self.store, self.user.id), self.store.root))
 
     def test_the_key_survives_a_key_rotation(self) -> None:
         self.connect(self.user_cookie)
         record = self.store.get(db.BUCKET_USERS, self.user.id)
         new_key = encryption.generate_key_hex()
-        sealed.rekey_record(self.cfg.secret_key, new_key)(db.BUCKET_USERS, record)
+        sealed.rekey_record(self.store.root, new_key)(db.BUCKET_USERS, record)
         source = user_library.source_of(users.User.from_record(record), new_key)
         self.assertEqual((source.url, source.key), (URL, KEY))
 
@@ -160,7 +160,7 @@ class ReadingTest(UserLibraryCase):
     def test_content_keeps_every_librarys_papers(self) -> None:
         self.connect(self.user_cookie)
         self.sync_user()
-        content = self.app.state.content
+        content = self.world.content
         keys = {paper.key for paper in content.catalogue.all()}
         self.assertIn(WOOLRICH, keys)
         self.assertIn("10.1000/ABC.1", keys)
@@ -209,7 +209,7 @@ class PoolScopeTest(UserLibraryCase):
 
         self.connect(self.user_cookie)
         self.sync_user()
-        content = self.app.state.content
+        content = self.world.content
         pool = content.pool
         theirs = {"wid": "W1", "title": "Graph attention for proteins", "abstract": "A protein model."}
         ours = {"wid": "W2", "title": "Graph cuts for images", "abstract": "An image model."}
@@ -349,7 +349,7 @@ class ServerSharingTest(UserLibraryCase):
         self.assertEqual(len(papers["papers"]), 2)
 
     def test_the_missing_pool_is_empty_without_a_library(self) -> None:
-        self.app.state.content.pool.put_paper(WOOLRICH, "s", [{"wid": "W2", "title": "Graph cuts", "abstract": ""}], [])
+        self.world.content.pool.put_paper(WOOLRICH, "s", [{"wid": "W2", "title": "Graph cuts", "abstract": ""}], [])
         _, server = self.call("GET", "/api/missing", cookie=self.admin_cookie)
         self.assertEqual([w["wid"] for w in server["works"]], ["W2"])
         _, mine = self.call("GET", "/api/missing", cookie=self.user_cookie)

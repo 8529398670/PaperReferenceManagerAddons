@@ -21,6 +21,7 @@ from app.apidocs import Request as RequestType
 from app.content.figures import CHIPS, SORTS, VIEWS, Figures, split_id
 from app.routes.helpers import PAGE_LIMIT_MESSAGE, PAGE_OFFSET_MESSAGE, Paged, Refused
 from app.routes.library import find_paper, get_catalogue
+from app import worlds
 
 TAG = "Figures"
 PAGE_MAX_PAPERS = 200
@@ -34,7 +35,16 @@ ViewBody = Annotated[Literal["all", "method"], Meta(description='"all" or "metho
 
 
 def get_figures(request: Request) -> Figures:
-    return request.app.state.figures
+    return worlds.of(request).figures
+
+
+def known_keys(figures: Figures, view: str, keys: list[str]) -> list[str]:
+    """The keys of papers in this instance's library, or already in the
+    view's state (an undo, or a paper since removed): never another
+    instance's, which nothing here has."""
+    held = set(figures.state(view)["skipped"]) | {split_id(i)[0] for i in figures.state(view)["selected"] if split_id(i)}
+    catalogue = figures.content.catalogue
+    return [k for k in keys if k in held or catalogue.get(k) is not None]
 
 
 class FiguresQuery(RequestType):
@@ -134,14 +144,20 @@ class SkipBody(RequestType):
 
 @route(
     "POST /api/figures/skip", summary="Skip or unskip papers",
-    tag=TAG, description="Hide papers you are done with from one view, or bring them back.",
+    tag=TAG, description="Hide papers you are done with from one view, or bring them back. Keys of papers this "
+    "library does not have (and that are not skipped now) are ignored; 404 when that is all of them.",
+    errors=(404,),
     mcp="skip_figure_papers",
 )
 def skip_papers(request: Request, body: SkipBody) -> StateReply:
     keys = [k for k in (str(x).strip() for x in body.keys) if k][:MAX_IDS]
     if not keys:
         raise Refused(400, 'send {"keys": [...]}')
-    return StateReply(**get_figures(request).skip(body.view, keys, body.skip))
+    figures = get_figures(request)
+    keys = known_keys(figures, body.view, keys)
+    if not keys:
+        raise Refused(404, "none of these papers is in this library")
+    return StateReply(**figures.skip(body.view, keys, body.skip))
 
 
 class ReplaceBody(RequestType):
@@ -153,12 +169,20 @@ class ReplaceBody(RequestType):
 @route(
     "POST /api/figures/replace", summary="Replace a view's picks",
     tag=TAG,
-    description="Set a view's picks and skipped papers outright: Clear sends both empty, and its undo sends the old ones back.",
+    description="Set a view's picks and skipped papers outright: Clear sends both empty, and its undo sends the old ones "
+    "back. Papers this library does not have (and that are not skipped now) are left out; 404 when that is all of them.",
+    errors=(404,),
     mcp="set_figure_picks", destructive=True,
 )
 def replace_state(request: Request, body: ReplaceBody) -> StateReply:
+    figures = get_figures(request)
     selected = [i for i in body.selected if split_id(str(i))]
-    return StateReply(**get_figures(request).replace(body.view, selected, [str(k) for k in body.skipped if k]))
+    selected = [i for i in selected if known_keys(figures, body.view, [split_id(str(i))[0]])]
+    skipped = known_keys(figures, body.view, [str(k) for k in body.skipped if k])
+    # Only ids naming nothing here (another instance's, or none at all).
+    if (body.selected or body.skipped) and not (selected or skipped):
+        raise Refused(404, "none of these papers is in this library")
+    return StateReply(**figures.replace(body.view, selected, skipped))
 
 
 class ExportQuery(RequestType):

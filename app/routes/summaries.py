@@ -17,8 +17,9 @@ from app.core import db
 from app.extras import xlsx
 from app.extras.summaries import DISPLAY, SECTION_KEYS, Summaries
 from app.routes.boards import actor_name
-from app.routes.helpers import Refused
+from app.routes.helpers import Refused, get_store
 from app.routes.library import find_paper
+from app import worlds
 
 TAG = "Summaries"
 SHEETS_TAG = "Google Sheets"
@@ -29,7 +30,7 @@ SECTION_HELP = "all (the whole text), abstract, introduction, background, method
 
 
 def get_summaries(request: Request) -> Summaries:
-    return request.app.state.summaries
+    return worlds.of(request).summaries
 
 
 class Empty(RequestType):
@@ -237,7 +238,7 @@ class SheetReply(Reply):
 
 def the_list(request: Request, slug: str) -> str:
     try:
-        return boards.find_board(request.app.state.boards.store, slug)["slug"]
+        return boards.find_board(worlds.of(request).boards.store, slug)["slug"]
     except boards.BoardError as error:
         raise Refused(error.status, str(error)) from None
 
@@ -249,7 +250,7 @@ def the_list(request: Request, slug: str) -> str:
     mcp="get_list_sheet", read_only=True,
 )
 def get_sheet(request: Request, body: SheetPath) -> SheetReply:
-    return SheetReply(sheet=request.app.state.sheets.status(the_list(request, body.slug)))
+    return SheetReply(sheet=worlds.of(request).sheets.status(the_list(request, body.slug)))
 
 
 class SheetBody(RequestType):
@@ -269,9 +270,9 @@ class SheetBody(RequestType):
     mcp="set_list_sheet",
 )
 def set_sheet(request: Request, body: SheetBody) -> SheetReply:
-    sheets = request.app.state.sheets
+    sheets = worlds.of(request).sheets
     slug = the_list(request, body.slug)
-    if body.mode not in (None, "off") and (request.app.state.store.get(db.BUCKET_BOARDS, slug) or {}).get("kind") == "scratch":
+    if body.mode not in (None, "off") and (get_store(request).get(db.BUCKET_BOARDS, slug) or {}).get("kind") == "scratch":
         raise Refused(409, "a scratch list is not mirrored to a sheet: import its papers to a list first")
     if body.mode not in (None, "off") and not sheets.available():
         raise Refused(409, "Google Sheets is not set up: google_sheets.enabled and its credentials in config.yaml")

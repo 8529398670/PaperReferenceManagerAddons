@@ -14,6 +14,7 @@ from starlette.requests import Request
 
 from app.apidocs import SESSION_ONLY, Reply, route
 from app.apidocs import Request as RequestType
+from app.core import instances
 from app.core.logs import KIND_AUTH
 from app.core.security import actor_from
 from app.library.remote import Remote, RemoteError
@@ -21,6 +22,7 @@ from app.models import user_library, users
 from app.models.users import User
 from app.routes.helpers import Refused, get_config, get_store
 from app.routes.logs import audit
+from app import worlds
 
 TAG = "Account"
 
@@ -43,20 +45,24 @@ class MyLibrary(Reply, kw_only=True):
 
 
 def my_library(request: Request, user: User) -> MyLibrary:
+    if get_store(request).scope == instances.CONTROL_SCOPE:
+        # The owner's control session reads no library: control has no papers.
+        return MyLibrary(own=False, url="", key_set=False, name="", ready=True, papers=0, error="", last_sync=0.0,
+                         server_allowed=False, server_source=get_config(request).library.source)
     reply = _my_library(request, user)
     reply.server_source = get_config(request).library.source
     return reply
 
 
 def _my_library(request: Request, user: User) -> MyLibrary:
-    source = user_library.source_of(user, get_config(request).secret_key)
-    libraries = getattr(request.app.state, "libraries", None)
+    source = user_library.source_of(user, get_store(request).root)
+    libraries = worlds.of(request).libraries
     allowed = libraries is None or libraries.may_read_server(user)
     if source is None or libraries is None:
         if not allowed:
             return MyLibrary(own=False, url="", key_set=False, name="", ready=True, papers=0,
                              error="", last_sync=0.0, server_allowed=False)
-        server = request.app.state.library if libraries is None else libraries.server
+        server = worlds.of(request).library if libraries is None else libraries.server
         status = server.catalogue.status
         return MyLibrary(own=False, url="", key_set=False, name="", ready=status.ready, papers=status.papers,
                          error=status.error, last_sync=status.last_sync)
@@ -98,12 +104,12 @@ def set_my_library(request: Request, body: SetMyLibrary) -> MyLibrary:
     store, cfg, actor = get_store(request), get_config(request), actor_from(request)
     key = body.key.strip()
     if not key:
-        current = user_library.source_of(actor.user, cfg.secret_key)
+        current = user_library.source_of(actor.user, get_store(request).root)
         if current is None:
             raise Refused(400, "an API key is needed")
         key = current.key
     is_owner = actor.user.id == users.get_owner_id(store)
-    libraries = getattr(request.app.state, "libraries", None)
+    libraries = worlds.of(request).libraries
     try:
         url, key, name = user_library.check(
             body.url, key, body.library, public_only=not is_owner,
@@ -113,7 +119,7 @@ def set_my_library(request: Request, body: SetMyLibrary) -> MyLibrary:
         raise Refused(400, str(invalid)) from None
     factory: Any = libraries.remote_factory if libraries is not None else (lambda s: Remote(s.url, s.key, s.name))
     check_server(factory(user_library.Source(actor.user.id, url, key, name, None)))
-    if not user_library.set_source(store, actor.user.id, url, key, name, cfg.secret_key):
+    if not user_library.set_source(store, actor.user.id, url, key, name, get_store(request).root):
         raise Refused.internal("account library: the signed-in account has no record")
     audit(request, KIND_AUTH, "own library set", {"user_id": actor.user.id})
     user = users.get_user(store, actor.user.id)
@@ -170,12 +176,12 @@ def find_my_libraries(request: Request, body: FindLibraries) -> WebDAVLibraries:
     store, cfg, actor = get_store(request), get_config(request), actor_from(request)
     key = body.key.strip()
     if not key:
-        current = user_library.source_of(actor.user, cfg.secret_key)
+        current = user_library.source_of(actor.user, get_store(request).root)
         if current is None:
             raise Refused(400, "an API key is needed")
         key = current.key
     is_owner = actor.user.id == users.get_owner_id(store)
-    libraries = getattr(request.app.state, "libraries", None)
+    libraries = worlds.of(request).libraries
     try:
         url, key, _ = user_library.check(
             body.url, key, "", public_only=not is_owner,
@@ -200,7 +206,7 @@ def keep_my_library_here(request: Request) -> MyLibrary:
         raise Refused.internal("account library: the signed-in account has no record")
     audit(request, KIND_AUTH, "own library kept here", {"user_id": actor.user.id})
     user = users.get_user(store, actor.user.id)
-    libraries = getattr(request.app.state, "libraries", None)
+    libraries = worlds.of(request).libraries
     if libraries is not None and user is not None:
         libraries.for_user(user)
     return my_library(request, user or actor.user)
@@ -215,7 +221,7 @@ def clear_my_library(request: Request) -> MyLibrary:
     store, actor = get_store(request), actor_from(request)
     if not user_library.clear_source(store, actor.user.id):
         raise Refused.internal("account library: the signed-in account has no record")
-    libraries = getattr(request.app.state, "libraries", None)
+    libraries = worlds.of(request).libraries
     if libraries is not None:
         libraries.forget_user(actor.user.id)
     audit(request, KIND_AUTH, "own library cleared", {"user_id": actor.user.id})

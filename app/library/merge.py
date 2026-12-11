@@ -163,7 +163,8 @@ class Aliases:
 
 
 def aliases_on(state: Any) -> Aliases:
-    """The app's one Aliases (app.state), made when first wanted."""
+    """The instance's one Aliases (its World, app/worlds.py), made when first
+    wanted."""
     found = getattr(state, "ingest_aliases", None)
     if found is None:
         found = state.ingest_aliases = Aliases()

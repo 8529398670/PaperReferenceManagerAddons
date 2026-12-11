@@ -39,6 +39,7 @@ from app.routes.imports import (
 from app.routes.ingest import _target
 from app.routes.library import get_catalogue
 from app.routes.logs import audit
+from app import worlds
 
 TAG = "Lists"
 # A row in these states has a paper to put on the list.
@@ -71,14 +72,14 @@ class PromoteReply(Reply, kw_only=True):
 
 
 def get_scratch(request: Request) -> Scratch:
-    scratch = getattr(request.app.state, "scratch", None)
+    scratch = worlds.of(request).scratch
     if scratch is None:
         raise Refused(409, "this server has no scratch store")
     return scratch
 
 
 def get_scratch_imports(request: Request) -> jobs.Imports:
-    return request.app.state.scratch_imports
+    return worlds.of(request).scratch_imports
 
 
 def scratch_list(request: Request, slug: str) -> dict[str, Any]:

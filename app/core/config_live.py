@@ -204,6 +204,8 @@ def live_config(boot: Config, boot_file: config.File, file: config.File) -> Conf
         google_sheets=copy.deepcopy(file.google_sheets),
         mri_design=copy.deepcopy(file.mri_design),
         mendeley=copy.deepcopy(file.mendeley),
+        # max_open is [restart]: the pool is sized once.
+        instances=replace(config.instances_config(file.instances), max_open=boot.instances.max_open),
         file=file,
     )
 

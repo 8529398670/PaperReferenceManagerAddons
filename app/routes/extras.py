@@ -19,6 +19,7 @@ from app.routes.boards import actor_name
 from app.routes.helpers import Refused
 from app.routes.content import missing_scope
 from app.routes.library import get_catalogue
+from app import worlds
 
 SEARCH_TAG = "Saved searches"
 MISSING_TAG = "Missing pool"
@@ -29,7 +30,7 @@ ROW_LIMIT = 2000
 
 
 def get_searches(request: Request) -> SavedSearches:
-    return request.app.state.searches
+    return worlds.of(request).searches
 
 
 def proxy_url(request: Request) -> str:
@@ -291,7 +292,7 @@ class MissingExportQuery(RequestType):
     mcp_http="A file to download.",
 )
 def missing_export(request: Request, body: MissingExportQuery) -> Response:
-    content = request.app.state.content
+    content = worlds.of(request).content
     data = xlsx.missing_workbook(content.pool, get_searches(request) if body.searches else None, content.skipped(), proxy_url(request), body.top,
                                  scope=missing_scope(request))
     return attachment(data, "missing")
@@ -360,7 +361,7 @@ def crawl_status(request: Request, body: Empty) -> CrawlStatusReply:
 def status_reply(request: Request) -> CrawlStatusReply:
     from dataclasses import asdict
 
-    crawler = request.app.state.crawler
+    crawler = worlds.of(request).crawler
     return CrawlStatusReply(status=crawler.status(), runs=crawler.runs(), defaults=asdict(cr.Settings()))
 
 
@@ -398,7 +399,7 @@ def start_crawl(request: Request, body: CrawlBody) -> CrawlStatusReply:
 
     if not keywords(search):
         raise Refused(400, "that search has no positive terms to score with")
-    crawler = request.app.state.crawler
+    crawler = worlds.of(request).crawler
     scope = missing_scope(request)
     identity = None if scope is None else scope[1:]
     if not crawler.start(search, settings, actor_name(request), get_catalogue(request), identity):
@@ -413,7 +414,7 @@ def start_crawl(request: Request, body: CrawlBody) -> CrawlStatusReply:
     mcp="stop_crawl",
 )
 def stop_crawl(request: Request, body: Empty) -> CrawlStatusReply:
-    request.app.state.crawler.stop()
+    worlds.of(request).crawler.stop()
     return status_reply(request)
 
 
@@ -442,12 +443,12 @@ class CrawlResultReply(Reply):
 )
 def crawl_result(request: Request, body: CrawlResultQuery) -> CrawlResultReply:
     search = found(request, body.search)
-    result = request.app.state.crawler.result(search["id"])
+    result = worlds.of(request).crawler.result(search["id"])
     if result is None:
         return CrawlResultReply(run=None, works=[], total=0)
     rows = result.get(f"{body.view}_rows") or []
     scope = missing_scope(request)
-    wids, dois, titles = request.app.state.content.pool.library if scope is None else scope[1:]
+    wids, dois, titles = worlds.of(request).content.pool.library if scope is None else scope[1:]
     from app.search import query as q
 
     for row in rows:
@@ -467,7 +468,7 @@ class CrawlExportQuery(RequestType):
 )
 def crawl_export(request: Request, body: CrawlExportQuery) -> Response:
     search = found(request, body.search)
-    result = request.app.state.crawler.result(search["id"])
+    result = worlds.of(request).crawler.result(search["id"])
     if result is None:
         raise Refused(404, "that search has not been crawled")
     proxy = proxy_url(request)

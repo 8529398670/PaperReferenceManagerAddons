@@ -16,7 +16,7 @@ const AccountLibrary = {
     if ( me.auth !== "session" || !me.library ) return;
     // For admins the server's library is their own library, so it is named
     // "My library" and the own-server choice is offered only while in use.
-    this.admin = me.role === "admin";
+    this.admin = App.isAdmin( me );
     Dom.show( Dom.get( "account-library-panel" ) , true );
     Dom.onSubmit( Dom.get( "account-library-form" ) , this.onSave.bind( this ) );
     for ( const radio of document.querySelectorAll( "input[name='account-library-choice']" ) ) {

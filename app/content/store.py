@@ -1,10 +1,10 @@
 """Where each paper's derived content lives, and the queue that fills it.
 
-  <app dir>/papers/content.db      one row per (paper, stage): its state, the
+  <instance>/papers/content.db     one row per (paper, stage): its state, the
                                    signature of the input it was made from, a
                                    small summary for the badges, and the
                                    failure, if any. The queue is these rows.
-  <app dir>/papers/<dir>/          the results, as plain JSON files: the
+  <instance>/papers/<dir>/         the results, as plain JSON files: the
                                    OpenAlex record, its network, the methods
                                    split, the links found.
 

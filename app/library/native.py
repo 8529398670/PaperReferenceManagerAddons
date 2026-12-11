@@ -68,10 +68,11 @@ from app.library.remote import (
 INCOMING_DIR = "incoming"
 HASH_CHUNK = 1024 * 1024
 
-# Who downloads a file that is known but not here yet, by the scheme of its
-# row's fetch field: fetcher(fetch, dest) writes the whole file to dest or
-# raises. Registered at startup (app/mendeley/service.py).
-FETCHERS: dict[str, Callable[[str, Path], None]] = {}
+# Who downloads a file that is known but not here yet, by the instance (the
+# store's scope) and the scheme of its row's fetch field: fetcher(fetch, dest)
+# writes the whole file to dest or raises. Registered by each instance's
+# MendeleyService (app/mendeley/service.py, app/worlds.py).
+FETCHERS: dict[tuple[str, str], Callable[[str, Path], None]] = {}
 
 
 class NativeError(Exception):
@@ -176,7 +177,7 @@ class NativeLibrary(JsonLibrary):
             held = dict(self._attachments.get(attach_key) or {})
             lock = self._piece_locks.setdefault("fetch:" + attach_key, threading.Lock())
         fetch = str(held.get("fetch") or "")
-        fetcher = FETCHERS.get(fetch.partition(":")[0])
+        fetcher = FETCHERS.get((self.store.scope, fetch.partition(":")[0]))
         if held.get("ok") or not fetch or fetcher is None:
             return None
         with lock:

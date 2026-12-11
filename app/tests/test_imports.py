@@ -322,7 +322,7 @@ class ProxyRoutesTest(__import__("app.tests.route_support", fromlist=["RoutesTes
         self.assertEqual((status, reply["changed"]), (200, True))
         stored = users.get_user(self.store, self.owner.id)
         assert stored is not None
-        self.assertEqual(user_proxy.of(stored, self.cfg.secret_key).cookie, "ezproxy=second")
+        self.assertEqual(user_proxy.of(stored, self.store.root).cookie, "ezproxy=second")
         status, me = self.call("GET", "/api/me", cookie=self.owner_cookie)
         self.assertTrue(me["proxy"]["cookie_set"])
         self.assertNotIn("second", json.dumps(me))

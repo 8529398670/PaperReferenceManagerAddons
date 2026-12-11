@@ -92,6 +92,10 @@
       "route": "GET /api/missing/export.xlsx"
     },
     {
+      "reason": "For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance.",
+      "route": "GET /api/owner/instances"
+    },
+    {
       "reason": "The file itself, for a browser to show.",
       "route": "GET /api/paper/pdf"
     },
@@ -226,6 +230,18 @@
     {
       "reason": "The browser's own activity reports (track.js), not an action.",
       "route": "POST /api/logs/events"
+    },
+    {
+      "reason": "For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance.",
+      "route": "POST /api/owner/instances"
+    },
+    {
+      "reason": "For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance.",
+      "route": "POST /api/owner/instances/{iid}/admins"
+    },
+    {
+      "reason": "For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance.",
+      "route": "POST /api/owner/instances/{iid}/rename"
     },
     {
       "reason": "ProjectPortal's own call: a way in as the owner is never an agent's tool.",
@@ -851,7 +867,7 @@
         "readOnlyHint": false,
         "title": "Rename someone (admin)"
       },
-      "description": "Change another account's display name (1-80 characters). Only the owner renames an admin. expect, when given, is the name you think it has now; if it changed meanwhile the rename is refused with the current name.",
+      "description": "Change another account's display name (1-80 characters). Only the owner, or an instance admin, renames an admin. expect, when given, is the name you think it has now; if it changed meanwhile the rename is refused with the current name.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1647,12 +1663,13 @@
         "readOnlyHint": false,
         "title": "Change an account's role (admin)"
       },
-      "description": "Make an account an admin, an ordinary user, or a viewer, who may read but change nothing. Only the owner takes an admin's rights away; the owner is always an admin, and nobody changes their own role. Becoming an admin ends the account's sessions and live login link.",
+      "description": "Make an account an admin, an ordinary user, or a viewer, who may read but change nothing. Only the owner takes an admin's rights away; the owner is always an admin, and nobody changes their own role. Becoming an admin ends the account's sessions and live login link. Inside an instance, only the owner makes or unmakes an instance_admin, and an instance_admin may take an admin's rights away.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "role": {
             "enum": [
+              "instance_admin",
               "admin",
               "user",
               "viewer"
@@ -1694,6 +1711,7 @@
               "properties": {
                 "role": {
                   "enum": [
+                    "instance_admin",
                     "admin",
                     "user",
                     "viewer"
@@ -1721,6 +1739,7 @@
             "properties": {
               "role": {
                 "enum": [
+                  "instance_admin",
                   "admin",
                   "user",
                   "viewer"
@@ -2258,7 +2277,7 @@
         "readOnlyHint": true,
         "title": "Cite papers"
       },
-      "description": "Each paper's in-text and full citation in a CSL style.",
+      "description": "Each paper's in-text and full citation in a CSL style. A paper with no citation (not in your library or on the list, or with no author) gets empty ones; 404 when no paper sent is in your library or on the list.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -2313,7 +2332,7 @@
         "readOnlyHint": true,
         "title": "What is ready, for many papers"
       },
-      "description": "A short summary of each paper's content, for the badges on every row that shows a paper.",
+      "description": "A short summary of each paper's content, for the badges on every row that shows a paper. A paper with nothing worked out yet is left out; 404 when none of the papers sent has any.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -4453,7 +4472,7 @@
         "readOnlyHint": false,
         "title": "Replace a view's picks"
       },
-      "description": "Set a view's picks and skipped papers outright: Clear sends both empty, and its undo sends the old ones back.",
+      "description": "Set a view's picks and skipped papers outright: Clear sends both empty, and its undo sends the old ones back. Papers this library does not have (and that are not skipped now) are left out; 404 when that is all of them.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -4879,7 +4898,7 @@
         "readOnlyHint": false,
         "title": "Skip or unskip papers"
       },
-      "description": "Hide papers you are done with from one view, or bring them back.",
+      "description": "Hide papers you are done with from one view, or bring them back. Keys of papers this library does not have (and that are not skipped now) are ignored; 404 when that is all of them.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

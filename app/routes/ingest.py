@@ -20,7 +20,8 @@ from app.apidocs import Request as RequestType
 from app.core.security import actor_from
 from app.library import ingest, merge
 from app.routes.boards import actor_name
-from app.routes.helpers import Refused, get_config
+from app.routes.helpers import Refused, get_config, get_store
+from app import worlds
 
 TAG = "Ingest"
 WHY_NO_TOOL = "For the Zotero plugin, which sends a paper's Zotero JSON and files; an agent has neither."
@@ -28,11 +29,11 @@ WHY_NO_TOOL = "For the Zotero plugin, which sends a paper's Zotero JSON and file
 
 def _target(request: Request) -> ingest.Target:
     cfg, actor = get_config(request), actor_from(request)
-    libraries = getattr(request.app.state, "libraries", None)
+    libraries = worlds.of(request).libraries
     if libraries is None:
         raise Refused(409, "this server has no library registry")
     try:
-        return ingest.target_for(libraries, actor.user, actor.is_admin, cfg.secret_key, cfg.library.source)
+        return ingest.target_for(libraries, actor.user, actor.is_admin, get_store(request).root, cfg.library.source)
     except ingest.IngestError as refused:
         raise Refused(refused.status, str(refused)) from None
 
@@ -109,7 +110,7 @@ def ingest_items(request: Request, body: IngestItems) -> IngestItemsReply:
     if catalogue is not None and items:
         # A paper the library already has: its attachments go to that one.
         library_id = str(getattr(target.service, "source_id", "") or target.kind)
-        items, folded, into = merge.redirect(catalogue, library_id, merge.aliases_on(request.app.state), items)
+        items, folded, into = merge.redirect(catalogue, library_id, merge.aliases_on(worlds.of(request)), items)
     if items or body.collections or not folded:
         try:
             stored = ingest.store(target, items, body.collections)
@@ -122,7 +123,7 @@ def ingest_items(request: Request, body: IngestItems) -> IngestItemsReply:
         target.service.restore_saved(saved + into)
     if saved and catalogue is not None and hasattr(target.service, "trash_papers"):
         # A web-page copy saved earlier is folded into the real paper once it arrives.
-        boards, by = getattr(request.app.state, "boards", None), actor_name(request)
+        boards, by = worlds.of(request).boards, actor_name(request)
         threading.Thread(target=merge.fold_weak, args=(target.service, target, items, boards, by), daemon=True,
                          name="ingest-fold-weak").start()
     results = [IngestResult(**r) for r in stored["results"]] + [IngestResult(**r) for r in folded]

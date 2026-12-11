@@ -108,8 +108,8 @@ fi
 # refuses to change docker.* from inside the container, but the file itself
 # could be written. A changed data_dir waits for a yes at the host
 # (confirm_docker_changes), and on top of that: never the root or a home directory, and only a
-# directory that is new, empty, or already this app's (it has app.db, or the
-# marker this script leaves).
+# directory that is new, empty, or already this app's (it has app.db, or
+# control.db since instances, or the marker this script leaves).
 DATA_MARKER=".paper-reference-manager-data"
 case "$DATA_DIR" in
   ""|"/"|"$HOME"|"$( dirname "$HOME" )")
@@ -119,9 +119,9 @@ case "$DATA_DIR" in
     ;;
 esac
 if [ -d "$DATA_DIR" ] && [ -n "$( ls -A "$DATA_DIR" 2>/dev/null )" ] \
-   && [ ! -e "${DATA_DIR}/${DATA_MARKER}" ] && [ ! -e "${DATA_DIR}/app.db" ]; then
+   && [ ! -e "${DATA_DIR}/${DATA_MARKER}" ] && [ ! -e "${DATA_DIR}/app.db" ] && [ ! -e "${DATA_DIR}/control.db" ]; then
   echo "ERROR: docker.data_dir is ${DATA_DIR}, which is not empty and does not look" >&2
-  echo "       like this app's data (no app.db, no ${DATA_MARKER})." >&2
+  echo "       like this app's data (no app.db, no control.db, no ${DATA_MARKER})." >&2
   echo "       This script would hand it to the container's user. If it really is" >&2
   echo "       meant for this app, run: touch \"${DATA_DIR}/${DATA_MARKER}\"" >&2
   exit 1
@@ -136,8 +136,8 @@ DOCKER_LAST=".run/docker.last"
 # from config.example.yaml comes without one -- fine for a fresh install, not
 # for a database a new key cannot read.
 if [ ! -f "$SECRET_FILE" ]; then
-  if [ -f "${DATA_DIR}/app.db" ]; then
-    echo "ERROR: ${SECRET_FILE} is missing, and ${DATA_DIR}/app.db exists." >&2
+  if [ -f "${DATA_DIR}/app.db" ] || [ -f "${DATA_DIR}/control.db" ]; then
+    echo "ERROR: ${SECRET_FILE} is missing, and a database exists in ${DATA_DIR}." >&2
     echo "       Restore secret.key from your backup: a new key cannot read the database." >&2
     exit 1
   fi
@@ -415,7 +415,8 @@ Three things on the host make up this deployment:
   ${SECRET_FILE}
       the key that encrypts the database (mounted read-only)
   ${DATA_DIR}/
-      app.db and storage/ (mounted at /app/data)
+      control.db, and each instance's app.db, storage/, papers/ and cache/
+      under instances/<iid>/ (mounted at /app/data)
 
 Back them up: docker exec ${docker_container} python -m app manage backup
 writes one file to ${DATA_DIR}/backups while the server runs, and
@@ -472,7 +473,7 @@ if [ -n "$FIRST_LINK" ]; then
   echo "$FIRST_LINK"
   echo ""
 else
-  echo "Existing database (${DATA_DIR}/app.db)."
+  echo "Existing databases (${DATA_DIR}/control.db and instances/)."
 fi
 
 cat <<NOTE

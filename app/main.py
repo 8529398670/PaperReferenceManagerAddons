@@ -12,7 +12,6 @@ truth.
 from __future__ import annotations
 
 import asyncio
-import threading
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
@@ -21,7 +20,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware import Middleware
 from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 
-from app.core import assets, bootstrap, config, config_live, db, graceful, housekeeping, jobs, language, live_reload, logs, server_lock
+from app.core import assets, bootstrap, config, config_live, graceful, housekeeping, instances, jobs, language, live_reload, logs, server_lock
 from app.core import sse
 from app.core.maintenance import Maintenance
 from app.core.middleware import EXCEPTION_HANDLERS, AppVersion, AddinCors, NoStore, RateLimit, SecurityHeaders
@@ -29,28 +28,22 @@ from app.core.request_id import RequestID
 from app.core.request_log import RequestLog
 from app.core.security import LoadActor, ViewOnly
 from app.core.static_files import StaticServer
-from app.boards.service import BoardService
-from app.boards.sheetsync import SheetSync
-from app.content.enrich import Enricher
-from app.content.figures import Figures
-from app.content.screens import Screens, memberships
-from app.content.service import ContentService
-from app.extras.crawl import Crawler
-from app.extras.searches import SavedSearches
-from app.extras.summaries import Summaries
-from app.library.service import LibraryService
-from app.library.registry import LibraryRegistry
-from app.mendeley.service import MendeleyService
-from app.library.scratch import Scratch, is_scratch
-from app.review.missing import MissingReview
-from app.review.service import ReviewService
-from app.review.view import ReviewView
 from app.core.skill_origin import skill_origin
 from app.routes import build_routes
-from app.imports.jobs import Imports
+from app.instance_files import move_legacy_files
+from app.worlds import Worlds
 
 # How often config.yaml is checked for edits made outside the Settings screen.
 CONFIG_POLL_SECONDS = 2
+
+
+def _publish_from_thread(loop: asyncio.AbstractEventLoop, hubs: sse.Hubs, scope: str) -> None:
+    """Hubs.publish from the log's writer thread. A loop already closed means
+    the server is on its way out, and nobody is listening."""
+    try:
+        loop.call_soon_threadsafe(hubs.publish, scope, sse.CHANGED)
+    except RuntimeError:
+        pass
 
 
 async def config_watch(settings: config_live.Holder) -> None:
@@ -66,7 +59,7 @@ async def config_watch(settings: config_live.Holder) -> None:
 
 def build_app(
     settings: config_live.Holder,
-    store: db.Store,
+    manager: instances.Manager,
     lang: language.Language,
     static_server: StaticServer,
     version: str = "dev",
@@ -79,6 +72,9 @@ def build_app(
     # The activity log writes from its own thread; closing it, last, lets the
     # final requests make it to disk.
     logger = logs.Logger(cfg.logs, cfg.secret_key, cfg.encrypt_at_rest)
+    # Each instance's activity log is its own, under its own directory and
+    # root key (spec INST-29); this one is the control log.
+    logger.scoped(logs.instance_scopes(manager, cfg.secret_key))
 
     # A change to config.yaml reaches the activity log's own settings, and is
     # reported on stdout and in the log itself.
@@ -90,147 +86,31 @@ def build_app(
 
     settings.report = report
 
-    registry = jobs.Registry(store, logger)
-    housekeeping.register(registry, store, settings, logger)
-    log_hub = sse.Hub()
-    # The Zotero library and the lists built from it. See app/library/ and
-    # app/boards/.
-    library = LibraryService(cfg, store=store)
-    registry.register("library-sync", housekeeping.HOUR_SECONDS, library.sync_job)
-    # And every user's own library (the Account screen): a request reads its
-    # user's. The content queue reads them all at once (libraries.union).
-    libraries = LibraryRegistry(cfg, settings, store, library)
-    # Connected Mendeley accounts, synced into their users' libraries every
-    # hour; their files are downloaded when first opened. See app/mendeley/.
-    mendeley = MendeleyService(store, settings, libraries, cfg.secret_key)
-    mendeley.register()
-    registry.register("mendeley-sync", housekeeping.HOUR_SECONDS, mendeley.job)
-    # Scratch lists' papers: worked out in full, in nobody's library until
-    # someone imports them. See app/library/scratch.py.
-    scratch = Scratch(cfg, store, libraries.root / "scratch")
-    libraries.scratch = scratch
-    scratch.in_a_library = libraries.in_a_library
-    boards = BoardService(store, library.catalogue)
-    boards.scratch = scratch
-    registry.register("lists-purge", housekeeping.HOUR_SECONDS, boards.purge_job)
-    # Each paper's derived content, queued and filled one paper at a time.
-    # See app/content/.
-    content = ContentService(
-        cfg.library.content_dir, cfg.library.index_path, libraries.union, store,
-        cfg.config_file.parent / "modalities.yaml", lambda: settings.get().library,
-    )
-    def after_sync() -> None:
-        content.dirty = True
-        boards.library_stale()
-        # Papers just saved to Zotero join the lists that asked for them.
-        try:
-            boards.auto_add()
-        except Exception as error:  # noqa: BLE001 -- the sync itself already landed
-            print(f"[lists] auto-add failed: {error!r}", flush=True)
-
-    library.after_sync = after_sync
-    libraries.after_sync = lambda: setattr(content, "dirty", True)
-    scratch.content = content
-    scratch.service.after_sync = lambda: setattr(content, "dirty", True)
-    scratch.catalogue.text_fallback = content.ocr_text
-    # Papers just saved to a user's own library join the lists that asked for
-    # them too (the Zotero plugin sends to the sender's own library).
-    def user_synced(service: LibraryService) -> None:
-        boards.library_stale()
-        boards.auto_add(service.catalogue)
-
-    libraries.on_user_sync = user_synced
-    boards.content = content
-    # The scanned PDFs' text, from the worker's OCR, searched like Zotero's.
-    library.catalogue.text_fallback = content.ocr_text
-    libraries.text_fallback = content.ocr_text
-    # The Figures screen (picks, matches, thumbnails) and the Code / Datasets
-    # screens with the GitHub / OSF / archive enrichment behind them.
-    figures = Figures(content, store, cfg.config_file.parent / "method-images.txt")
-    content.on_figures = figures.forget
-    enricher = Enricher(cfg.library.content_dir / "_enrich", lambda: (settings.get().enrich.github_token, settings.get().enrich.osf_token))
-    screens = Screens(content, figures, enricher, store)
-    # The review screener: papers on a list or with a picked figure, screened
-    # as the content queue reaches them. See app/review/.
-    review = ReviewService(store, cfg.config_file.parent / "review.yaml", content.files)
-    review.candidates_fn = lambda: set(memberships(store)) | set(figures.picks_per_paper())
-    content.review = review
-    # The Review screen: the candidates as rows, and the missing pool screened
-    # on its abstracts in a lane of its own.
-    review_view = ReviewView(review, content, figures, store)
-    review_missing = MissingReview(review, content.pool)
-
-    def candidates_changed() -> None:
-        review.candidates_changed()
-        content.dirty = True
-
-    boards.on_changed = candidates_changed
-    figures.on_picks = candidates_changed
-    screens.publish = libraries.publish
-    review_missing.publish = libraries.publish
-
-    def publish(name: str, data: dict) -> None:
-        libraries.publish(name, data)
-        screens.heard(name, data)
-        # A paper's content moved on: the Library list shows its Code, Datasets and badges.
-        boards.library_stale()
-
-    content.publish = publish
-    # Phase 7: saved searches, the citation-graph crawl, LLM summaries and the
-    # Google Sheets mirror. See app/extras/ and app/boards/sheetsync.py.
-    searches = SavedSearches(store, library.catalogue, lambda: content.pool, content.skipped)
-    crawler = Crawler(cfg.library.content_dir / "_crawl", content, library.catalogue, searches,
-                      lambda: settings.get().library.openalex_api_key, library.publish)
-    summaries = Summaries(store, library.catalogue, content, cfg.config_file.parent / "llm-prompts",
-                          cfg.config_file.parent / "rollup-extra-columns.yaml", lambda: settings.get().llm, library.publish)
-    sheets = SheetSync(boards, lambda: settings.get().google_sheets)
-    # The Import screen's URLs and PDFs (app/imports/), staged beside the
-    # content cache and swept of anything left half-sent.
-    imports = Imports(cfg.library.content_dir / "_import")
-    imports.sweep()
-    # Scratch lists' imports: one job per person and list.
-    scratch_imports = Imports(cfg.library.content_dir / "_scratch_import")
-    scratch.busy = scratch_imports.running
-
-    def sweep_scratch() -> None:
-        try:
-            scratch.sweep()
-        except Exception as error:  # noqa: BLE001 -- the list change itself already landed
-            print(f"[scratch] sweep failed: {error!r}", flush=True)
-
-    def scratch_heard(data: dict) -> None:
-        # A scratch list changed (or went): papers no scratch list holds go.
-        record = store.get(db.BUCKET_BOARDS, data.get("slug") or "")
-        if record is None or is_scratch(record):
-            threading.Thread(target=sweep_scratch, name="scratch-sweep", daemon=True).start()
-
-    boards.listeners.append(scratch_heard)
-
-    def scratch_job() -> tuple[str, str]:
-        gone = scratch.sweep()
-        return (f"discarded {len(gone)} scratch paper(s)" if gone else ""), ""
-
-    registry.register("scratch-sweep", housekeeping.HOUR_SECONDS, scratch_job)
-    boards.listeners.append(sheets.heard)
+    # Job records live in control.db; the jobs themselves run in every
+    # database (housekeeping.per_scope).
+    registry = jobs.Registry(manager.control, logger)
+    housekeeping.register(registry, manager, settings, logger)
+    # One live-tail hub per scope, so a page hears only its own log.
+    log_hubs = sse.Hubs()
+    # The Zotero library, the users' own libraries, the lists, each paper's
+    # derived content and the queues behind them: one World per instance,
+    # under that instance's directory and over its database, so no instance
+    # sees another's (app/worlds.py). Their jobs run once per instance.
+    worlds = Worlds(manager, settings)
+    worlds.register_jobs(registry)
 
     @asynccontextmanager
     async def lifespan(app: Starlette) -> AsyncIterator[None]:
         loop = asyncio.get_running_loop()
-        logger.on_flushed = lambda: sse.publish_from_thread(loop, log_hub, sse.CHANGED)
+        logger.on_flushed = lambda scope: _publish_from_thread(loop, log_hubs, scope)
         logger.start()
         logger.system(logs.LEVEL_INFO, "server started", {"version": version})
         if cfg.secret_migrated:
             logger.system(logs.LEVEL_WARN, "secret key moved to secret.key", {"config": str(cfg.config_file), "secret": str(cfg.secret_file)})
         watcher = asyncio.create_task(config_watch(settings))
-        library.start(settings)
-        libraries.start()
-        scratch.start(settings)
-        content.start()
-        screens.start()
-        review_missing.start()
-        boards.start()
-        summaries.start()
-        sheets.start()
+        # Every active instance's world starts now; one made or archived
+        # later is started or stopped as it is first used or noticed.
+        await worlds.start()
         registry.start()
         try:
             yield
@@ -238,24 +118,10 @@ def build_app(
             # By now requests have finished and streams have ended (serve's
             # on_stop). Jobs next, since they write to the log; the log last.
             watcher.cancel()
-            await library.stop()
-            await libraries.stop()
-            await scratch.stop()
-            await content.stop()
-            await screens.stop()
-            await review_missing.stop()
-            boards.stop()
-            crawler.stop()
-            await run_in_threadpool(imports.close)
-            await run_in_threadpool(scratch_imports.close)
-            await run_in_threadpool(summaries.stop)
-            await run_in_threadpool(sheets.stop)
+            await worlds.stop()
             await registry.stop()
-            log_hub.close()
-            await run_in_threadpool(library.close)
-            await run_in_threadpool(libraries.close)
-            await run_in_threadpool(scratch.close)
-            await run_in_threadpool(content.close)
+            log_hubs.close()
+            await run_in_threadpool(worlds.close)
             logger.on_flushed = None
             logger.system(logs.LEVEL_INFO, "server stopped")
             await run_in_threadpool(logger.close)
@@ -279,36 +145,24 @@ def build_app(
             Middleware(RequestBodyLimitMiddleware, max_body_size=cfg.body_limit_bytes),
             Middleware(RateLimit, settings=settings, logger=logger),
             Middleware(AddinCors),
-            Middleware(LoadActor, store=store, settings=settings),
+            Middleware(LoadActor, manager=manager, settings=settings),
             Middleware(RequestLog, settings=settings, logger=logger),
-            Middleware(Maintenance, store=store, settings=settings),
+            Middleware(Maintenance, settings=settings),
             Middleware(ViewOnly),
         ],
         exception_handlers=EXCEPTION_HANDLERS,
         lifespan=lifespan,
     )
     app.state.settings = settings
-    app.state.store = store
+    # control.db and every instance. There is no app.state.store: a request
+    # reads the one database its credential names (get_store, spec INST-7).
+    app.state.instances = manager
     app.state.logs = logger
     app.state.jobs = registry
-    app.state.log_hub = log_hub
-    app.state.library = library
-    app.state.libraries = libraries
-    app.state.mendeley = mendeley
-    app.state.boards = boards
-    app.state.content = content
-    app.state.figures = figures
-    app.state.screens = screens
-    app.state.review = review
-    app.state.review_view = review_view
-    app.state.review_missing = review_missing
-    app.state.searches = searches
-    app.state.crawler = crawler
-    app.state.imports = imports
-    app.state.scratch = scratch
-    app.state.scratch_imports = scratch_imports
-    app.state.summaries = summaries
-    app.state.sheets = sheets
+    app.state.log_hubs = log_hubs
+    # Each instance's library, lists, content queue and the rest: one World
+    # per instance, chosen by the request's credential (app/worlds.py).
+    app.state.worlds = worlds
     app.state.language = lang
     # Reported to MCP clients as serverInfo.version.
     app.state.version = version
@@ -320,9 +174,8 @@ def build_app(
 
 def close_streams(app: Starlette) -> None:
     """End every open stream, so none uses up the graceful timeout."""
-    app.state.log_hub.close()
-    app.state.library.hub.close()
-    app.state.boards.hub.close()
+    app.state.log_hubs.close()
+    app.state.worlds.close_streams()
 
 
 def serve(version: str) -> None:
@@ -339,16 +192,23 @@ def serve(version: str) -> None:
     # inside the config or state directory. See app/core/assets.py.
     assets.check_static_dir(cfg.static_dir, cfg.config_file.parent, cfg.app_dir, cfg.secret_file, cfg.database_path)
     bundle = assets.resolve(cfg.static_dir, cfg.language_file)
-    store = db.open_store(cfg.database_path, cfg.secret_key, cfg.encrypt_at_rest)
+    # control.db and every instance's database (spec INST-1, INST-3). A
+    # server from before instances is moved into one here, before serving
+    # (INST-40).
+    manager = instances.Manager.open(cfg)
+    # And this app's own derived files from before instances, papers/ and
+    # cache/, into the same instance (app/worlds.py).
+    for line in move_legacy_files(cfg, manager):
+        print(f"[instances] {line}", flush=True)
     lang = language.parse(bundle.language_yaml)
     static_server = StaticServer(bundle.static_dir)
 
-    bootstrap.ensure_first_admin(store, cfg, "Admin")
+    bootstrap.ensure_first_admin(manager, cfg, "Owner")
 
     # Tell open pages about a change to the frontend (server.live_reload).
     # See app/core/live_reload.py.
     reload_watcher = live_reload.Watcher(bundle.static_dir) if cfg.live_reloads(version) else None
-    app = build_app(config_live.Holder(cfg), store, lang, static_server, version, reload_watcher)
+    app = build_app(config_live.Holder(cfg), manager, lang, static_server, version, reload_watcher)
 
     print(f"[start] {cfg.project_name} {version} listening on {cfg.listen_address} (secure cookies: {cfg.secure_cookies})")
     print(f"[url]    {cfg.url}  (from {cfg.url_source})")
@@ -381,27 +241,31 @@ def serve(version: str) -> None:
         if reload_watcher is not None:
             reload_watcher.close()
 
-    graceful.run(
-        app,
-        on_stop=stop_waiting,
-        host=cfg.host,
-        port=cfg.port,
-        # An empty Server header keeps the response from advertising which
-        # server and version is running -- free reconnaissance otherwise.
-        server_header=False,
-        # Proxy trust is server.trust_proxy, applied by the rate limiter's
-        # client_ip(); uvicorn's own X-Forwarded-For handling would be a
-        # second, differently configured answer to the same question.
-        proxy_headers=False,
-        # Idle keep-alive connections are dropped rather than held until the
-        # process runs out of sockets; in-flight requests get 10s to finish
-        # on shutdown so the database is never left mid-write.
-        timeout_keep_alive=75,
-        timeout_graceful_shutdown=10,
-        lifespan="on",
-        log_level="info",
-        # Every request is in the activity log already, and with logs.echo
-        # on, a one-line summary goes to stdout from there (with the real
-        # client address and who it was); uvicorn's own line would repeat it.
-        access_log=False,
-    )
+    try:
+        graceful.run(
+            app,
+            on_stop=stop_waiting,
+            host=cfg.host,
+            port=cfg.port,
+            # An empty Server header keeps the response from advertising which
+            # server and version is running -- free reconnaissance otherwise.
+            server_header=False,
+            # Proxy trust is server.trust_proxy, applied by the rate limiter's
+            # client_ip(); uvicorn's own X-Forwarded-For handling would be a
+            # second, differently configured answer to the same question.
+            proxy_headers=False,
+            # Idle keep-alive connections are dropped rather than held until the
+            # process runs out of sockets; in-flight requests get 10s to finish
+            # on shutdown so the database is never left mid-write.
+            timeout_keep_alive=75,
+            timeout_graceful_shutdown=10,
+            lifespan="on",
+            log_level="info",
+            # Every request is in the activity log already, and with logs.echo
+            # on, a one-line summary goes to stdout from there (with the real
+            # client address and who it was); uvicorn's own line would repeat it.
+            access_log=False,
+        )
+    finally:
+        # Instance databases still borrowed are let go as they are given back.
+        manager.close()

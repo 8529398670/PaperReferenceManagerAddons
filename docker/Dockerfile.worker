@@ -8,10 +8,12 @@
 # which is why the worker was never part of the server's image. Python 3.12:
 # rapidocr-onnxruntime caps Python below 3.13 (see requirements-pipeline.txt).
 #
-# It shares only the data directory with the server: the queue
-# (papers/content.db, SQLite in WAL mode, a claimed task leased), the PDFs the
-# server fetched from a ZoteroWebDAV library (cache/), and each paper's
-# results folder. It publishes no port.
+# It shares only the data directory with the server: each instance's queue
+# (instances/<iid>/papers/content.db, SQLite in WAL mode, a claimed task
+# leased), the PDFs the server fetched from a ZoteroWebDAV library
+# (instances/<iid>/cache/), and each paper's results folder in the same
+# instance (app/instance_files.py). It never opens an instance's database or
+# control.db, and holds no key. It publishes no port.
 
 FROM python:3.12-slim-bookworm
 

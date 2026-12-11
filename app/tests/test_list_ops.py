@@ -286,7 +286,7 @@ class ListOpsTest(LibraryCase):
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         self.zotero.add("Saved a moment ago", doi="10.5555/fresh", added=now)
         self.zotero.add("Saved a moment ago too", doi="10.5555/fresh2", added=now)
-        self.app.state.library.catalogue.sync(force=True)
+        self.world.library.catalogue.sync(force=True)
         self.ops([{"op": "add", "paper": "10.5555/fresh2"}])
         status, body = self.call("GET", "/api/papers/recent?days=7&not_on=ops", key=self.user_key)
         self.assertEqual((status, [p["key"] for p in body["papers"]]), (200, ["10.5555/fresh"]))

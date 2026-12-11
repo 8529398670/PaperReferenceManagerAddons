@@ -12,7 +12,7 @@ Titles, authors and abstracts are matched in memory (see catalogue.py); only
 the full text, 180 MB for a few thousand papers, needs an index. Adding,
 changing or removing one paper touches one row of each -- there is no rebuild.
 
-This file is derived data. It lives under <app dir>/cache/, outside storage/,
+This file is derived data. It lives under <app dir>/instances/<iid>/cache/ (app/instance_files.py), outside storage/,
 so backups leave it out; delete it and the next start fills it again from
 Zotero. It is not encrypted: the text is the papers' own, and encrypted rows
 cannot be searched.

@@ -25,12 +25,12 @@ class TrashTest(RoutesTestCase):
         from app.boards.service import BoardService
         from app.library.service import LibraryService
 
-        self.app.state.library.close()
+        self.world.library.close()
         self.library = LibraryService(self.holder.get(), store=self.store)
         self.addCleanup(self.library.close)
         self.library.catalogue.sync()
-        self.app.state.library = self.library
-        self.app.state.boards = BoardService(self.store, self.library.catalogue)
+        self.world.library = self.library
+        self.world.boards = BoardService(self.store, self.library.catalogue)
 
     def keys(self) -> list[str]:
         status, body = self.call("GET", "/api/papers", key=self.user_key)

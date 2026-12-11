@@ -51,7 +51,13 @@ class MendeleyService:
         return App(section.client_id.strip(), section.client_secret.strip(), section.redirect_uri.strip())
 
     def register(self) -> None:
-        native_library.FETCHERS[importer.FETCH_SCHEME] = self.fetch
+        # Keyed by the instance: a native library fetches through its own
+        # instance's Mendeley accounts, never another's.
+        native_library.FETCHERS[(self.store.scope, importer.FETCH_SCHEME)] = self.fetch
+
+    def unregister(self) -> None:
+        if native_library.FETCHERS.get((self.store.scope, importer.FETCH_SCHEME)) == self.fetch:
+            native_library.FETCHERS.pop((self.store.scope, importer.FETCH_SCHEME), None)
 
     # -- accounts ------------------------------------------------------------
 

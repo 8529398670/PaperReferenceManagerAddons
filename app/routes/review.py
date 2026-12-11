@@ -35,6 +35,7 @@ from app.routes.helpers import Refused
 from app.routes.logs import audit
 from app.routes.content import missing_scope
 from app.routes.library import find_paper
+from app import worlds
 
 TAG = "Screener"
 MAX_TEST_CHARS = 400_000
@@ -50,7 +51,7 @@ Changes = Annotated[list[dict[str, Any]] | None, Meta(description=(
 
 
 def get_review(request: Request) -> ReviewService:
-    return request.app.state.review
+    return worlds.of(request).review
 
 
 def refused(error: SetupError | R.RulesError) -> Refused:
@@ -63,7 +64,7 @@ def rules_moved(request: Request, before: str, what: str) -> None:
     """The rules in use changed: the queue looks again, and the log says so."""
     review = get_review(request)
     if review.signature != before:
-        request.app.state.content.dirty = True
+        worlds.of(request).content.dirty = True
         audit(request, KIND_ADMIN, what, {"setup": review.active, "signature": review.signature})
 
 
@@ -125,7 +126,7 @@ class SetupReply(Reply):
 
 def progress(request: Request) -> dict[str, Any]:
     review = get_review(request)
-    content = request.app.state.content
+    content = worlds.of(request).content
     wanted = review.candidates()
     out = {"candidates": len(wanted), "done": 0, "current": 0, "waiting": 0, "failed": 0, "included": 0, "borderline": 0}
     sig = "rules:" + review.signature + "#"
@@ -420,7 +421,7 @@ class TestReply(Reply):
 def paper_texts(request: Request, key: str) -> tuple[dict[str, Any], str, str, str, str]:
     """(record, title, abstract, methods, body) of one paper, from its methods
     stage's split (sections.json)."""
-    content = request.app.state.content
+    content = worlds.of(request).content
     paper = content.catalogue.get(key)
     if paper is None:
         raise Refused(404, "paper_not_found")
@@ -563,7 +564,7 @@ class LibraryReviewReply(Reply):
     mcp="list_review", read_only=True,
 )
 def review_library(request: Request, body: Empty) -> LibraryReviewReply:
-    return LibraryReviewReply(**request.app.state.review_view.library())
+    return LibraryReviewReply(**worlds.of(request).review_view.library())
 
 
 class ReviewKey(RequestType):
@@ -590,7 +591,7 @@ def review_paper(request: Request, body: ReviewKey) -> ReviewPaperReply:
     paper = find_paper(request, body.key)[0]
     if paper is None:
         raise Refused(404, "paper_not_found")
-    found = request.app.state.review_view.paper(paper.key)
+    found = worlds.of(request).review_view.paper(paper.key)
     if found is None:
         raise Refused(404, "review_not_screened")
     return ReviewPaperReply(key=paper.key, review=found)
@@ -600,7 +601,7 @@ def judged_papers(request: Request) -> tuple[Callable[[], list[tuple[str, str, b
     """The library's full-text verdicts the abstract screen is measured
     against: (title, abstract, included) of each candidate screened in full,
     and a number that moves when any of them does."""
-    content = request.app.state.content
+    content = worlds.of(request).content
     review = get_review(request)
     verdicts: list[tuple[str, bool]] = []
     for key, stages in content.files.summaries(list(review.candidates())).items():
@@ -661,11 +662,11 @@ class MissingReviewReply(Reply):
     mcp="list_review_missing", read_only=True,
 )
 def review_missing(request: Request, body: Empty) -> MissingReviewReply:
-    missing = request.app.state.review_missing
-    snapshot = missing.snapshot(request.app.state.content.skipped(), missing_scope(request))
+    missing = worlds.of(request).review_missing
+    snapshot = missing.snapshot(worlds.of(request).content.skipped(), missing_scope(request))
     judged, rev = judged_papers(request)
     rules = get_review(request).rules
-    content = request.app.state.content
+    content = worlds.of(request).content
     papers = sum(1 for (_key, stage), (state, _sig) in content.files.rows().items() if stage == st.OPENALEX and state == st.DONE)
     filling = {"filled": len(content.pool.filled()), "papers": papers}
     return MissingReviewReply(**snapshot, filling=filling, calibration=missing.calibration(judged, rev),
@@ -689,7 +690,7 @@ class MissingWorkReply(Reply):
     mcp="get_review_missing_work", read_only=True,
 )
 def review_missing_work(request: Request, body: WorkId) -> MissingWorkReply:
-    found = request.app.state.review_missing.work(body.wid, get_review(request).consensus())
+    found = worlds.of(request).review_missing.work(body.wid, get_review(request).consensus())
     if found is None:
         raise Refused(404, "missing_work_not_found")
     return MissingWorkReply(wid=body.wid, review=found)

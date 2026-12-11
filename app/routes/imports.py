@@ -26,6 +26,7 @@ from app.models import users
 from app.routes.account_proxy import proxy_for
 from app.routes.helpers import Refused, get_config, get_store
 from app.routes.ingest import _target
+from app import worlds
 
 TAG = "Import"
 MAX_URLS = 200
@@ -38,7 +39,7 @@ LISTS_DESCRIPTION = "Lists each paper also joins, by slug, once it is in your li
 
 
 def get_imports(request: Request) -> jobs.Imports:
-    return request.app.state.imports
+    return worlds.of(request).imports
 
 
 def target_lists(request: Request, slugs: list[str]) -> list[str]:

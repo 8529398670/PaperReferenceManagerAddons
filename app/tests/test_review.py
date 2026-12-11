@@ -359,7 +359,10 @@ class ReviewRoutesTest(unittest.TestCase):
     def test_admins_and_admin_keys_only(self) -> None:
         from app.models import api_keys, users
 
-        store = self.helper.client.app.state.store
+        # The helper's one instance, as its requests see it.
+        manager = self.helper.client.app.state.instances
+        store, release = manager.acquire(manager.only())
+        self.addCleanup(release)
         plain = users.create_user(store, "Plain", users.ROLE_USER)
         user_key, _ = api_keys.issue_api_key(store, plain.id, "plain", users.ROLE_USER, 3600)
         self.assertIn(self.key_call("GET", "/api/review/setups", user_key)[0], (403, 404))

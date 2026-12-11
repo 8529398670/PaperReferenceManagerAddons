@@ -27,15 +27,15 @@ if RoutesTestCase is not None:
             self.set_config(library=replace(self.cfg.library, source="local", zotero_dir=self.root / "Zotero", index_path=self.root / "cache" / "search.db"))
             from app.library.service import LibraryService
 
-            self.app.state.library.close()
+            self.world.library.close()
             library = LibraryService(self.holder.get())
             self.addCleanup(library.close)
             library.catalogue.sync()
-            self.app.state.library = library
+            self.world.library = library
             paper = library.catalogue.all()[0]
             self.key, self.title = paper.key, paper.record["title"]
             self.headers = {"Authorization": f"Bearer {self.user_key}"}
-            self.app.state.content.files.write(self.key, "sections.json", {"sections": [
+            self.world.content.files.write(self.key, "sections.json", {"sections": [
                 {"key": "intro", "heading": "Introduction", "text": "First line\nsame paragraph.\n\nSecond paragraph."},
                 {"key": "methods", "heading": "", "text": "We did <script>alert(1)</script> things."},
                 {"key": "results", "heading": "Results", "text": "   "},
@@ -86,7 +86,7 @@ if RoutesTestCase is not None:
         def test_errors(self) -> None:
             self.assertEqual(self.get("&format=pdf").status_code, 400)
             self.assertEqual(self.client.get("/api/paper/text?key=nope&format=html", headers=self.headers).status_code, 404)
-            self.app.state.content.files.write(self.key, "sections.json", {"sections": []})
+            self.world.content.files.write(self.key, "sections.json", {"sections": []})
             self.assertEqual(self.get("&format=html").status_code, 404)
 
 

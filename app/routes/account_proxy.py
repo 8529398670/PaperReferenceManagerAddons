@@ -33,7 +33,9 @@ TAG = "Account"
 # A paywalled paper every university library subscribes to (Nature, 2015).
 TEST_DOI = "10.1038/nature14539"
 SYNC_MIN_SECONDS = 5
-_last_sync: dict[int, tuple[float, str]] = {}
+# (instance, user id) -> when its cookie last changed: account ids repeat
+# from one instance to the next.
+_last_sync: dict[tuple[str, int], tuple[float, str]] = {}
 _sync_lock = threading.Lock()
 
 
@@ -50,7 +52,7 @@ class MyProxy(Reply, kw_only=True):
 
 def my_proxy(request: Request, user: User) -> MyProxy:
     cfg = get_config(request)
-    found = user_proxy.of(user, cfg.secret_key, cfg.library.proxy_url)
+    found = user_proxy.of(user, get_store(request).root, cfg.library.proxy_url)
     return MyProxy(login=found.login, own_login=bool(user.proxy_login), suffix=found.suffix, cookie_set=bool(found.cookie),
                    cookie_set_at=to_iso(found.set_at) or "")
 
@@ -83,7 +85,7 @@ def set_my_proxy(request: Request, body: SetMyProxy) -> MyProxy:
     if login != actor.user.proxy_login:
         user_proxy.set_login(store, actor.user.id, login)
     if cookie:
-        user_proxy.set_cookie(store, actor.user.id, cookie, cfg.secret_key)
+        user_proxy.set_cookie(store, actor.user.id, cookie, get_store(request).root)
     audit(request, KIND_AUTH, "library proxy set", {"user_id": actor.user.id, "cookie": bool(cookie)})
     return my_proxy(request, _fresh(request))
 
@@ -118,7 +120,7 @@ class ProxyTestReply(Reply, kw_only=True):
 )
 def test_my_proxy(request: Request, body: Empty) -> ProxyTestReply:
     cfg = get_config(request)
-    found = user_proxy.of(_fresh(request), cfg.secret_key, cfg.library.proxy_url)
+    found = user_proxy.of(_fresh(request), get_store(request).root, cfg.library.proxy_url)
     if not found.suffix:
         raise Refused(400, "set your library proxy's login prefix first")
     if not found.cookie:
@@ -170,7 +172,7 @@ def sync_my_proxy_cookie(request: Request, body: SyncCookie) -> SyncCookieReply:
             raise Refused(400, str(invalid)) from None
         user_proxy.set_login(store, user.id, login)
         user = _fresh(request)
-    found = user_proxy.of(user, cfg.secret_key, cfg.library.proxy_url)
+    found = user_proxy.of(user, get_store(request).root, cfg.library.proxy_url)
     try:
         cookie = user_proxy.from_browser([{"name": c.name, "value": c.value, "domain": c.domain} for c in body.cookies], found.suffix)
     except user_proxy.ProxyError as invalid:
@@ -179,11 +181,11 @@ def sync_my_proxy_cookie(request: Request, body: SyncCookie) -> SyncCookieReply:
         return SyncCookieReply(ok=True, changed=False)
     now = time.monotonic()
     with _sync_lock:
-        last = _last_sync.get(user.id)
+        last = _last_sync.get((store.scope, user.id))
         if last is not None and now - last[0] < SYNC_MIN_SECONDS:
             raise Refused(429, f"at most one change every {SYNC_MIN_SECONDS} seconds")
-        _last_sync[user.id] = (now, "")
-    user_proxy.set_cookie(store, user.id, cookie, cfg.secret_key)
+        _last_sync[(store.scope, user.id)] = (now, "")
+    user_proxy.set_cookie(store, user.id, cookie, get_store(request).root)
     audit(request, KIND_AUTH, "library proxy cookie refreshed", {"user_id": actor.user.id})
     return SyncCookieReply(ok=True, changed=True)
 
@@ -191,4 +193,4 @@ def sync_my_proxy_cookie(request: Request, body: SyncCookie) -> SyncCookieReply:
 def proxy_for(request: Request, user: User) -> Any:
     """The person's proxy, for the import routes."""
     cfg = get_config(request)
-    return user_proxy.of(user, cfg.secret_key, cfg.library.proxy_url)
+    return user_proxy.of(user, get_store(request).root, cfg.library.proxy_url)

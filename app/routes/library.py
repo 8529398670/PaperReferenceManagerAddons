@@ -20,7 +20,8 @@ from app.apidocs import QUERY, Reply, route
 from app.apidocs import Request as RequestType
 from app.core import sse
 from app.library.catalogue import Catalogue, Paper, public, sort_papers
-from app.routes.helpers import PAGE_LIMIT_MESSAGE, PAGE_MAX, PAGE_OFFSET_MESSAGE, Paged, Refused, error, get_config
+from app.routes.helpers import PAGE_LIMIT_MESSAGE, PAGE_MAX, PAGE_OFFSET_MESSAGE, Paged, Refused, error, get_config, get_store
+from app import worlds
 
 MAX_EXISTS_QUERIES = 5000
 PAGE_DEFAULT = 50
@@ -30,13 +31,13 @@ TAG = "Library"
 def library_for(request: Request) -> Any:
     """The library this request reads: its user's own (the Account screen),
     else the server's. See app/library/registry.py."""
-    libraries = getattr(request.app.state, "libraries", None)
+    libraries = worlds.of(request).libraries
     if libraries is None:
-        return request.app.state.library
+        return worlds.of(request).library
     actor = getattr(request.state, "actor", None)
     service = libraries.for_user(actor.user if actor is not None else None)
     # app.state.library is the server's library (tests point it elsewhere).
-    return request.app.state.library if service is libraries.server else service
+    return worlds.of(request).library if service is libraries.server else service
 
 
 def get_catalogue(request: Request) -> Catalogue:
@@ -52,8 +53,8 @@ def find_paper(request: Request, spec: str) -> tuple[Paper | None, Any]:
     paper = own.catalogue.find(spec)
     if paper is not None:
         return paper, own
-    server = request.app.state.library
-    libraries = getattr(request.app.state, "libraries", None)
+    server = worlds.of(request).library
+    libraries = worlds.of(request).libraries
     actor = getattr(request.state, "actor", None)
     allowed = libraries is None or libraries.may_read_server(actor.user if actor is not None else None)
     if server is not own and allowed:
@@ -137,7 +138,7 @@ def list_papers(request: Request, body: SearchPapers) -> SearchReply:
     catalogue = get_catalogue(request)
     result = catalogue.search(body.q[:500], mode=body.mode)
     rows = result.rows
-    content = request.app.state.content
+    content = worlds.of(request).content
     for want in [w.strip() for w in body.has.split(",") if w.strip()]:
         if want not in HAS:
             raise Refused(400, "has must name: " + ", ".join(HAS))
@@ -190,7 +191,7 @@ def recent_papers(request: Request, body: RecentPapers) -> PapersReply:
 
     have: set[str] = set()
     if body.not_on:
-        record = boards.get_board(request.app.state.store, body.not_on)
+        record = boards.get_board(get_store(request), body.not_on)
         if record is None:
             raise Refused(404, "no such list")
         have = {row["key"] for row in (record["doc"].get("items") or [])}
@@ -199,7 +200,7 @@ def recent_papers(request: Request, body: RecentPapers) -> PapersReply:
     rows.sort(key=lambda p: p.record.get("date_added") or "", reverse=True)
     page = rows[body.offset : body.offset + body.limit]
     end = body.offset + len(page)
-    found = request.app.state.content.badges([p.key for p in page])
+    found = worlds.of(request).content.badges([p.key for p in page])
     return PapersReply(
         papers=[{**public(p), "content": found.get(p.key)} for p in page],
         next=end if end < len(rows) else None, total=len(rows), on_list=len(have),
@@ -362,7 +363,7 @@ def _trash_service(request: Request, write: bool = False) -> Any:
     service = library_for(request)
     if write:
         actor = actor_from(request)
-        own = service is not request.app.state.library
+        own = service is not worlds.of(request).library
         if not own and (actor is None or not actor.is_admin):
             raise Refused(403, "only admins delete papers from the server's library")
         if getattr(service, "store", None) is None or getattr(service, "source_id", "") == "none":
@@ -371,7 +372,7 @@ def _trash_service(request: Request, write: bool = False) -> Any:
 
 
 def _trash_moved(request: Request) -> None:
-    boards = getattr(request.app.state, "boards", None)
+    boards = worlds.of(request).boards
     if boards is not None:
         boards.library_stale()
 
@@ -509,18 +510,18 @@ def merge_papers(request: Request, body: MergeKeys) -> MergeReply:
 
     service = _trash_service(request, write=True)
     cfg, actor = get_config(request), actor_from(request)
-    libraries = getattr(request.app.state, "libraries", None)
+    libraries = worlds.of(request).libraries
     if libraries is None or actor is None:
         raise Refused(409, "this server has no library registry")
     try:
-        target = ingest.target_for(libraries, actor.user, actor.is_admin, cfg.secret_key, cfg.library.source)
+        target = ingest.target_for(libraries, actor.user, actor.is_admin, get_store(request).root, cfg.library.source)
     except ingest.IngestError as refused:
         raise Refused(refused.status, str(refused)) from None
     if target.kind == "own" and target.service is not service:
         raise Refused(409, "papers are merged in the library you are reading: your own, else the server's")
     try:
         done = merge.merge(service, target, [str(key) for key in body.keys], str(body.keep or ""),
-                           getattr(request.app.state, "boards", None), actor_name(request))
+                           worlds.of(request).boards, actor_name(request))
     except merge.MergeError as refused:
         raise Refused(refused.status, str(refused)) from None
     except ingest.IngestError as refused:

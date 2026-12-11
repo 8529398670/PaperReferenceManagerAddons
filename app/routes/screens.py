@@ -18,6 +18,7 @@ from app.content.screens import Screens
 from app.extras import xlsx
 from app.routes.library import get_catalogue
 from app.routes.helpers import Refused
+from app import worlds
 
 TAG = "Code and datasets"
 MAX_SHEETS = 8
@@ -34,7 +35,7 @@ def mine(request: Request, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def get_screens(request: Request) -> Screens:
-    return request.app.state.screens
+    return worlds.of(request).screens
 
 
 class Empty(RequestType):

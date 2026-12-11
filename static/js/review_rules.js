@@ -28,7 +28,7 @@ const ReviewRules = {
   tabs: [ "criteria" , "thresholds" , "tasks" , "exclusions" , "fields" , "datasets" , "missing" ],
 
   init( me ) {
-    if ( me.role !== "admin" ) return;
+    if ( !App.isAdmin( me ) ) return;
     Dom.show( Dom.get( "review-rules-panel" ) , true );
     this.setupId = this.remembered( "review-rules-setup" , "" );
     Dom.get( "rr-setup" ).addEventListener( "change" , ( event ) => this.pickSetup( event.target.value ) );

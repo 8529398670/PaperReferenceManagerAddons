@@ -137,7 +137,8 @@ class LibraryRegistry:
         says why."""
         if user is None:
             return self.server
-        source = user_library.source_of(user, self.cfg.secret_key)
+        # Sealed under this instance's root key (app/models/sealed.py).
+        source = user_library.source_of(user, self.store.root)
         if source is None:
             self._drop(user.id)
             return self.fallback(user)

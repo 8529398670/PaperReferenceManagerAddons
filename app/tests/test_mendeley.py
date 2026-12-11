@@ -203,7 +203,7 @@ class SyncTest(unittest.TestCase):
         self.lib = native.NativeLibrary(self.store, "u7", self.root / "cache")
         self.fake = FakeMendeley()
         account.connect(self.store, 7, Tokens("access-1", "refresh-1", time.time() + 3600), {"id": "profile-1"}, KEY_HEX)
-        self.addCleanup(native.FETCHERS.pop, importer.FETCH_SCHEME, None)
+        self.addCleanup(native.FETCHERS.pop, (self.store.scope, importer.FETCH_SCHEME), None)
 
     def sync(self, **options: Any) -> dict[str, Any]:
         api = Client(APP, Tokens("access-1", "refresh-1", time.time() + 3600), opener=self.fake, sleep=lambda _: None)
@@ -455,7 +455,7 @@ class SyncTest(unittest.TestCase):
             api = Client(APP, Tokens("access-1", "refresh-1", time.time() + 3600), opener=self.fake)
             dest.write_bytes(api.download("file1"))
 
-        native.FETCHERS[importer.FETCH_SCHEME] = fetch
+        native.FETCHERS[(self.store.scope, importer.FETCH_SCHEME)] = fetch
         got = self.lib.ensure_pdf(pdf)
         self.assertEqual(got, Path(pdf), "the path given out before the download stays true")
         self.assertEqual(got.read_bytes(), PDF_BYTES)
@@ -521,11 +521,11 @@ if RoutesTestCase is not None:
             super().setUp()
             self.set_config(mendeley=MendeleySection(APP.client_id, APP.client_secret, APP.redirect_uri))
             self.fake = FakeMendeley()
-            self.app.state.mendeley.opener = self.fake
+            self.world.mendeley.opener = self.fake
             # The tests run a sync or preview themselves; these say what was started.
             self.started: list[tuple[str, bool]] = []
-            self.app.state.mendeley.start = lambda user_id, full=False: self.started.append(("sync", full)) or True
-            self.app.state.mendeley.start_preview = lambda user_id: self.started.append(("preview", True)) or True
+            self.world.mendeley.start = lambda user_id, full=False: self.started.append(("sync", full)) or True
+            self.world.mendeley.start_preview = lambda user_id: self.started.append(("preview", True)) or True
             user_library.set_native(self.store, self.user.id, True)
 
         def post(self, path: str, cookie: str) -> tuple[int, Any]:
@@ -554,7 +554,7 @@ if RoutesTestCase is not None:
             self.assertEqual(self.connect(), "/account/mendeley?mendeley=connected")
             self.assertEqual(self.started, [("preview", True)], "connecting imports nothing: it makes a preview")
             self.fake.documents = [document("d1", "A paper about speech")]
-            last = self.app.state.mendeley.run(self.user.id)
+            last = self.world.mendeley.run(self.user.id)
             self.assertTrue(last["ok"], last)
             status, body = self.call("GET", "/api/account/mendeley", cookie=self.user_cookie)
             self.assertEqual((body["connected"], body["name"], body["last_ok"], body["last_report"]["new"]),
@@ -571,7 +571,7 @@ if RoutesTestCase is not None:
             self.assertEqual(self.post("/api/account/mendeley/sync", self.user_cookie)[0], 409, "no sync before an import")
             self.fake.documents = [document("d1", "A paper about speech"), document("d2", "Another")]
             self.fake.folders = [{"id": "f1", "name": "Speech"}]
-            result = self.app.state.mendeley.preview(self.user.id)
+            result = self.world.mendeley.preview(self.user.id)
             self.assertTrue(result["ok"], result)
             status, body = self.call("GET", "/api/account/mendeley", cookie=self.user_cookie)
             self.assertEqual((body["approved"], body["preview_ok"], body["preview_counts"]), (False, True, {"new": 2}))
@@ -592,10 +592,10 @@ if RoutesTestCase is not None:
                 "folders": {"f1": "skip"}, "unticked": ["d2"]})
             self.assertEqual((status, body["approved"], body["auto"], body["papers"]), (200, True, False, "missing"))
             self.assertEqual(self.started[-1], ("sync", True), "the import asks Mendeley for everything")
-            held = account.get(self.store, self.user.id, self.cfg.secret_key)
+            held = account.get(self.store, self.user.id, self.store.root)
             self.assertEqual((held.choices.folders, held.choices.unticked, held.choices.since),
                              ({"f1": "skip"}, frozenset({"d2"}), ""))
-            last = self.app.state.mendeley.run(self.user.id, full=True)
+            last = self.world.mendeley.run(self.user.id, full=True)
             self.assertEqual((last["report"]["new"], last["report"]["skipped_by_you"]), (1, 1))
             self.assertIsNone(account.preview(self.store, self.user.id), "an import done, its preview goes")
             status, body = self.call("POST", "/api/account/mendeley/auto", cookie=self.user_cookie,
@@ -620,7 +620,7 @@ if RoutesTestCase is not None:
         def test_the_hourly_job_waits_for_an_import(self) -> None:
             self.connect()
             ran: list[int] = []
-            service = self.app.state.mendeley
+            service = self.world.mendeley
             service.run = lambda user_id, full=False: ran.append(user_id) or {"ok": True, "report": {}}
             service.job()
             self.assertEqual(ran, [])
@@ -655,7 +655,7 @@ if RoutesTestCase is not None:
             response = self.client.get("/mendeley/callback?code=good-code&state=forged",
                                        headers={"cookie": self.user_cookie}, follow_redirects=False)
             self.assertIn("mendeley=error", response.headers["location"])
-            self.assertIsNone(account.get(self.store, self.user.id, self.cfg.secret_key))
+            self.assertIsNone(account.get(self.store, self.user.id, self.store.root))
 
         def test_callback_refuses_another_account(self) -> None:
             status, body = self.post("/api/account/mendeley/connect", self.user_cookie)
@@ -668,7 +668,7 @@ if RoutesTestCase is not None:
             user_library.set_native(self.store, self.user.id, False)
             user_library.clear_source(self.store, self.user.id)
             self.connect()
-            last = self.app.state.mendeley.run(self.user.id)
+            last = self.world.mendeley.run(self.user.id)
             self.assertFalse(last["ok"])
             self.assertTrue(last["error"])
 

@@ -30,9 +30,10 @@ from app.core.security import actor_from
 from app.library import citations, ingest, transfer
 from app.library.native import NativeLibrary
 from app.library.remote import safe_name
-from app.routes.helpers import Refused, get_config
+from app.routes.helpers import Refused, get_config, get_store
 from app.routes.library import library_for
 from app.routes.logs import audit
+from app import worlds
 
 TAG = "Library"
 PIECE = ingest.UPLOAD_PIECE
@@ -243,19 +244,17 @@ class ImportJob:
 
 
 def _jobs(request: Request) -> dict[str, ImportJob]:
-    state = request.app.state
-    if not hasattr(state, "library_imports"):
-        state.library_imports = {}
-    return state.library_imports
+    # This instance's own jobs: another instance's are never listed here.
+    return worlds.of(request).library_imports
 
 
 def _native(request: Request) -> NativeLibrary:
     cfg, actor = get_config(request), actor_from(request)
-    libraries = getattr(request.app.state, "libraries", None)
+    libraries = worlds.of(request).libraries
     if libraries is None:
         raise Refused(409, "this server has no library registry")
     try:
-        target = ingest.target_for(libraries, actor.user, actor.is_admin, cfg.secret_key, cfg.library.source)
+        target = ingest.target_for(libraries, actor.user, actor.is_admin, get_store(request).root, cfg.library.source)
     except ingest.IngestError as refused:
         raise Refused(refused.status, str(refused)) from None
     if target.native is None:

@@ -316,8 +316,9 @@ if RoutesTestCase is not None:
             self.assertEqual(missing.status_code, 200, missing.text)
             self.assertEqual(missing.json()["counts"], {"all": 0, "refs": 0, "citing": 0})
             self.assertEqual(self.client.get("/api/missing/authors", headers=headers).status_code, 200)
+            # A key with no content here names nothing in this instance.
             badges = self.client.post("/api/papers/badges", json={"keys": ["x"]}, headers=headers)
-            self.assertEqual(badges.status_code, 200, badges.text)
+            self.assertEqual(badges.status_code, 404, badges.text)
             self.assertEqual(self.client.get("/api/paper/content?key=nope", headers=headers).status_code, 404)
             self.assertEqual(self.client.post("/api/papers/retry", json={"stage": "bogus"}, headers=headers).status_code, 400)
             skip = self.client.post("/api/missing/skip", json={"wids": ["W1"]}, headers=headers)

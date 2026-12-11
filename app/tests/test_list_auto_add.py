@@ -11,7 +11,7 @@ EARLY = "2026-01-15 00:00:00"  # after Woolrich, before MindAlign and the no-DOI
 class AutoAddTest(LibraryCase):
     def setUp(self) -> None:
         super().setUp()
-        self.service = self.app.state.boards
+        self.service = self.world.boards
         boards.create_board(self.store, "Auto", "test")
 
     def ops(self, batch: list, status: int = 200, slug: str = "auto") -> dict:
@@ -71,7 +71,7 @@ class AutoAddTest(LibraryCase):
         self.switch_on("bottom", since="2026-03-01 10:00:00")
         self.assertEqual(self.service.auto_add(), [])
         self.zotero.add("A brand new paper on auto-adding", added="2026-04-01 09:00:00")
-        self.app.state.library.catalogue.sync(force=True)
+        self.world.library.catalogue.sync(force=True)
         self.service.auto_add()
         order = self.order()
         self.assertEqual(order[0], WOOLRICH)
@@ -110,7 +110,7 @@ class AutoAddTest(LibraryCase):
         own = Catalogue(Library(self.root / "OwnZotero", self.root / "own"), index)
         own.sync()
         new_key = next(p.key for p in own.all() if p.record["title"].startswith("A paper only in my own"))
-        self.assertIsNone(self.app.state.library.catalogue.get(new_key))
+        self.assertIsNone(self.world.library.catalogue.get(new_key))
         self.switch_on("bottom", since="2026-03-01 10:00:00")
         self.assertEqual(self.service.auto_add(), [])
         self.assertEqual(self.service.auto_add(own), [{"slug": "auto", "added": 1}])

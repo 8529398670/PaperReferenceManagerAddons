@@ -155,7 +155,7 @@ class TwoWayTest(unittest.TestCase):
         self.fake = WritableMendeley()
         self.trash = Trash()
         account.connect(self.store, 7, Tokens("access-1", "refresh-1", time.time() + 3600), {"id": "profile-1"}, KEY_HEX)
-        self.addCleanup(native.FETCHERS.pop, importer.FETCH_SCHEME, None)
+        self.addCleanup(native.FETCHERS.pop, (self.store.scope, importer.FETCH_SCHEME), None)
 
     def sync(self, **options: Any) -> dict[str, Any]:
         api = Client(APP, Tokens("access-1", "refresh-1", time.time() + 3600), opener=self.fake, sleep=lambda _: None)

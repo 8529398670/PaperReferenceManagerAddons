@@ -28,10 +28,10 @@ class ScratchCase(UserLibraryCase):
         status, state = self.call("POST", "/api/account/library/native", cookie=self.user_cookie,
                                   body={"csrf_token": self.csrf(self.user_cookie)})
         self.assertEqual(status, 200, state)
-        self.scratch = self.app.state.scratch
+        self.scratch = self.world.scratch
         # LibraryCase gives the app a BoardService of its own.
-        self.app.state.boards.scratch = self.scratch
-        self.content = self.app.state.content
+        self.world.boards.scratch = self.scratch
+        self.content = self.world.content
         web = Web({OA_A: pdf_response(), OA_B: pdf_response(PDF + b"\n% b")})
         works = {DOI_A: oa_work(doi=DOI_A, oa_pdf=OA_A, title="Paper A about scratch"),
                  DOI_B: oa_work(doi=DOI_B, oa_pdf=OA_B, title="Paper B about scratch")}
@@ -54,7 +54,7 @@ class ScratchCase(UserLibraryCase):
     def send(self, *dois: str, slug: str = "") -> dict:
         self.post(f"/api/lists/{slug or self.slug}/scratch", {"urls": list(dois)}, status=202)
         deadline = time.time() + 20
-        while self.app.state.scratch_imports.running() and time.time() < deadline:
+        while self.world.scratch_imports.running() and time.time() < deadline:
             time.sleep(0.02)
         code, body = self.call("GET", f"/api/lists/{slug or self.slug}/scratch", key=self.mine)
         self.assertEqual(code, 200, body)
