@@ -1406,11 +1406,15 @@
                   },
                   "link_id": {
                     "type": "string"
+                  },
+                  "show_banner": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
                   "label",
-                  "link_id"
+                  "link_id",
+                  "show_banner"
                 ],
                 "type": "object"
               },
@@ -3691,6 +3695,10 @@
       "ViewLink": {
         "description": "A link that opens one account read-only, with no sign-in. The secret is shown once, when it is made.",
         "properties": {
+          "auto_open": {
+            "description": "Whether the view opens without the visitor pressing Open view.",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -3735,6 +3743,10 @@
               "null"
             ]
           },
+          "show_banner": {
+            "description": "Whether the visitor sees a banner saying this is a read-only view.",
+            "type": "boolean"
+          },
           "user_id": {
             "type": "integer"
           },
@@ -3744,6 +3756,7 @@
           }
         },
         "required": [
+          "auto_open",
           "created_at",
           "created_by",
           "expires_at",
@@ -3753,6 +3766,7 @@
           "live",
           "max_uses",
           "revoked_at",
+          "show_banner",
           "user_id",
           "uses"
         ],
@@ -6886,6 +6900,10 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "auto_open": {
+                    "description": "Open the view as soon as the link is visited, without the visitor pressing Open view. Needs max_uses 0 (unlimited). Default false.",
+                    "type": "boolean"
+                  },
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
@@ -6912,6 +6930,10 @@
                       "integer",
                       "null"
                     ]
+                  },
+                  "show_banner": {
+                    "description": "Show the visitor a banner saying whose account this is, read-only, with a Stop viewing button. Default false: the view is read-only either way, with nothing saying so.",
+                    "type": "boolean"
                   }
                 },
                 "type": "object"
@@ -10954,6 +10976,10 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "auto_open": {
+                    "description": "Open the view as soon as the link is visited, without the visitor pressing Open view. Needs max_uses 0 (unlimited). Default false.",
+                    "type": "boolean"
+                  },
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
@@ -10980,6 +11006,10 @@
                       "integer",
                       "null"
                     ]
+                  },
+                  "show_banner": {
+                    "description": "Show the visitor a banner saying whose account this is, read-only, with a Stop viewing button. Default false: the view is read-only either way, with nothing saying so.",
+                    "type": "boolean"
                   }
                 },
                 "type": "object"
@@ -27171,7 +27201,7 @@
     },
     "/api/view": {
       "post": {
-        "description": "Opens the account a view link shows, read-only, in this browser. Any session the browser held ends first. A view never asks for a two-factor code: it can change nothing.",
+        "description": "Opens the account a view link shows, read-only, in this browser. Any session the browser held ends first. A view never asks for a two-factor code: it can change nothing. With auto, a link made without auto_open answers 409 and spends nothing.",
         "operationId": "post_api_view",
         "requestBody": {
           "content": {
@@ -27179,6 +27209,9 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "auto": {
+                    "type": "boolean"
+                  },
                   "credential": {
                     "type": "string"
                   }
@@ -27216,6 +27249,9 @@
           },
           "403": {
             "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
           },
           "429": {
             "$ref": "#/components/responses/E429"
