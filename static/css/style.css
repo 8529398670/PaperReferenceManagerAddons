@@ -1452,3 +1452,23 @@ body.data-table-dragging, body.data-table-dragging * { cursor: col-resize !impor
   max-height: 18rem;
   overflow-y: auto;
 }
+
+/* A viewer reads and changes nothing (role viewer): app.js marks <html>
+   data-view-only, and every control that writes carries data-write. The
+   server refuses those calls anyway (403 view_only); this only keeps them out
+   of sight. Bootstrap has no class for "hidden under a parent's state". */
+[data-view-only] [data-write] {
+  display: none !important;
+}
+/* The lists bar moves into the top bar on a wide screen; for a viewer its card
+   holds nothing else to show. */
+[data-view-only] #lists-bar-card:not(:has(#lists-bar)) {
+  display: none !important;
+}
+
+/* Opened through a view link: app.js marks <html> data-viewing. The cards
+   about how this account signs in carry data-sign-in and go, since the server
+   refuses every one of them with 403 while the browser is only viewing. */
+[data-viewing] [data-sign-in] {
+  display: none !important;
+}

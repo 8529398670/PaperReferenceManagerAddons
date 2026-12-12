@@ -385,7 +385,7 @@ const FiguresView = {
   drawPaper( paper , index ) {
     const skip = Dom.el( "button" , {
       class: "btn btn-sm " + ( paper.skipped ? "btn-outline-primary" : "btn-outline-secondary" ),
-      attrs: { type: "button" , title: I18n.get( "figures.skip_title" ) },
+      attrs: { type: "button" , title: I18n.get( "figures.skip_title" ) , "data-write": "" },
       children: [ Dom.el( "i" , { class: "bi " + ( paper.skipped ? "bi-arrow-counterclockwise" : "bi-eye-slash" ) , attrs: { "aria-hidden": "true" } } ) ,
         Dom.el( "span" , { text: " " + I18n.get( paper.skipped ? "figures.unskip" : "figures.skip" ) } ) ],
       on: { click: () => this.skip( index ) },
@@ -463,6 +463,8 @@ const FiguresView = {
   // -- picking and skipping -------------------------------------------------
 
   async pick( paper , figure , button ) {
+    // A viewer (a viewer account, or a view link) looks at figures only.
+    if ( document.documentElement.hasAttribute( "data-view-only" ) ) return;
     const on = !figure.picked;
     const send = ( value ) => Api.post( "/api/figures/pick" , { view: this.view , ids: [ figure.id ] , pick: value } );
     try {
@@ -487,7 +489,7 @@ const FiguresView = {
 
   async skip( index ) {
     const paper = this.papers[ index ];
-    if ( !paper ) return;
+    if ( !paper || document.documentElement.hasAttribute( "data-view-only" ) ) return;
     const on = !paper.skipped;
     const send = ( value ) => Api.post( "/api/figures/skip" , { view: this.view , keys: [ paper.key ] , skip: value } );
     try {

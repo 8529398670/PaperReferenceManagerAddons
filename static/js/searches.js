@@ -15,8 +15,17 @@ const Searches = {
   ticket: 0,
   dirty: false,
 
+  // A viewer (a viewer account, or a view link) reads saved searches and
+  // changes none: the editor's fields are read-only and its buttons hidden
+  // (data-write in index.html).
+  readOnly() {
+    const me = App.currentUser;
+    return Boolean( me && ( me.role === "viewer" || me.viewing ) );
+  },
+
   init() {
     Dom.show( Dom.get( "searches-panel" ) , true );
+    if ( this.readOnly() ) [ "search-name" , "search-description" , "search-query" ].forEach( ( id ) => { Dom.get( id ).readOnly = true; } );
     Dom.onPress( Dom.get( "searches-new" ) , () => this.open( null ) );
     Dom.onPress( Dom.get( "search-add-group" ) , () => {
       this.groups.push( { name: this.freeName() , mode: "any" , terms: [] , required: true } );
@@ -239,7 +248,11 @@ const Searches = {
     }
     let answer;
     try {
-      answer = await Api.post( "/api/searches/try" , Object.assign( {} , draft , { name: draft.name || "Unsaved" , pool: "both" , limit: 2000 } ) );
+      // A viewer only reads: it runs the saved search as saved (GET), since
+      // trying a draft is a POST the server refuses it.
+      answer = this.readOnly()
+        ? ( this.current ? await Api.request( "/api/searches/" + encodeURIComponent( this.current.id ) + "/run?pool=both&limit=2000" ) : null )
+        : await Api.post( "/api/searches/try" , Object.assign( {} , draft , { name: draft.name || "Unsaved" , pool: "both" , limit: 2000 } ) );
     } catch ( error ) {
       if ( ticket !== this.ticket ) return;
       this.problems( error );

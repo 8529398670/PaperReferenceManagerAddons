@@ -120,6 +120,13 @@ const ListPanels = {
       entry.firstChild.setAttribute( "role" , "menuitemradio" );
       return entry;
     };
+    // A viewer (a viewer account, or a view link) only reads: every other
+    // entry makes, changes or exports something, which the server refuses.
+    if ( this.lists.readOnly() ) {
+      groups( [ item( "bi-link-45deg" , "lists.menu_link" , () => manage.link() ) ] );
+      ListModal.redraw();
+      return;
+    }
     if ( builtin ) {
       groups(
         [ item( "bi-copy" , "lists.menu_duplicate" , () => manage.duplicate() ),

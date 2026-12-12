@@ -54,10 +54,10 @@
       <div id="app-nav" class="d-flex align-items-center gap-2" hidden>
         <!-- The app's own top-level links go here. Your account is in the
              sidebar, not up here. Undo and Redo: Undo.bindButtons. -->
-        <button id="nav-undo" class="btn btn-link app-icon-button" type="button" disabled>
+        <button id="nav-undo" class="btn btn-link app-icon-button" type="button" disabled data-write>
           <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
         </button>
-        <button id="nav-redo" class="btn btn-link app-icon-button" type="button" disabled>
+        <button id="nav-redo" class="btn btn-link app-icon-button" type="button" disabled data-write>
           <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
         </button>
       </div>
@@ -92,7 +92,7 @@
           <a class="nav-link" href="/datasets" data-nav="datasets"><i class="bi bi-database" aria-hidden="true"></i><span data-i18n="nav.datasets"></span></a>
           <a class="nav-link" href="/review" data-nav="review"><i class="bi bi-clipboard-check" aria-hidden="true"></i><span data-i18n="nav.review"></span></a>
           <a class="nav-link" href="/review-rules" data-nav="review-rules"><i class="bi bi-funnel" aria-hidden="true"></i><span data-i18n="nav.review_rules"></span></a>
-          <a class="nav-link" href="/import" data-nav="import"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i><span data-i18n="nav.import"></span></a>
+          <a class="nav-link" href="/import" data-nav="import" data-write><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i><span data-i18n="nav.import"></span></a>
           <a class="nav-link" href="/export" data-nav="export"><i class="bi bi-box-arrow-up" aria-hidden="true"></i><span data-i18n="nav.export"></span></a>
           <a class="nav-link" href="/trash" data-nav="trash"><i class="bi bi-trash" aria-hidden="true"></i><span data-i18n="nav.trash"></span></a>
           <a class="nav-link" href="/status" data-nav="status"><i class="bi bi-activity" aria-hidden="true"></i><span data-i18n="nav.status"></span></a>
@@ -132,6 +132,14 @@
       <p id="view-only-banner" class="alert alert-secondary d-flex flex-wrap align-items-center gap-2" role="status" hidden>
         <span class="badge text-bg-secondary"><i class="bi bi-eye" aria-hidden="true"></i> <span data-i18n="app.view_only_badge"></span></span>
         <span data-i18n="app.view_only_body"></span>
+      </p>
+      <!-- Opened through a view link: App.showViewing shows this in place of the
+           banner above. Stop viewing signs the browser out. -->
+      <p id="viewing-banner" class="alert alert-secondary d-flex flex-wrap align-items-center gap-2" role="status" hidden>
+        <span class="badge text-bg-secondary"><i class="bi bi-eye" aria-hidden="true"></i> <span data-i18n="app.viewing_badge"></span></span>
+        <span id="viewing-text"></span>
+        <span id="viewing-label" class="text-body-secondary"></span>
+        <button id="viewing-stop-button" type="button" class="btn btn-sm btn-outline-secondary ms-auto" data-i18n="app.viewing_stop_button"></button>
       </p>
       <p id="maintenance-banner" class="alert alert-warning" role="status" hidden></p>
       <!-- server.announcement, until dismissed. See App.showAnnouncement. -->
@@ -185,6 +193,17 @@
           <p data-i18n="login_confirm.body"></p>
           <p id="login-switch-warning" class="alert alert-warning" hidden></p>
           <button id="login-confirm-button" class="btn btn-primary" data-i18n="login_confirm.button"></button>
+        </div>
+      </section>
+
+      <!-- What a view link opens. Nothing is spent until the button is pressed
+           -- see renderViewConfirm in app.js. -->
+      <section id="view-confirm" class="card" hidden>
+        <div class="card-body">
+          <h2 class="h4 card-title" data-i18n="view_confirm.heading"></h2>
+          <p data-i18n="view_confirm.body"></p>
+          <p id="view-switch-warning" class="alert alert-warning" hidden></p>
+          <button id="view-confirm-button" class="btn btn-primary" data-i18n="view_confirm.button"></button>
         </div>
       </section>
 
@@ -319,7 +338,7 @@
                       <div class="d-flex gap-2 mb-2">
                         <label for="paper-summary-section" class="visually-hidden" data-i18n="summaries.section"></label>
                         <select id="paper-summary-section" class="form-select form-select-sm"></select>
-                        <button id="paper-summarize" type="button" class="btn btn-outline-primary btn-sm text-nowrap"><i class="bi bi-stars" aria-hidden="true"></i> <span data-i18n="summaries.summarize"></span></button>
+                        <button id="paper-summarize" type="button" data-write class="btn btn-outline-primary btn-sm text-nowrap"><i class="bi bi-stars" aria-hidden="true"></i> <span data-i18n="summaries.summarize"></span></button>
                       </div>
                       <p id="paper-summaries-note" class="small text-body-secondary mb-2" hidden></p>
                       <div id="paper-summaries" class="accordion"></div>
@@ -495,7 +514,7 @@
                 <div class="card-body">
                   <div class="d-flex align-items-center gap-2 mb-2">
                     <h3 class="card-title h6 mb-0 me-auto" data-i18n="searches.saved_heading"></h3>
-                    <button id="searches-new" type="button" class="btn btn-outline-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i> <span data-i18n="searches.new"></span></button>
+                    <button id="searches-new" type="button" data-write class="btn btn-outline-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i> <span data-i18n="searches.new"></span></button>
                   </div>
                   <p id="searches-empty" class="small text-body-secondary" data-i18n="searches.empty" hidden></p>
                   <div id="searches-list" class="list-group list-group-flush searches-list"></div>
@@ -522,15 +541,15 @@
                   </div>
                   <div class="d-flex align-items-center gap-2 mt-3 mb-1">
                     <h3 class="h6 mb-0 me-auto" data-i18n="searches.groups_heading"></h3>
-                    <button id="search-add-group" type="button" class="btn btn-outline-secondary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i> <span data-i18n="searches.add_group"></span></button>
+                    <button id="search-add-group" type="button" data-write class="btn btn-outline-secondary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i> <span data-i18n="searches.add_group"></span></button>
                   </div>
                   <p class="form-text mt-0" data-i18n="searches.groups_help"></p>
                   <div id="search-groups" class="d-flex flex-column gap-2"></div>
                   <div id="search-problems" class="alert alert-danger py-2 mt-2 mb-0" role="alert" hidden></div>
                 </div>
                 <div class="card-footer d-flex flex-wrap gap-2">
-                  <button id="search-save" type="submit" class="btn btn-primary" data-i18n="searches.save"></button>
-                  <button id="search-delete" type="button" class="btn btn-outline-danger" data-i18n="searches.delete" hidden></button>
+                  <button id="search-save" type="submit" data-write class="btn btn-primary" data-i18n="searches.save"></button>
+                  <button id="search-delete" type="button" data-write class="btn btn-outline-danger" data-i18n="searches.delete" hidden></button>
                   <span id="search-state" class="small text-body-secondary align-self-center ms-auto"></span>
                 </div>
               </form>
@@ -547,7 +566,7 @@
               <div class="row g-2 align-items-center">
                 <div class="col-12 col-md" id="search-tally"></div>
                 <div class="col-auto">
-                  <button id="search-add-all" type="button" class="btn btn-outline-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i> <span data-i18n="searches.add_all"></span></button>
+                  <button id="search-add-all" type="button" data-write class="btn btn-outline-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i> <span data-i18n="searches.add_all"></span></button>
                 </div>
                 <div class="col-auto dropdown">
                   <button id="search-export" type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
@@ -803,7 +822,7 @@
                   <a id="rollup-export" class="btn btn-outline-secondary" href="#" download><i class="bi bi-download" aria-hidden="true"></i> <span data-i18n="summaries.export"></span></a>
                 </div>
                 <div class="col-auto">
-                  <button id="summaries-cancel" type="button" class="btn btn-outline-danger btn-sm" hidden data-i18n="summaries.cancel"></button>
+                  <button id="summaries-cancel" type="button" data-write class="btn btn-outline-danger btn-sm" hidden data-i18n="summaries.cancel"></button>
                 </div>
                 <div class="col-12 col-lg ms-lg-auto small text-body-secondary text-lg-end" id="summaries-status"></div>
               </div>
@@ -836,7 +855,7 @@
           <section class="card card-fill">
             <div class="card-header d-flex flex-wrap align-items-center gap-2">
               <h3 class="card-title h6 mb-0 me-auto" id="status-table-heading"></h3>
-              <button id="status-retry-all" type="button" class="btn btn-outline-secondary btn-sm" hidden><i class="bi bi-arrow-repeat" aria-hidden="true"></i> <span data-i18n="status.retry_all"></span></button>
+              <button id="status-retry-all" type="button" data-write class="btn btn-outline-secondary btn-sm" hidden><i class="bi bi-arrow-repeat" aria-hidden="true"></i> <span data-i18n="status.retry_all"></span></button>
             </div>
             <div class="card-body py-2">
               <div class="row g-2 align-items-center" role="search">
@@ -931,7 +950,7 @@
                     <li><a id="figures-export-json" class="dropdown-item" href="#" download data-i18n="figures.export_json"></a></li>
                     <li><a id="figures-export-csv" class="dropdown-item" href="#" download data-i18n="figures.export_csv"></a></li>
                     <li><hr class="dropdown-divider" /></li>
-                    <li><button id="figures-clear" type="button" class="dropdown-item text-danger" data-i18n="figures.clear"></button></li>
+                    <li data-write><button id="figures-clear" type="button" class="dropdown-item text-danger" data-i18n="figures.clear"></button></li>
                   </ul>
                 </div>
                 <div class="col-auto">
@@ -1497,13 +1516,13 @@
                   </button>
                   <div id="list-menu-items" class="dropdown-menu list-menu"></div>
                 </div>
-                <button id="list-new" data-i18n-attr="title:lists.new" type="button" class="btn btn-outline-secondary btn-sm">
+                <button id="list-new" data-i18n-attr="title:lists.new" type="button" class="btn btn-outline-secondary btn-sm" data-write>
                   <i class="bi bi-plus-lg" aria-hidden="true"></i> <span data-i18n="lists.new"></span>
                 </button>
                 <span id="list-count" class="text-body-secondary small"></span>
                 <span id="list-state" class="ms-auto small text-body-secondary" role="status"></span>
               </div>
-              <form id="list-new-form" class="row g-2 mt-2 align-items-end" autocomplete="off" hidden>
+              <form id="list-new-form" class="row g-2 mt-2 align-items-end" autocomplete="off" hidden data-write>
                 <div class="col-md">
                   <label for="list-new-name" class="form-label" data-i18n="lists.new_name_label"></label>
                   <input id="list-new-name" class="form-control" name="name" maxlength="80" required
@@ -1521,7 +1540,7 @@
                   <button id="list-new-cancel" type="button" class="btn btn-outline-secondary" data-i18n="ui.cancel"></button>
                 </div>
               </form>
-              <p id="lists-none" class="text-body-secondary mt-3 mb-0" hidden data-i18n="lists.none"></p>
+              <p id="lists-none" class="text-body-secondary mt-3 mb-0" hidden data-i18n="lists.none" data-write></p>
             </div>
           </section>
 
@@ -1533,7 +1552,7 @@
               <div class="card-body">
                 <p class="small text-body-secondary mb-2" data-i18n="lists.scratch_about"></p>
                 <div class="row g-2 align-items-end">
-                  <form id="list-scratch-form" class="col-12 col-lg-7 d-flex gap-2 align-items-end" autocomplete="off">
+                  <form id="list-scratch-form" class="col-12 col-lg-7 d-flex gap-2 align-items-end" autocomplete="off" data-write>
                     <div class="flex-grow-1">
                       <label for="list-scratch-urls" class="form-label small" data-i18n="lists.scratch_send_label"></label>
                       <textarea id="list-scratch-urls" class="form-control form-control-sm" rows="2"
@@ -1543,7 +1562,7 @@
                       <i class="bi bi-cloud-download" aria-hidden="true"></i> <span data-i18n="lists.scratch_send"></span>
                     </button>
                   </form>
-                  <form id="list-scratch-range-form" class="col-12 col-lg-5 d-flex gap-2 align-items-end" autocomplete="off">
+                  <form id="list-scratch-range-form" class="col-12 col-lg-5 d-flex gap-2 align-items-end" autocomplete="off" data-write>
                     <div class="flex-grow-1">
                       <label for="list-scratch-range" class="form-label small" data-i18n="lists.scratch_range_label"></label>
                       <input id="list-scratch-range" class="form-control form-control-sm" type="text"
@@ -1556,7 +1575,7 @@
                 </div>
                 <div class="d-flex align-items-center gap-2 mt-2">
                   <span id="list-scratch-status" class="small text-body-secondary" role="status"></span>
-                  <button id="list-scratch-retry" type="button" class="btn btn-link btn-sm p-0" hidden data-i18n="lists.scratch_retry"></button>
+                  <button id="list-scratch-retry" type="button" class="btn btn-link btn-sm p-0" hidden data-write data-i18n="lists.scratch_retry"></button>
                 </div>
               </div>
             </section>
@@ -1702,7 +1721,7 @@
                     <button id="list-copy-to" type="button" class="btn btn-outline-primary btn-sm" hidden>
                       <i class="bi bi-box-arrow-right" aria-hidden="true"></i> <span data-i18n="lists.copy_to"></span>
                     </button>
-                    <button id="list-summarize" type="button" class="btn btn-outline-primary btn-sm" hidden>
+                    <button id="list-summarize" type="button" data-write class="btn btn-outline-primary btn-sm" hidden>
                       <i class="bi bi-stars" aria-hidden="true"></i> <span data-i18n="summaries.summarize"></span>
                     </button>
                   </div>
@@ -1837,7 +1856,7 @@
 
           <!-- Which library you read: the server's, or your own ZoteroWebDAV
                server. Browser sessions only; see account_library.js. -->
-          <section class="card" id="account-library-panel" hidden>
+          <section class="card" id="account-library-panel" hidden data-write>
             <div class="card-body">
               <h3 class="card-title d-flex flex-wrap align-items-center gap-2">
                 <span data-i18n="account.library_heading"></span>
@@ -1978,7 +1997,7 @@
                Any signed-in user may mint one; see Api.createMyLoginLink.
                A viewer may not, so the whole card is a write. The owner seat
                has none of its own, so app.js hides it there. -->
-          <section id="my-link-panel" class="card" data-write>
+          <section id="my-link-panel" class="card" data-write data-sign-in>
             <div class="card-body">
               <h3 class="card-title" data-i18n="account.device_heading"></h3>
               <p class="text-body-secondary" data-i18n="account.device_description"></p>
@@ -2002,7 +2021,7 @@
           </section>
 
           <!-- Only for non-admin accounts; see pin.js. -->
-          <section class="card" id="pin-panel" data-path="/account/pin" data-write hidden>
+          <section class="card" id="pin-panel" data-path="/account/pin" data-write data-sign-in hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="pin.heading"></h3>
               <p class="text-body-secondary" data-i18n="pin.description"></p>
@@ -2022,7 +2041,7 @@
           </section>
 
           <!-- Only while the owner has auth.two_factor on; see two_factor.js. -->
-          <section class="card" id="two-factor-panel" data-path="/account/two-factor" data-write hidden>
+          <section class="card" id="two-factor-panel" data-path="/account/two-factor" data-write data-sign-in hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="two_factor.heading"></h3>
               <p class="text-body-secondary" data-i18n="two_factor.description"></p>
@@ -2067,7 +2086,7 @@
           </section>
           <!-- The owner inside an instance has no two-factor of its own: this
                says where it is, on the owner's account on the Instances side. -->
-          <section class="card" id="two-factor-seat-panel" hidden>
+          <section class="card" id="two-factor-seat-panel" data-sign-in hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="two_factor.heading"></h3>
               <p class="text-body-secondary mb-0" data-i18n="two_factor.seat_note"></p>
@@ -2079,7 +2098,7 @@
             select is revealed only for an admin (see keys.js) because a key can
             never carry more permission than the account that owns it.
           -->
-          <section class="card" id="api-keys-panel" data-path="/account/api-keys" hidden>
+          <section class="card" id="api-keys-panel" data-path="/account/api-keys" data-sign-in hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="api_keys.heading"></h3>
               <p class="text-body-secondary" data-i18n="api_keys.description"></p>
@@ -2202,7 +2221,7 @@
             it. Nothing here the API keys card cannot do; it saves the reading.
             See mcp.js.
           -->
-          <section class="card" id="mcp-panel" hidden>
+          <section class="card" id="mcp-panel" data-sign-in hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="mcp.heading"></h3>
               <p class="text-body-secondary" data-i18n="mcp.description"></p>
@@ -2268,10 +2287,20 @@
             </div>
           </section>
 
+          <!-- Links that show this account read-only to whoever holds one, with no
+               sign-in; see view_links.js. A viewer makes none, and nobody
+               looking through a view link sees this. -->
+          <section id="view-links-card" class="card" data-write data-sign-in hidden>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="view_links.heading"></h3>
+              <div id="view-links-body"></div>
+            </div>
+          </section>
+
           <!-- Every device with a live session on this account; see sessions.js.
                Folded away until opened, and remembered open or shut in this
                browser. It is only fetched while open. -->
-          <details class="card card-collapse" id="sessions-card">
+          <details class="card card-collapse" id="sessions-card" data-sign-in>
             <summary class="card-header">
               <h3 class="card-title" data-i18n="sessions.heading"></h3>
             </summary>
@@ -2582,6 +2611,28 @@
                   <tbody></tbody>
                 </table>
               </div>
+            </div>
+          </section>
+
+          <!-- One account's view links, from its View links button. See ViewLinks.showFor. -->
+          <section id="user-view-links" class="card" hidden>
+            <div class="card-body">
+              <div class="d-flex align-items-center justify-content-between gap-2">
+                <h3 id="user-view-links-heading" class="card-title mb-0"></h3>
+                <button id="user-view-links-close" type="button" class="btn-close" data-i18n-attr="aria-label:nav.close"></button>
+              </div>
+              <div id="user-view-links-body" class="mt-2"></div>
+            </div>
+          </section>
+
+          <!-- One account's mirrors, from its Mirrors button. See Mirrors.showFor. -->
+          <section id="user-mirrors" class="card" hidden>
+            <div class="card-body">
+              <div class="d-flex align-items-center justify-content-between gap-2">
+                <h3 id="user-mirrors-heading" class="card-title mb-0"></h3>
+                <button id="user-mirrors-close" type="button" class="btn-close" data-i18n-attr="aria-label:nav.close"></button>
+              </div>
+              <div id="user-mirrors-body" class="mt-2"></div>
             </div>
           </section>
         </section>
@@ -3073,6 +3124,8 @@
   <script src="/js/dom.js"></script>
   <script src="/js/qr.js"></script>
   <script src="/js/login_links.js"></script>
+  <script src="/js/view_links.js"></script>
+  <script src="/js/mirrors.js"></script>
   <script src="/js/i18n.js"></script>
   <script src="/js/undo.js"></script>
   <script src="/js/shortcuts.js"></script>
@@ -3135,6 +3188,7 @@
   <script src="/js/themes_editor.js"></script>
   <script src="/js/instances.js"></script>
   <script src="/js/fresh.js"></script>
+  <script src="/js/changes.js"></script>
   <script src="/js/reload.js"></script>
   <script src="/js/app.js"></script>
 </body>

@@ -205,8 +205,15 @@ const Lists = {
     this.take( answer.list );
   },
 
+  readOnly() {
+    return Boolean( this.me && ( this.me.role === "viewer" || this.me.viewing ) );
+  },
+
   // A list as the server sent it: index it, draw it.
   take( view ) {
+    // A viewer (a viewer account, or a view link) changes nothing: every
+    // list reads as view-only, so its editing tools are not offered.
+    if ( this.readOnly() ) view.locked = true;
     this.view = view;
     this.items = new Map();
     this.positions = new Map();
@@ -1236,7 +1243,7 @@ const Lists = {
         return;
       }
       if ( data.slug !== this.slug || !this.view ) return;
-      if ( data.locked !== undefined && data.locked !== this.view.locked ) {
+      if ( data.locked !== undefined && !this.readOnly() && data.locked !== this.view.locked ) {
         // View-only switched, here or in another tab: every row changes.
         this.view.locked = data.locked;
         this.draw();

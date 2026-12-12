@@ -42,6 +42,9 @@ from app.extras.crawl import Crawler
 from app.extras.searches import SavedSearches
 from app.extras.summaries import Summaries
 from app.imports.jobs import Imports
+# Registers what of a person's data a copy or a mirror takes (their own
+# library) and what it leaves, shared, behind.
+from app.library import copying as _copying  # noqa: F401
 from app.library.registry import LibraryRegistry
 from app.library.scratch import Scratch, is_scratch
 from app.library.service import LibraryService

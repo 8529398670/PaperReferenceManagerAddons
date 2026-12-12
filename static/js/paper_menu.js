@@ -55,12 +55,14 @@ const PaperMenu = {
 
     // One press onto a list added to lately; the Library's papers only, as
     // the quick add copies from the Library.
+    // A viewer (a viewer account, or a view link) adds to no list.
+    const adds = !document.documentElement.hasAttribute( "data-view-only" );
     const recent = ListManage.recent().filter( ( list ) => list.slug !== lists.slug && !list.locked );
-    if ( keys.some( ( one ) => this.inLibrary( one ) ) ) {
+    if ( adds && keys.some( ( one ) => this.inLibrary( one ) ) ) {
       recent.forEach( ( list ) => parts.push( menu.item( "bi-plus-lg" , I18n.get( "lists.menu_add_recent" ).replace( "{list}" , () => list.name ) ,
         () => ListManage.quickAdd( key , list.slug ) ) ) );
     }
-    parts.push( menu.item( "bi-collection" , I18n.get( "lists.menu_add_to" ) , () => ListManage.copyTo( keys ) ) );
+    if ( adds ) parts.push( menu.item( "bi-collection" , I18n.get( "lists.menu_add_to" ) , () => ListManage.copyTo( keys ) ) );
 
     const cite = lists.cites[ key ];
     if ( !many && cite && cite.full ) {

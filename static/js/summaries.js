@@ -178,9 +178,9 @@ const SummariesView = {
         const foot = Dom.el( "p" , { class: "small text-body-secondary mb-0 d-flex flex-wrap gap-2 align-items-center" , children: [
           Dom.el( "span" , { text: I18n.get( "summaries.made_by" ).replace( "{model}" , entry.model ) } ),
           entry.at ? Dom.when( new Date( entry.at * 1000 ).toISOString() ) : Dom.el( "span" ),
-          Dom.el( "button" , { class: "btn btn-link btn-sm p-0" , text: I18n.get( "summaries.redo" ) , attrs: { type: "button" } ,
+          Dom.el( "button" , { class: "btn btn-link btn-sm p-0" , text: I18n.get( "summaries.redo" ) , attrs: { type: "button" , "data-write": "" } ,
             on: { click: () => this.request( [ key ] , [ section ] , true ) } } ),
-          Dom.el( "button" , { class: "btn btn-link btn-sm p-0 text-danger" , text: I18n.get( "summaries.delete" ) , attrs: { type: "button" } ,
+          Dom.el( "button" , { class: "btn btn-link btn-sm p-0 text-danger" , text: I18n.get( "summaries.delete" ) , attrs: { type: "button" , "data-write": "" } ,
             on: { click: () => this.remove( key , section ) } } ),
         ] } );
         body.appendChild( foot );

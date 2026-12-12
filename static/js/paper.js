@@ -326,6 +326,7 @@ const PaperView = {
         action.appendChild( Dom.el( "button" , {
           class: "btn btn-outline-secondary btn-sm",
           text: I18n.get( "content.retry" ),
+          attrs: { "data-write": "" },
           on: { click: () => this.retry( stage ) },
         } ) );
       }

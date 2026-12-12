@@ -268,7 +268,7 @@ const Missing = {
       children: [ Dom.el( "i" , { class: "bi bi-plus-lg" , attrs: { "aria-hidden": "true" } } ) , Dom.el( "span" , { class: "visually-hidden" , text: I18n.get( "missing.add_title" ) } ) ],
       on: { click: () => this.addToList( work ) },
     } );
-    return Dom.el( "div" , { class: "d-inline-flex gap-1" , children: [ add , skip ] } );
+    return Dom.el( "div" , { class: "d-inline-flex gap-1" , attrs: { "data-write": "" } , children: [ add , skip ] } );
   },
 
   async skip( work , skip , tr ) {

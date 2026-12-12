@@ -237,6 +237,7 @@ const StatusView = {
     return Dom.el( "button" , {
       class: "btn btn-outline-secondary btn-sm",
       text: I18n.get( "content.retry" ),
+      attrs: { "data-write": "" },
       on: { click: async () => {
         await Api.post( "/api/papers/retry" , { key: row.key , stage: this.stage } );
         await this.load();
