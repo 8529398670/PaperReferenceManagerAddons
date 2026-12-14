@@ -4,7 +4,7 @@ rem This file is a batch file and a PowerShell script in one: cmd runs these
 rem lines, which hand the whole file to PowerShell (to which they are a comment).
 setlocal
 if not "%~2"=="" (
-  echo Usage: %~nx0 [https://your-prma-address] ^| uninstall
+  echo Usage: %~nx0 [https://your-prma-address] ^| uninstall ^| clear-cache
   exit /b 2
 )
 set "PRMA_ARG=%~1"
@@ -23,6 +23,7 @@ exit /b %PRMA_RC%
 #   install_prma_office_addin.bat                              asks for everything
 #   install_prma_office_addin.bat https://prma.example.org     asks for the key and style
 #   install_prma_office_addin.bat uninstall                    removes it
+#   install_prma_office_addin.bat clear-cache                  clears Office's add-in cache
 #
 # It asks for your PRMA's address, an API key (PRMA -> Account -> API keys)
 # and the reference style for new documents. Press Enter to keep the answer
@@ -69,6 +70,25 @@ if ( $Address -eq "uninstall" ) {
   exit 0
 }
 
+# Office's add-in cache, which can keep showing an old version of the add-in
+# after an update. Clearing it loses nothing: Office downloads it again, and
+# the installed manifest connects the add-in again.
+if ( $Address -eq "clear-cache" ) {
+  $open = @( Get-Process WINWORD , POWERPNT , EXCEL -ErrorAction SilentlyContinue | ForEach-Object { $_.ProcessName } | Sort-Object -Unique )
+  if ( $open.Count ) { Fail ( "Close " + ( $open -join ", " ) + " first (Office keeps the cache open), then run this again." ) }
+  $caches = @(
+    ( Join-Path $env:LOCALAPPDATA "Microsoft\Office\16.0\Wef" ) ,
+    ( Join-Path $env:LOCALAPPDATA "Packages\Microsoft.Win32WebViewHost_cw5n1h2txyewy\AC\#!123\INetCache" )
+  )
+  foreach ( $cache in $caches ) {
+    if ( Test-Path -LiteralPath $cache ) {
+      Get-ChildItem -LiteralPath $cache -Force | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    }
+  }
+  Write-Host "Cleared Office's add-in cache."
+  exit 0
+}
+
 $saved = @{ server = ""; key = ""; style = "" }
 # The answers from the last install, read back from the installed manifest.
 if ( Test-Path $Manifest ) {
@@ -98,7 +118,7 @@ if ( -not $Address ) {
   $Address = ( Read-Host $prompt ).Trim()
   if ( -not $Address ) { $Address = $saved.server }
 }
-if ( -not $Address ) { Fail "Usage: install_prma_office_addin.bat [https://your-prma-address] | uninstall" }
+if ( -not $Address ) { Fail "Usage: install_prma_office_addin.bat [https://your-prma-address] | uninstall | clear-cache" }
 if ( $Address -like "http://*" ) { Fail "The address must start with https://. Office loads add-ins only over https." }
 if ( $Address -notlike "https://*" ) { $Address = "https://" + $Address }
 $Address = $Address.TrimEnd( "/" )
