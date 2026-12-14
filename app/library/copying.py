@@ -30,8 +30,12 @@ Imported at startup by app/worlds.py.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import copy as copy_module
 import os
+import re
+import secrets
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
@@ -52,6 +56,7 @@ from app.library.registry import LIBRARIES_DIR
 from app.library.remote import REMOTE_FILES_DIR, file_path
 from app.library.zotero import normalize_doi, synthetic_key
 from app.models.mirrors import MirrorFields, MirrorSkip, MirrorSync
+from app.models.transfer import BadBundleError
 from app.models.user_data import (
     CopyOptions,
     IDMap,
@@ -175,6 +180,12 @@ def _mark_native(tx: Transaction, from_user: User, to_user: User) -> None:
 
     if not user_library.reads_native(from_user):
         return
+    _mark_native_user(tx, to_user)
+
+
+def _mark_native_user(tx: Transaction, to_user: User) -> None:
+    """The account reads the library kept for it, unless it already has a
+    library of its own (kept here, or a ZoteroWebDAV server it set)."""
     record = tx.get(BUCKET_USERS, to_user.id)
     if record is None or record.get("library_native") or record.get("library_url") or record.get("library_server"):
         return
@@ -389,8 +400,318 @@ def copy_tag_colors(tx: Transaction, from_user: User, to_user: User, ids: IDMap,
     return report
 
 
-register_user_data("tag_colors", copy_tag_colors, not_mirrored=SETTINGS_NOT_MIRRORED)
-register_user_data(PART_LIBRARY, copy_library, mirror=LibraryMirror())
+# ---------------------------------------------------------------------------
+# moving an account to another instance (app/models/transfer.py)
+# ---------------------------------------------------------------------------
+#
+# The tag colour setting moves like the template's themes. A person's library
+# is theirs alone (one per account, "u<user id>"), so all of it moves with
+# them: collections, papers with their notes and attachments, the stored
+# files and the trash records. The source's copy goes in left_library, once
+# the move has committed. Nothing is shared with other people, so there is
+# nothing to copy instead; the instance's lists, review setups, figure picks,
+# saved searches and summaries stay behind (registered as not copied).
+#
+# The library part's lines, in order: one {"kind": "library"} header, every
+# collection ({"kind": "collection", key, data}), then each item ({"kind":
+# "item", key, data, file?, trash?}). An item whose file is stored here is
+# followed by that file's bytes, as {"kind": "chunk", key, seq, data} lines of
+# TRANSFER_CHUNK bytes each, base64 (this app has no files/<id> entries: it
+# keeps no files part). A file only known, not stored (a Mendeley file not
+# downloaded yet), is left out with its row, as a copy leaves it.
+
+TRANSFER_CHUNK = 3 * 1024 * 1024
+KEY_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
+FOLDER_RE = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}")
+NAME_MAX = 1024
+
+
+def _pieces(size: int) -> int:
+    return -(-size // TRANSFER_CHUNK)
+
+
+def _encoded_length(size: int) -> int:
+    return 4 * (-(-size // 3))
+
+
+def export_tag_colors(tx: Transaction, user: User, out: Any) -> None:
+    """One line, {tag_colors}, when the person picked something other than
+    the default."""
+    if user.tag_colors != DEFAULT_TAG_COLORS:
+        out.write({"tag_colors": user.tag_colors})
+
+
+def import_tag_colors(tx: Transaction, user: User, reader: Any, ids: IDMap, options: CopyOptions) -> PartReport:
+    """The line given to user only while they keep the default, as
+    copy_tag_colors does."""
+    from app.models import themes
+
+    report = PartReport()
+    for line in reader:
+        mode = line.get("tag_colors")
+        if not isinstance(mode, str) or mode not in themes.TAG_COLOR_MODES:
+            raise BadBundleError("tag_colors: the line needs tag_colors to be one of: " + ", ".join(themes.TAG_COLOR_MODES))
+        if report.copied or report.skipped:
+            raise BadBundleError("tag_colors: more than one line")
+        if user.tag_colors != DEFAULT_TAG_COLORS:
+            report.skipped = 1
+            continue
+        record = tx.get(BUCKET_USERS, user.id)
+        if mode != DEFAULT_TAG_COLORS:
+            record["tag_colors"] = mode
+            tx.put(BUCKET_USERS, user.id, record)
+        report.copied = 1
+    return report
+
+
+def _clean_dict(value: Any, what: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise BadBundleError(f"library: {what} must be an object")
+    return value
+
+
+def _clean_key(value: Any, what: str) -> str:
+    if not isinstance(value, str) or KEY_RE.fullmatch(value) is None:
+        raise BadBundleError(f"library: {what} needs a key of letters, digits, dash and underscore")
+    return value
+
+
+def _clean_file_row(value: Any, key: str) -> Record:
+    """The file row a bundle gives, cut to the fields the library keeps and
+    held to what makes a path of it (_stored_file)."""
+    row = _clean_dict(value, f"the file of {key}")
+    size, name, md5, folder, mtime = row.get("size"), row.get("name"), row.get("md5", ""), row.get("dir"), row.get("mtime", 0)
+    if isinstance(size, bool) or not isinstance(size, int) or size < 0:
+        raise BadBundleError(f"library: the file of {key} needs a size")
+    if not isinstance(name, str) or not name or len(name) > NAME_MAX:
+        raise BadBundleError(f"library: the file of {key} needs a name")
+    if not isinstance(md5, str) or (md5 and FOLDER_RE.fullmatch(md5) is None):
+        raise BadBundleError(f"library: the file of {key} has a bad md5")
+    if folder is not None and (not isinstance(folder, str) or FOLDER_RE.fullmatch(folder) is None):
+        raise BadBundleError(f"library: the file of {key} has a bad dir")
+    if isinstance(mtime, bool) or not isinstance(mtime, int) or mtime < 0:
+        raise BadBundleError(f"library: the file of {key} has a bad mtime")
+    clean: Record = {"md5": md5, "size": size, "mtime": mtime, "name": name, "ok": True}
+    if folder:
+        clean["dir"] = folder
+    return clean
+
+
+def _write_pieces(out: Any, key: str, path: Path, size: int) -> None:
+    """The file's bytes as chunk lines. The counting pass gives lines of the
+    right length without reading the file."""
+    if getattr(out, "counting", False):
+        for seq in range(_pieces(size)):
+            length = min(TRANSFER_CHUNK, size - seq * TRANSFER_CHUNK)
+            out.write({"kind": "chunk", "key": key, "seq": seq, "data": "A" * _encoded_length(length)})
+        return
+    sent = 0
+    with path.open("rb") as handle:
+        for seq in range(_pieces(size)):
+            length = min(TRANSFER_CHUNK, size - sent)
+            piece = handle.read(length)
+            if len(piece) != length:
+                raise RuntimeError(f"the file of {key} changed while it was exported")
+            sent += length
+            out.write({"kind": "chunk", "key": key, "seq": seq, "data": base64.b64encode(piece).decode("ascii")})
+        if handle.read(1):
+            raise RuntimeError(f"the file of {key} changed while it was exported")
+
+
+def export_library(tx: Transaction, user: User, out: Any) -> None:
+    """The person's library: collections, items (deleted ones left out), each
+    stored file's bytes and each paper's trash record. Nothing when they keep
+    no library here."""
+    from app.models import user_library
+
+    if not has_library(tx, user.id):
+        return
+    prefix = library_id(user.id) + "/"
+    out.write({"kind": "library", "native": user_library.reads_native(user)})
+    for stored_key, record in tx.all_prefixed(BUCKET_LIBRARY_COLLECTIONS, prefix):
+        data = record.get("data") or {}
+        if not data.get("deleted"):
+            out.write({"kind": "collection", "key": str(stored_key)[len(prefix):], "data": data})
+    file_rows = {str(key)[len(prefix):]: row for key, row in tx.all_prefixed(BUCKET_LIBRARY_FILES, prefix)}
+    trash = {str(key)[len(prefix):]: row for key, row in tx.all_prefixed(BUCKET_PAPER_TRASH, prefix)}
+    folder = files_dir(tx, user.id)
+    for stored_key, record in tx.all_prefixed(BUCKET_LIBRARY_ITEMS, prefix):
+        key = str(stored_key)[len(prefix):]
+        data = record.get("data") or {}
+        if data.get("deleted"):
+            continue
+        line: dict[str, Any] = {"kind": "item", "key": key, "data": data}
+        held = trash_key(key, data)
+        if held and held in trash and not trash[held].get("emptied"):
+            line["trash"] = {k: v for k, v in trash[held].items() if k not in ("key", "library")}
+        path: Path | None = None
+        row = file_rows.get(key)
+        if row is not None and row.get("ok"):
+            found = _stored_file(folder, key, row)
+            if found.is_file():
+                path = found
+                line["file"] = {**{k: v for k, v in row.items() if k not in ("fetch", "updated")}, "size": found.stat().st_size}
+        out.write(line)
+        if path is not None:
+            _write_pieces(out, key, path, line["file"]["size"])
+
+
+class _Incoming:
+    """One item's file arriving as chunk lines. With a dest it is written
+    beside it and moved into place when whole; without (a dry run, or an item
+    the library already holds) the pieces are only checked."""
+
+    def __init__(self, key: str, size: int, dest: Path | None, undo: Callable[[Callable[[], None]], None], mtime: int = 0) -> None:
+        self.key, self.size, self.dest, self.got, self.seq, self.mtime = key, size, dest, 0, 0, mtime
+        self.part: Path | None = None
+        self._handle: Any = None
+        if dest is not None:
+            made = [parent for parent in reversed(dest.parents) if not parent.exists()]
+            dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            self.part = dest.with_name(f".{secrets.token_hex(6)}.part")
+
+            def take_back() -> None:
+                if self._handle is not None:
+                    self._handle.close()
+                    self._handle = None
+                self.part.unlink(missing_ok=True)  # type: ignore[union-attr]
+                dest.unlink(missing_ok=True)
+                for each in reversed(made):
+                    try:
+                        each.rmdir()
+                    except OSError:
+                        pass
+
+            undo(take_back)
+            self._handle = open(self.part, "wb")
+        if size == 0:
+            self._finish()
+
+    @property
+    def done(self) -> bool:
+        return self.got == self.size
+
+    def add(self, line: dict[str, Any]) -> None:
+        length = min(TRANSFER_CHUNK, self.size - self.got)
+        encoded = line.get("data")
+        if line.get("seq") != self.seq or isinstance(line.get("seq"), bool):
+            raise BadBundleError(f"library: the file of {self.key} has its pieces out of order")
+        if not isinstance(encoded, str) or len(encoded) != _encoded_length(length):
+            raise BadBundleError(f"library: a piece of the file of {self.key} is not {length} bytes")
+        try:
+            piece = base64.b64decode(encoded, validate=True)
+        except (binascii.Error, ValueError):
+            raise BadBundleError(f"library: a piece of the file of {self.key} is not base64") from None
+        if len(piece) != length:
+            raise BadBundleError(f"library: a piece of the file of {self.key} is not {length} bytes")
+        if self._handle is not None:
+            self._handle.write(piece)
+        self.got += length
+        self.seq += 1
+        if self.done:
+            self._finish()
+
+    def _finish(self) -> None:
+        if self._handle is not None:
+            self._handle.flush()
+            os.fsync(self._handle.fileno())
+            self._handle.close()
+            self._handle = None
+            os.replace(self.part, self.dest)  # type: ignore[arg-type]
+            if self.mtime:
+                os.utime(self.dest, (self.mtime / 1000, self.mtime / 1000))  # type: ignore[arg-type]
+
+
+def import_library(tx: Transaction, user: User, reader: Any, ids: IDMap, options: CopyOptions) -> PartReport:
+    """The lines export_library wrote, made the person's library as copy_library
+    makes it: every key kept, a key the library already holds left as it is
+    (counted as skipped), stored files written under the library's folder at
+    the path a stored file has there, trash records kept under the paper's key.
+    copied counts papers. Files written are taken back by options.undo when
+    the import is not kept."""
+    report = PartReport()
+    writer = _Writer(tx, user.id)
+    folder = files_dir(tx, user.id)
+    source_native, header = False, False
+    incoming: _Incoming | None = None
+    for line in reader:
+        kind = line.get("kind")
+        if incoming is not None:
+            if kind != "chunk" or line.get("key") != incoming.key:
+                raise BadBundleError(f"library: the file of {incoming.key} ends early")
+            incoming.add(line)
+            if incoming.done:
+                incoming = None
+            continue
+        if kind == "library":
+            if header:
+                raise BadBundleError("library: a second header")
+            header = True
+            if not isinstance(line.get("native"), bool):
+                raise BadBundleError("library: the header needs native true or false")
+            source_native = line["native"]
+        elif kind == "collection":
+            key = _clean_key(line.get("key"), "a collection")
+            data = _clean_dict(line.get("data"), f"collection {key}")
+            if not writer.has(BUCKET_LIBRARY_COLLECTIONS, key):
+                writer.put(BUCKET_LIBRARY_COLLECTIONS, key, copy_module.deepcopy(data))
+                ids.set(PART_LIBRARY, COLLECTION + key, COLLECTION + key)
+        elif kind == "item":
+            key = _clean_key(line.get("key"), "an item")
+            data = _clean_dict(line.get("data"), f"item {key}")
+            row = _clean_file_row(line["file"], key) if line.get("file") is not None else None
+            trash = _clean_dict(line["trash"], f"the trash record of {key}") if line.get("trash") is not None else None
+            paper = not data.get("parentItem")
+            fresh = not writer.has(BUCKET_LIBRARY_ITEMS, key)
+            if fresh:
+                writer.put(BUCKET_LIBRARY_ITEMS, key, copy_module.deepcopy(data))
+                ids.set(PART_LIBRARY, ITEM + key, ITEM + key)
+                held = trash_key(key, data)
+                if held and trash is not None:
+                    writer.put_trash(held, copy_module.deepcopy(trash))
+                if paper:
+                    report.copied += 1
+            elif paper:
+                report.clash(str(data.get("title") or key))
+                report.skipped += 1
+            if row is not None:
+                dest = _stored_file(folder, key, row) if fresh and not options.dry_run else None
+                incoming = _Incoming(key, row["size"], dest, options.undo, row["mtime"])
+                if fresh:
+                    row["updated"] = _now()
+                    writer.put_file(key, row)
+                if incoming.done:
+                    incoming = None
+        else:
+            raise BadBundleError(f"library: a line of kind {kind!r}, not library, collection, item or chunk")
+    if incoming is not None:
+        raise BadBundleError(f"library: the file of {incoming.key} ends early")
+    if report.copied and source_native:
+        _mark_native_user(tx, user)
+    return report
+
+
+def left_library(tx: Transaction, user: User) -> None:
+    """The person's library goes with them once they have moved away (AUTH-89):
+    every record of it, the deleted ones too, and its folder (stored files,
+    index) once the delete has committed. Without this a native library
+    outlives its account (registry.py keeps it on purpose when only a person
+    leaves a library)."""
+    prefix = library_id(user.id) + "/"
+    for bucket in (BUCKET_LIBRARY_ITEMS, BUCKET_LIBRARY_COLLECTIONS, BUCKET_LIBRARY_FILES, BUCKET_PAPER_TRASH):
+        for stored_key, _ in tx.all_prefixed(bucket, prefix):
+            tx.delete(bucket, stored_key)
+    tx.delete(BUCKET_LIBRARIES, library_id(user.id))
+    folder = files_dir(tx, user.id).parent
+    tx.after_commit(lambda: shutil.rmtree(folder, ignore_errors=True))
+
+
+register_user_data(
+    "tag_colors", copy_tag_colors, not_mirrored=SETTINGS_NOT_MIRRORED, export=export_tag_colors, import_=import_tag_colors,
+)
+register_user_data(
+    PART_LIBRARY, copy_library, mirror=LibraryMirror(), export=export_library, import_=import_library, left=left_library,
+)
 register_user_data_not_copied(
     "lists", SHARED_REASON.format(what="lists, their versions and their Google Sheets links belong to the instance")
 )

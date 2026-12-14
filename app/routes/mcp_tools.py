@@ -27,16 +27,16 @@ from __future__ import annotations
 from starlette.requests import Request
 
 from app.apidocs import ADMIN
-from app.mcp.registry import Registry, Tool
+from app.mcp.registry import Registry , Tool
 
 
-def instructions(request: Request) -> str:
+def instructions( request: Request ) -> str:
     """What initialize tells the model before any tool (spec MCP-18): the tools
     are the HTTP API, and when one call at a time is not enough, mint_api_key
     gives the agent a short-lived key to call that API itself, from a script or
     a VM. The addresses are the ones this client reached, so they work wherever
     the app is served."""
-    base = str(request.base_url).rstrip("/")
+    base = str( request.base_url ).rstrip( "/" )
     text = (
         "These tools are this app's HTTP API, one route each, run with your key's role. "
         "For bulk work (many calls), large data, or a route with no tool, call mint_api_key: it returns a short-lived "
@@ -56,15 +56,15 @@ def build_registry() -> Registry:
     from app.routes import declared_routes
 
     registry = Registry()
-    declared = [route for route in declared_routes() if route.tool is not None]
-    for route in sorted(declared, key=lambda route: route.tool["name"]):
-        keys = dict(route.tool)
-        admin_only = keys.pop("admin_only", route.op.role == ADMIN)
-        title = keys.pop("mcp_title", "") or (route.op.summary + " (admin)" if admin_only else route.op.summary)
-        note = keys.pop("mcp_note", "")
-        description = keys.pop("mcp_description", "") or " ".join(part for part in (route.op.description, note) if part)
+    declared = [ route for route in declared_routes() if route.tool is not None ]
+    for route in sorted( declared , key=lambda route: route.tool[ "name" ] ):
+        keys = dict( route.tool )
+        admin_only = keys.pop( "admin_only" , route.op.role == ADMIN )
+        title = keys.pop( "mcp_title" , "" ) or ( route.op.summary + " (admin)" if admin_only else route.op.summary )
+        note = keys.pop( "mcp_note" , "" )
+        description = keys.pop( "mcp_description" , "" ) or " ".join( part for part in ( route.op.description , note ) if part )
         if not title or not description:
-            raise TypeError(f"{route.method} {route.path}: tool {keys['name']} needs a summary (or mcp_title) and a description, mcp_note or mcp_description")
+            raise TypeError( f"{route.method} {route.path}: tool {keys['name']} needs a summary (or mcp_title) and a description, mcp_note or mcp_description" )
         make = Tool.for_bulk if route.bulk_of is not None else Tool.for_route
-        registry.register(make(route.endpoint, title=title, description=description, admin_only=admin_only, **keys))
+        registry.register( make( route.endpoint , title=title , description=description , admin_only=admin_only , **keys ) )
     return registry

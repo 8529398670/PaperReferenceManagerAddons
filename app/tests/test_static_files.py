@@ -11,25 +11,25 @@ from app.core import assets
 from app.core.static_files import StaticServer
 
 
-class DotfileTest(unittest.TestCase):
-    def test_dotfiles_are_never_served(self) -> None:
+class DotfileTest( unittest.TestCase ):
+    def test_dotfiles_are_never_served( self ) -> None:
         """S2: the static handler never serves a dotfile, whatever directory it
         was pointed at. .well-known/ is public by definition and still served."""
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            for name in ("index.html", ".env", ".git/config", "css/.secret.css", ".well-known/security.txt"):
-                (root / name).parent.mkdir(parents=True, exist_ok=True)
-                (root / name).write_text("x")
-            server = StaticServer(root)
-            for path in (".env", ".git/config", "css/.secret.css", "css/../.env"):
-                with self.subTest(path=path):
-                    self.assertIsNone(server.resolve(path))
-            self.assertEqual(server.resolve(".well-known/security.txt"), (root / ".well-known/security.txt").resolve())
-            self.assertEqual(server.resolve("index.html"), (root / "index.html").resolve())
+            root = Path( directory )
+            for name in ( "index.html" , ".env" , ".git/config" , "css/.secret.css" , ".well-known/security.txt" ):
+                ( root / name ).parent.mkdir( parents=True , exist_ok=True )
+                ( root / name ).write_text( "x" )
+            server = StaticServer( root )
+            for path in ( ".env" , ".git/config" , "css/.secret.css" , "css/../.env" ):
+                with self.subTest( path=path ):
+                    self.assertIsNone( server.resolve( path ) )
+            self.assertEqual( server.resolve( ".well-known/security.txt" ) , ( root / ".well-known/security.txt" ).resolve() )
+            self.assertEqual( server.resolve( "index.html" ) , ( root / "index.html" ).resolve() )
 
 
-class RevalidateTest(unittest.TestCase):
-    def test_text_assets_revalidate(self) -> None:
+class RevalidateTest( unittest.TestCase ):
+    def test_text_assets_revalidate( self ) -> None:
         """A text asset is revalidated: its tag comes back as a 304 with no
         body while the file is unchanged, and a changed file gets a new tag
         and its bytes."""
@@ -72,8 +72,8 @@ class ScreenPathTest(unittest.TestCase):
         from starlette.testclient import TestClient
 
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "index.html").write_text(
+            root = Path( directory )
+            ( root / "index.html" ).write_text(
                 '<section class="view" data-view="users" data-path="/admin/users">'
                 '<section class="card" id="x" data-path="/account/two-factor">'
                 '<section class="view" data-view="lists" data-path="/lists" data-subpaths="/lists">'
@@ -101,30 +101,30 @@ class StaticDirTest(unittest.TestCase):
         server refuses to start when it would serve the config folder, the
         state folder, secret.key or the database."""
         with tempfile.TemporaryDirectory() as directory:
-            project = Path(directory)
-            config_dir, app_dir, static_dir = project / "config", project / "state", project / "static"
-            for folder in (config_dir, app_dir, static_dir, config_dir / "web"):
-                folder.mkdir(parents=True)
-            secret, database = config_dir / "secret.key", app_dir / "app.db"
-            secret.write_text("key")
-            database.write_text("db")
-            protected = (config_dir, app_dir, secret, database)
+            project = Path( directory )
+            config_dir , app_dir , static_dir = project / "config" , project / "state" , project / "static"
+            for folder in ( config_dir , app_dir , static_dir , config_dir / "web" ):
+                folder.mkdir( parents=True )
+            secret , database = config_dir / "secret.key" , app_dir / "app.db"
+            secret.write_text( "key" )
+            database.write_text( "db" )
+            protected = ( config_dir , app_dir , secret , database )
 
-            assets.check_static_dir(str(static_dir), *protected)
-            assets.check_static_dir(str(project / "missing"), *protected)
+            assets.check_static_dir( str( static_dir ) , *protected )
+            assets.check_static_dir( str( project / "missing" ) , *protected )
 
             link = project / "link"
-            link.symlink_to(config_dir)
-            for name, folder in (
-                ("the config dir", config_dir),
-                ("the state dir", app_dir),
-                ("inside the config dir", config_dir / "web"),
-                ("above both", project),
-                ("a link to config", link),
+            link.symlink_to( config_dir )
+            for name , folder in (
+                ( "the config dir" , config_dir ) ,
+                ( "the state dir" , app_dir ) ,
+                ( "inside the config dir" , config_dir / "web" ) ,
+                ( "above both" , project ) ,
+                ( "a link to config" , link ) ,
             ):
-                with self.subTest(name):
-                    with self.assertRaisesRegex(RuntimeError, "static_dir"):
-                        assets.check_static_dir(str(folder), *protected)
+                with self.subTest( name ):
+                    with self.assertRaisesRegex( RuntimeError , "static_dir" ):
+                        assets.check_static_dir( str( folder ) , *protected )
 
 
 if __name__ == "__main__":
