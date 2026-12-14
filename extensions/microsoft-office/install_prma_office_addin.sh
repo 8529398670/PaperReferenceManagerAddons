@@ -5,6 +5,10 @@
 #   ./install_prma_office_addin.sh                              asks for everything
 #   ./install_prma_office_addin.sh https://prma.example.org     asks for the key and style
 #   ./install_prma_office_addin.sh uninstall                    removes it
+#   ./install_prma_office_addin.sh clear-cache                  clears Office's add-in cache
+#
+# A downloaded copy may not be executable: run it as
+#   bash install_prma_office_addin.sh
 #
 # It asks for your PRMA's address, an API key (PRMA -> Account -> API keys)
 # and the reference style for new documents. Press Enter to keep the answer
@@ -24,15 +28,27 @@ set -u
 umask 077
 
 NAME="prma-references.xml"
-WEFS=(
-  "$HOME/Library/Containers/com.microsoft.Word/Data/Documents/wef"
-  "$HOME/Library/Containers/com.microsoft.Powerpoint/Data/Documents/wef"
-  "$HOME/Library/Containers/com.microsoft.Excel/Data/Documents/wef"
-)
+APPS=("Microsoft Word" "Microsoft PowerPoint" "Microsoft Excel")
+BUNDLES=("com.microsoft.Word" "com.microsoft.Powerpoint" "com.microsoft.Excel")
+WEFS=()
+for bundle in "${BUNDLES[@]}"; do
+  WEFS+=("$HOME/Library/Containers/$bundle/Data/Documents/wef")
+done
 
 usage() {
-  echo "Usage: $0 [https://your-prma-address] | uninstall" >&2
+  echo "Usage: $0 [https://your-prma-address] | uninstall | clear-cache" >&2
   exit 2
+}
+
+# Office's add-in cache, which can keep showing an old version of the add-in
+# after an update. Clearing it loses nothing: Office downloads it again, and
+# the installed manifest connects the add-in again.
+clear_cache() {
+  for bundle in "${BUNDLES[@]}"; do
+    rm -rf "$HOME/Library/Containers/$bundle/Data/Library/Application Support/Microsoft/Office/16.0/Wef/"*
+  done
+  rm -rf "$HOME/Library/Containers/com.Microsoft.OsfWebHost/Data/"*
+  echo "Cleared Office's add-in cache."
 }
 
 # JSON work in JavaScript for Automation, which every Mac has. Inputs come
@@ -97,6 +113,33 @@ if [ "${1:-}" = "uninstall" ]; then
   [ "$removed" = 1 ] || { echo "PRMA References is not installed."; exit 0; }
   quit_office
   exit 0
+fi
+
+if [ "${1:-}" = "clear-cache" ]; then
+  for app in "${APPS[@]}"; do
+    if pgrep -x "$app" >/dev/null; then
+      echo "Quit $app first (Office keeps the cache open), then run this again." >&2
+      exit 1
+    fi
+  done
+  clear_cache
+  exit 0
+fi
+
+# The apps to install in: an app's sandbox folder exists once it has been
+# opened. The folder is not made here: macOS makes it on first launch, and one
+# made by hand can stop the app from starting.
+targets=()
+for i in "${!BUNDLES[@]}"; do
+  if [ -d "$HOME/Library/Containers/${BUNDLES[$i]}" ]; then
+    targets+=("${WEFS[$i]}")
+  elif [ -d "/Applications/${APPS[$i]}.app" ]; then
+    echo "${APPS[$i]} has not been opened on this Mac yet. Open it once, quit it, then run this again to add PRMA to it too."
+  fi
+done
+if [ "${#targets[@]}" -eq 0 ]; then
+  echo "No Word, PowerPoint or Excel found that has been opened on this Mac. Install Microsoft Office, open Word once, then run this again." >&2
+  exit 1
 fi
 
 interactive=0
@@ -242,11 +285,11 @@ if ! grep -q "prma_setup=" "$tmpdir/installed.xml"; then
   exit 1
 fi
 
-for wef in "${WEFS[@]}"; do
+for wef in "${targets[@]}"; do
   mkdir -p "$wef"
   cp "$tmpdir/installed.xml" "$wef/$NAME" && chmod 600 "$wef/$NAME" && echo "Installed in $wef"
 done
 
 quit_office
 echo "In each app, the PRMA group is on the Home tab. If it is missing, open Home -> Add-ins and pick PRMA References."
-echo "Word, PowerPoint and Excel now use this address, key and style."
+echo "Each app it was installed in now uses this address, key and style."

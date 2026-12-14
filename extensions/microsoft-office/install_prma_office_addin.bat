@@ -10,7 +10,11 @@ if not "%~2"=="" (
 set "PRMA_ARG=%~1"
 set "PRMA_SELF=%~f0"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Invoke-Expression ([IO.File]::ReadAllText($env:PRMA_SELF))"
-exit /b %errorlevel%
+set "PRMA_RC=%errorlevel%"
+rem Opened by double-click (cmd /c "...this file..."): keep the window open
+rem so the result can be read.
+echo %cmdcmdline% | find /i "%~nx0" >nul && pause
+exit /b %PRMA_RC%
 #>
 
 # Installs the PRMA References add-in in Word, PowerPoint and Excel on Windows,
@@ -108,11 +112,13 @@ if ( $Address -like "*/word/manifest.xml" ) {
 $server = $server.ToLowerInvariant()
 
 try {
-  $xml = ( Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 30 ).Content
+  # Read as bytes and decode as UTF-8: without a charset in Content-Type,
+  # Windows PowerShell would decode the text as Latin-1.
+  $bytes = ( Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 30 ).RawContentStream.ToArray()
 } catch {
   Fail "Could not download $url. Check the address, and that this PRMA is running."
 }
-if ( $xml -is [byte[]] ) { $xml = [Text.Encoding]::UTF8.GetString( $xml ) }
+$xml = [Text.Encoding]::UTF8.GetString( $bytes ).TrimStart( [char] 0xFEFF )
 if ( $xml -notmatch "<OfficeApp" ) { Fail "$url did not return an Office add-in manifest. Check the address." }
 
 # -- the API key -----------------------------------------------------------------
@@ -180,6 +186,8 @@ if ( -not ( Test-Path $RegKey ) ) { New-Item -Path $RegKey -Force | Out-Null }
 New-ItemProperty -Path $RegKey -Name $Manifest -Value $Manifest -PropertyType String -Force | Out-Null
 
 Write-Host "Installed: $Manifest"
+$open = @( Get-Process WINWORD , POWERPNT , EXCEL -ErrorAction SilentlyContinue | ForEach-Object { $_.ProcessName } | Sort-Object -Unique )
+if ( $open.Count ) { Write-Host ( "Open now: " + ( $open -join ", " ) + ". Close and reopen them to load PRMA." ) -ForegroundColor Yellow }
 Write-Host "Restart Word, PowerPoint or Excel. The PRMA group is on the Home tab; if it is"
 Write-Host "missing, look under Insert -> My Add-ins -> Developer Add-ins."
 Write-Host "Word, PowerPoint and Excel now use this address, key and style."
