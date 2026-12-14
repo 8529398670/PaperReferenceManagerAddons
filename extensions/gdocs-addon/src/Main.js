@@ -3,7 +3,36 @@
 // so the menu's labels come from the bundled STRINGS, never from PRMA.
 // Everything that needs PRMA opens a page (picker, sidebar, progress
 // dialog), because only the pages can reach it.
+//
+// Scopes: documents.currentonly (DocumentApp, this document only) and
+// drive.file (the Docs REST API, only files the person chose). drive.file
+// does not cover the open document by itself, so the first command in a
+// document opens Google's file picker, pre-set to this document
+// (Access.html); choosing it grants access to this one file, once.
 "use strict";
+
+// The Cloud project's number: the picker grants drive.file to this app.
+const PICKER_APP_ID = "1062862108013";
+
+// Whether the REST API may open this document (drive.file granted for it).
+function fileAccess_() {
+  try {
+    Docs.Documents.get( docId_() , { fields: "documentId" } );
+    return true;
+  } catch ( error ) {
+    return false;
+  }
+}
+
+// True when the command may go on; otherwise opens the access dialog, which
+// runs the command `next` once this document is chosen.
+function gate_( next ) {
+  if ( fileAccess_() ) return true;
+  const template = HtmlService.createTemplateFromFile( "Access" );
+  template.boot = boot_( { strings: STRINGS , next: next , fileId: docId_() , appId: PICKER_APP_ID } );
+  DocumentApp.getUi().showModalDialog( template.evaluate().setWidth( 720 ).setHeight( 520 ) , t_( "access.title" ) );
+  return false;
+}
 
 function onOpen( e ) {
   DocumentApp.getUi().createAddonMenu()
@@ -37,6 +66,7 @@ function include_( name ) {
 // document has none. The picker inserts and renders through insertCitation.
 function menuAddCitation() {
   try {
+    if ( !gate_( "menuAddCitation" ) ) return;
     const current = citationAtCursor_();
     const template = HtmlService.createTemplateFromFile( "Picker" );
     template.boot = boot_( {
@@ -64,6 +94,7 @@ function showWork_( task ) {
 
 function menuBibliography() {
   try {
+    if ( !gate_( "menuBibliography" ) ) return;
     placeBibliography_();
     showWork_( "bibliography" );
   } catch ( error ) {
@@ -73,6 +104,7 @@ function menuBibliography() {
 
 function menuRefresh() {
   try {
+    if ( !gate_( "menuRefresh" ) ) return;
     showWork_( "refresh" );
   } catch ( error ) {
     alert_( error );
@@ -80,9 +112,14 @@ function menuRefresh() {
 }
 
 function menuSidebar() {
-  const template = HtmlService.createTemplateFromFile( "Sidebar" );
-  template.boot = boot_( { strings: STRINGS } );
-  DocumentApp.getUi().showSidebar( template.evaluate().setTitle( t_( "pane.title" ) ) );
+  try {
+    if ( !gate_( "menuSidebar" ) ) return;
+    const template = HtmlService.createTemplateFromFile( "Sidebar" );
+    template.boot = boot_( { strings: STRINGS } );
+    DocumentApp.getUi().showSidebar( template.evaluate().setTitle( t_( "pane.title" ) ) );
+  } catch ( error ) {
+    alert_( error );
+  }
 }
 
 // Pasted citations to check, as a dialog of its own: it looks at the document

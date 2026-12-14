@@ -1722,15 +1722,9 @@ account:
   description: "Your name, your library, signing in on other devices, two-factor sign-in, API keys, agents, and where you're signed in."
   profile_heading: "Your name"
   library_heading: "Your library"
-  library_description: "Choose where your papers come from: a library kept for you on this server, your own ZoteroWebDAV server, or this server's library when it is shared with users. Your Library screen, search and paper pages show the library you choose. Lists, review and what is worked out for each paper stay shared with everyone."
-  library_server: "Server library"
+  library_description: "Choose where your papers come from: a library kept for you on this server (where everyone starts), or your own ZoteroWebDAV server. Your Library screen, search and paper pages show the library you choose. Lists, review and what is worked out for each paper stay shared with everyone."
   library_own: "Your server"
   library_native: "Kept here"
-  library_none: "No library yet"
-  library_status_none: "This server's library is not shared with users. Connect your own ZoteroWebDAV server below to see your papers."
-  library_status_server: "You read this server's library ({source}): {papers} papers."
-  library_status_server_admin: "You read your library, the one this server is set up with ({source}): {papers} papers."
-  library_status_native_admin: "{papers} papers in a separate library kept on this server for your account. This is not your {source} library: choose My library to go back to it."
   library_source_remote: "ZoteroWebDAV"
   library_source_local: "Zotero folder"
   library_source_native: "kept on this server"
@@ -1836,16 +1830,9 @@ account:
   mendeley_push_on_toast: "Pushing to Mendeley is on."
   mendeley_conflicts_link: "{count} papers wait for your choice"
   mendeley_conflicts_link_one: "1 paper waits for your choice"
-  library_choice_server: "Server library"
-  library_choice_server_admin: "My library ({source})"
-  library_choice_server_admin_plain: "My library"
   library_choice_own: "My ZoteroWebDAV server"
   library_choice_native: "Kept on this server"
   library_saved: "Connected to your library."
-  library_cleared: "Back to the server library."
-  library_clear_confirm: "Stop reading your own library and go back to the server library? The address and key are forgotten."
-  library_clear_native_confirm: "Go back to the server library? The library kept for you here is not deleted: choose Kept on this server again to see it."
-  library_clear_native_confirm_admin: "Go back to your library? The separate library kept for you here is not deleted: choose Kept on this server again to see it."
   library_native_confirm: "Keep your library on this server? Papers you send from Zotero or the browser connector are stored here from now on. Papers already on a ZoteroWebDAV server are not copied by this: an admin copies them with manage import-library."
   library_native_saved: "Your library is kept on this server."
   logout_description: "Sign out of this browser. Other devices stay signed in."
@@ -3097,6 +3084,15 @@ gdocs:
     bib_in_note: The bibliography goes in the text of the document, not in a footnote.
     missing_label: "[missing: {keys}]"
     adopt_changed: The text changed since it was read. Press Refresh again.
+  access:
+    title: Allow access to this document
+    intro: PRMA References can only open documents you choose. Select this document in the window below to let it add references here. You only do this once per document.
+    choose: Choose this document
+    loading: Opening the file chooser…
+    checking: Checking access…
+    cancelled: Nothing was chosen, so PRMA References cannot change this document. Run the command again when you are ready.
+    wrong_file: That was a different file. Choose this document.
+    failed: "Could not open the file chooser: {error}"
   work:
     title: PRMA References
     close: Close

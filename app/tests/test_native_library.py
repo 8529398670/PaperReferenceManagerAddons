@@ -218,6 +218,7 @@ class NativeIngestTest(IngestCase):
         return library
 
     def test_admin_writes_the_server_library_kept_here(self) -> None:
+        self.choose_server(self.owner, self.user)
         library = self.use_native_server_library()
         status, body = self.call("GET", "/api/ingest/target", key=self.admin_key)
         self.assertEqual((body["writable"], body["kind"]), (True, "server"), body)
@@ -241,6 +242,7 @@ class NativeIngestTest(IngestCase):
 
         from app.imports import resolve
 
+        self.choose_server(self.owner)
         self.use_native_server_library()
         self.assertEqual(self.send(self.admin_key, [paper()])[0], 200)
         self.libraries.server.catalogue.sync()

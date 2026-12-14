@@ -215,7 +215,8 @@ def keep_my_library_here(request: Request) -> MyLibrary:
 @route(
     "POST /api/account/library/clear", summary="Read the server's library again",
     tag=TAG, access=SESSION_ONLY,
-    description="Forget your own library's address and key and read this server's library again.",
+    description="Forget your own library's address and key and read this server's library, a choice that is "
+    "remembered (without one, you read a library kept for you on this server).",
 )
 def clear_my_library(request: Request) -> MyLibrary:
     store, actor = get_store(request), actor_from(request)

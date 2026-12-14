@@ -1,0 +1,81 @@
+<!doctype html>
+<html>
+<head>
+  <base target="_top" />
+  <meta charset="utf-8" />
+  <?!= include_( "Style" ) ?>
+</head>
+<body>
+  <main class="page">
+    <p class="note info" data-t="access.intro"></p>
+    <p id="status" role="status"></p>
+    <div class="bar">
+      <span class="grow"></span>
+      <button id="choose" type="button" class="action" data-t="access.choose"></button>
+    </div>
+  </main>
+  <script type="application/json" id="boot"><?!= boot ?></script>
+  <?!= include_( "Client" ) ?>
+  <script>
+  // Google's file picker, pre-set to this document (setFileIds). Choosing it
+  // gives the add-on drive.file access to this one file; the command that
+  // asked then runs again and replaces this dialog.
+  "use strict";
+
+  let token = "";
+
+  function picked( data ) {
+    const action = data[ google.picker.Response.ACTION ];
+    if ( action === google.picker.Action.CANCEL ) {
+      Prma.status( "status" , Prma.t( "access.cancelled" ) , false );
+      return;
+    }
+    if ( action !== google.picker.Action.PICKED ) return;
+    const docs = data[ google.picker.Response.DOCUMENTS ] || [];
+    const ids = docs.map( function ( doc ) { return doc[ google.picker.Document.ID ]; } );
+    if ( ids.indexOf( BOOT.fileId ) < 0 ) {
+      Prma.status( "status" , Prma.t( "access.wrong_file" ) , false );
+      return;
+    }
+    Prma.status( "status" , Prma.t( "access.checking" ) );
+    Prma.call( "accessGranted" , BOOT.next ).then( function ( ok ) {
+      if ( !ok ) Prma.status( "status" , Prma.t( "access.wrong_file" ) , false );
+    } ).catch( function ( error ) { Prma.status( "status" , error.message , false ); } );
+  }
+
+  function open() {
+    const view = new google.picker.DocsView( google.picker.ViewId.DOCUMENTS ).setFileIds( BOOT.fileId ).setMode( google.picker.DocsViewMode.LIST );
+    new google.picker.PickerBuilder()
+      .addView( view )
+      .hideTitleBar()
+      .setOAuthToken( token )
+      .setAppId( BOOT.appId )
+      .setOrigin( google.script.host.origin )
+      .setSize( 700 , 470 )
+      .setCallback( picked )
+      .build()
+      .setVisible( true );
+  }
+
+  function fail( error ) {
+    Prma.status( "status" , Prma.t( "access.failed" , { error: error && error.message || String( error ) } ) , false );
+  }
+
+  function start() {
+    Prma.apply( document );
+    document.getElementById( "choose" ).addEventListener( "click" , function () {
+      try { open(); } catch ( error ) { fail( error ); }
+    } );
+    Prma.status( "status" , Prma.t( "access.loading" ) );
+    Prma.call( "pickerToken" ).then( function ( value ) {
+      token = value;
+      gapi.load( "picker" , { callback: function () {
+        Prma.status( "status" , "" );
+        try { open(); } catch ( error ) { fail( error ); }
+      } , onerror: fail } );
+    } ).catch( fail );
+  }
+  </script>
+  <script src="https://apis.google.com/js/api.js" onload="start()"></script>
+</body>
+</html>

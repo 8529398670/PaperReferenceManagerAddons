@@ -50,6 +50,7 @@ from app.core.db import (
 from app.instance_files import cache_dir
 from app.library.registry import LIBRARIES_DIR
 from app.library.remote import REMOTE_FILES_DIR, file_path
+from app.library.zotero import normalize_doi, synthetic_key
 from app.models.mirrors import MirrorFields, MirrorSkip, MirrorSync
 from app.models.user_data import (
     CopyOptions,
@@ -81,6 +82,15 @@ def files_dir(tx: Transaction, user_id: int) -> Path:
     """Where a person's library keeps its files: the folder
     app/library/registry.py gives it, in this instance's cache."""
     return cache_dir(tx.store.dir) / LIBRARIES_DIR / library_id(user_id) / REMOTE_FILES_DIR
+
+
+def trash_key(key: str, data: dict[str, Any]) -> str:
+    """The key an item's trash record is kept under: the paper's key (its
+    DOI, else nodoi-zotero-<item key>), not the item's own. An attachment or
+    a note has none of its own: "" (app/library/trash.py)."""
+    if data.get("parentItem"):
+        return ""
+    return normalize_doi(data.get("DOI")) or synthetic_key(key)
 
 
 def has_library(tx: Transaction, user_id: int) -> bool:
@@ -161,10 +171,12 @@ def _mark_native(tx: Transaction, from_user: User, to_user: User) -> None:
     """A person who reads the library kept for them makes the other account
     read its own too, unless that account already has a library of its own
     (kept here, or a ZoteroWebDAV server it set)."""
-    if not from_user.library_native:
+    from app.models import user_library
+
+    if not user_library.reads_native(from_user):
         return
     record = tx.get(BUCKET_USERS, to_user.id)
-    if record is None or record.get("library_native") or record.get("library_url"):
+    if record is None or record.get("library_native") or record.get("library_url") or record.get("library_server"):
         return
     record["library_native"] = True
     record["library_set_at"] = _now()
@@ -230,8 +242,9 @@ def copy_library(tx: Transaction, from_user: User, to_user: User, ids: IDMap, op
                 present = _place_file(source, _stored_file(target_dir, key, row), options.undo)
             if present:
                 writer.put_file(key, {k: v for k, v in row.items() if k != "fetch"})
-        if key in trash:
-            writer.put_trash(key, copy_module.deepcopy(trash[key]))
+        held = trash_key(key, data)
+        if held and held in trash and not trash[held].get("emptied"):
+            writer.put_trash(held, copy_module.deepcopy(trash[held]))
         if paper:
             report.copied += 1
     if report.copied:
@@ -268,9 +281,10 @@ class LibraryMirror:
             key = str(stored_key)[len(prefix):]
             row = files.get(key)
             kept = {k: v for k, v in row.items() if k not in ("fetch", "updated")} if row is not None and row.get("ok") else None
-            held = trash.get(key)
+            data = record.get("data") or {}
+            held = trash.get(trash_key(key, data)) if trash_key(key, data) else None
             in_trash = {k: v for k, v in held.items() if k not in ("key", "library")} if held is not None else None
-            out[ITEM + key] = self._record(ITEM + key, user, record.get("data") or {}, kept, in_trash)
+            out[ITEM + key] = self._record(ITEM + key, user, data, kept, in_trash)
         return out
 
     @staticmethod
@@ -301,10 +315,12 @@ class LibraryMirror:
         if kind == ITEM:
             file_row = self._write_file(tx, user, key, record.get("file"), writer, sync)
             trash = copy_module.deepcopy(record.get("trash"))
-            held = tx.get(BUCKET_PAPER_TRASH, writer.prefix + key)
-            held_view = {k: v for k, v in held.items() if k not in ("key", "library")} if held is not None else None
-            if held_view != trash:
-                writer.put_trash(key, trash)
+            paper = trash_key(key, data)
+            if paper:
+                held = tx.get(BUCKET_PAPER_TRASH, writer.prefix + paper)
+                held_view = {k: v for k, v in held.items() if k not in ("key", "library")} if held is not None else None
+                if held_view != trash:
+                    writer.put_trash(paper, trash)
         _mark_native_for_mirror(tx, sync, user)
         return record_id, self._record(record_id, user, data, file_row, trash)
 

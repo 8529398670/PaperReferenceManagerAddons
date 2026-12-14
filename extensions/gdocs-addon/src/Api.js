@@ -127,3 +127,19 @@ function insertCitation( keys , style , editId , editName ) {
   placeCitation_( clean , editId ? String( editId ) : "" , editName ? String( editName ) : "" );
   return true;
 }
+
+// -- access to this document (Access.html) -------------------------------------------
+
+// The picker needs the person's own token for this add-on.
+function pickerToken() {
+  return ScriptApp.getOAuthToken();
+}
+
+// After the picker: whether this document can now be opened, and if so the
+// command that asked for it runs again (it opens its own dialog).
+function accessGranted( next ) {
+  if ( !fileAccess_() ) return false;
+  const commands = { menuAddCitation: menuAddCitation , menuBibliography: menuBibliography , menuRefresh: menuRefresh , menuSidebar: menuSidebar };
+  if ( commands[ next ] ) commands[ next ]();
+  return true;
+}

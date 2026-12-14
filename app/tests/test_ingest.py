@@ -110,6 +110,8 @@ class TargetTest(IngestCase):
         self.assertNotIn("example", json.dumps(body))
 
     def test_plain_user_without_own_library_is_refused(self) -> None:
+        # Both keys belong to people who chose the server's library.
+        self.choose_server(self.user, self.owner)
         self.use_remote_server_library()
         status, body = self.call("GET", "/api/ingest/target", key=self.mine)
         self.assertEqual((status, body["writable"]), (200, False))
@@ -121,6 +123,7 @@ class TargetTest(IngestCase):
         self.assertEqual(self.remote.posts, [])
 
     def test_admin_writes_the_remote_server_library(self) -> None:
+        self.choose_server(self.owner)
         self.use_remote_server_library()
         status, body = self.call("GET", "/api/ingest/target", key=self.admin_key)
         self.assertEqual((body["writable"], body["kind"]), (True, "server"), body)
@@ -129,6 +132,7 @@ class TargetTest(IngestCase):
 
     def test_a_local_server_library_cannot_be_written(self) -> None:
         # LibraryCase's server library is a local Zotero folder.
+        self.choose_server(self.owner)
         status, body = self.send(self.admin_key, [paper()])
         self.assertEqual(status, 409)
         self.assertIn("only reads", body["error"])
@@ -230,6 +234,7 @@ class FileTest(IngestCase):
         self.assertEqual(self.piece(self.mine, b"x" * (ingest.UPLOAD_PIECE + 1), ingest.UPLOAD_PIECE * 2).status_code, 413)
 
     def test_plain_user_without_own_library(self) -> None:
+        self.choose_server(self.admin)
         other, _ = api_keys.issue_api_key(self.store, self.admin.id, "u", users.ROLE_USER, 3600)
         self.assertEqual(self.piece(other, PDF_BYTES, len(PDF_BYTES)).status_code, 403)
 

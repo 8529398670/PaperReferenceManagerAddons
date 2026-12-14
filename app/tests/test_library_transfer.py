@@ -333,6 +333,7 @@ class RoutesTest(IngestCase):
         self.fail("the import never finished")
 
     def test_a_library_not_kept_here_is_refused(self) -> None:
+        self.choose_server(self.user, self.owner)
         status, body = self.call("GET", "/api/library/import", key=self.mine)
         self.assertEqual(status, 403, body)
         response = self.client.get("/api/library/export.zip", headers={"authorization": "Bearer " + self.admin_key})

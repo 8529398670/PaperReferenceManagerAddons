@@ -437,7 +437,7 @@ function markCursor_() {
   const found = findMarker_( doc , marker );
   if ( !found ) {
     // Somewhere the REST API cannot write (a header, say): take it back out.
-    const again = DocumentApp.openById( id );
+    const again = DocumentApp.getActiveDocument();
     ( again.getTabs ? allDocTabs_( again ) : [ again ] ).forEach( function ( tab ) { tab.getBody().replaceText( marker , "" ); } );
     throw new Error( t_( "errors.no_cursor" ) );
   }

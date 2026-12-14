@@ -31,6 +31,12 @@ class UserLibraryCase(LibraryCase):
         return self.call("POST", "/api/account/library", cookie=cookie,
                          body={"url": url, "key": key, "library": "", "csrf_token": self.csrf(cookie)})
 
+    def choose_server(self, *accounts) -> None:
+        """These accounts pick the server's library (the Account screen's
+        "Server library"); with no choice a person reads one kept here."""
+        for account in accounts:
+            user_library.clear_source(self.store, account.id)
+
     def share_server(self, on: bool = True) -> None:
         """library.users_read_server, as if config.yaml said so."""
         from dataclasses import replace
@@ -47,6 +53,7 @@ class UserLibraryCase(LibraryCase):
 
 class StoringTest(UserLibraryCase):
     def test_saved_sealed_and_never_sent_back(self) -> None:
+        self.choose_server(self.admin)
         status, body = self.connect(self.user_cookie)
         self.assertEqual(status, 200, body)
         self.assertEqual((body["own"], body["url"], body["key_set"]), (True, URL, True))
@@ -103,7 +110,9 @@ class StoringTest(UserLibraryCase):
         status, body = self.call("POST", "/api/account/library/clear", cookie=self.user_cookie,
                                  body={"csrf_token": self.csrf(self.user_cookie)})
         self.assertEqual((status, body["own"]), (200, False))
-        self.assertFalse(folder.exists())
+        # The user read a library kept here before connecting, so that
+        # library's folder stays after clearing.
+        self.assertTrue(folder.exists())
         self.assertIsNone(user_library.source_of(users.get_user(self.store, self.user.id), self.store.root))
 
     def test_the_key_survives_a_key_rotation(self) -> None:
@@ -117,6 +126,7 @@ class StoringTest(UserLibraryCase):
 
 class ReadingTest(UserLibraryCase):
     def test_each_user_reads_their_own_library(self) -> None:
+        self.choose_server(self.admin)
         self.connect(self.user_cookie)
         self.sync_user()
         _, mine = self.call("GET", "/api/papers", cookie=self.user_cookie)
@@ -207,6 +217,7 @@ class PoolScopeTest(UserLibraryCase):
         from app.content import pool as P
         from app.extras.searches import SavedSearches
 
+        self.choose_server(self.admin)
         self.connect(self.user_cookie)
         self.sync_user()
         content = self.world.content
@@ -311,6 +322,7 @@ class NoServerLibraryTest(UserLibraryCase):
         settings = self.libraries.settings
         current = settings.get()
         settings._current = replace(current, library=replace(current.library, source="none", users_read_server=True))
+        self.choose_server(self.admin)
         _, me = self.call("GET", "/api/me", cookie=self.admin_cookie)
         self.assertEqual((me["library"]["own"], me["library"]["server_allowed"]), (False, False))
         _, papers = self.call("GET", "/api/papers", cookie=self.admin_cookie)
@@ -323,6 +335,7 @@ class NoServerLibraryTest(UserLibraryCase):
 
 class ServerSharingTest(UserLibraryCase):
     def test_users_see_nothing_until_they_connect_unless_shared(self) -> None:
+        self.choose_server(self.user, self.admin)
         # Off by default: a user with no library of their own sees no papers.
         _, me = self.call("GET", "/api/me", cookie=self.user_cookie)
         self.assertEqual((me["library"]["own"], me["library"]["server_allowed"], me["library"]["papers"]), (False, False, 0))
@@ -349,8 +362,57 @@ class ServerSharingTest(UserLibraryCase):
         self.assertEqual(len(papers["papers"]), 2)
 
     def test_the_missing_pool_is_empty_without_a_library(self) -> None:
+        self.choose_server(self.user, self.admin)
         self.world.content.pool.put_paper(WOOLRICH, "s", [{"wid": "W2", "title": "Graph cuts", "abstract": ""}], [])
         _, server = self.call("GET", "/api/missing", cookie=self.admin_cookie)
         self.assertEqual([w["wid"] for w in server["works"]], ["W2"])
         _, mine = self.call("GET", "/api/missing", cookie=self.user_cookie)
         self.assertEqual(mine["works"], [])
+
+
+class DefaultLibraryTest(UserLibraryCase):
+    """With no choice made a person reads a library kept on this server;
+    choosing the server's library is its own, remembered choice."""
+
+    def reload(self, account):
+        return users.get_user(self.store, account.id)
+
+    def source(self, account):
+        return user_library.source_of(self.reload(account), self.store.root)
+
+    def test_a_new_person_reads_native(self) -> None:
+        self.assertTrue(self.source(self.user).native)
+        _, me = self.call("GET", "/api/me", cookie=self.user_cookie)
+        self.assertTrue(me["library"]["native"])
+
+    def test_a_service_account_with_no_choice_has_no_library_of_its_own(self) -> None:
+        service = users.create_user(self.store, "Robot", users.ROLE_USER)
+        self.store.update_value(db.BUCKET_USERS, service.id, lambda record: record.update(kind=users.KIND_SERVICE))
+        self.assertFalse(user_library.reads_native(self.reload(service)))
+        self.assertIsNone(self.source(service))
+
+    def test_an_admin_with_no_choice_reads_native(self) -> None:
+        self.assertTrue(self.source(self.admin).native)
+
+    def test_clear_picks_the_server_library_and_it_sticks(self) -> None:
+        self.assertTrue(user_library.clear_source(self.store, self.admin.id))
+        self.assertIsNone(self.source(self.admin))
+        self.assertTrue(self.reload(self.admin).library_server)
+        # Read back from the store again: the choice was saved, not cached.
+        record = self.store.get(db.BUCKET_USERS, self.admin.id)
+        self.assertIsNone(user_library.source_of(users.User.from_record(record), self.store.root))
+
+    def test_connecting_then_keeping_it_here_again(self) -> None:
+        user_library.clear_source(self.store, self.user.id)
+        self.assertEqual(self.connect(self.user_cookie)[0], 200)
+        source = self.source(self.user)
+        self.assertEqual((source.native, source.url), (False, URL))
+        self.assertFalse(self.reload(self.user).library_server)
+        user_library.set_native(self.store, self.user.id, True)
+        self.assertTrue(self.source(self.user).native)
+        # Clearing and keeping it here once more reads native too.
+        user_library.clear_source(self.store, self.user.id)
+        self.assertIsNone(self.source(self.user))
+        user_library.set_native(self.store, self.user.id, True)
+        self.assertTrue(self.source(self.user).native)
+        self.assertFalse(self.reload(self.user).library_server)

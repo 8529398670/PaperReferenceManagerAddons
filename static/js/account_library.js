@@ -1,5 +1,5 @@
-// "Your library" on the Account screen: choose this server's library, one
-// kept for you on this server, or your own ZoteroWebDAV server and which of
+// "Your library" on the Account screen: the library kept for you on this
+// server (where everyone starts), or your own ZoteroWebDAV server and which of
 // that server's WebDAV libraries to read (a dropdown filled from it). Browser sessions only, like two-factor.
 // The stored key is never sent back: the key field is empty and says whether
 // one is stored, and the list is fetched with the stored key when it is left
@@ -10,13 +10,8 @@ const AccountLibrary = {
   // The address and key the dropdown was last filled for.
   listedFor: "",
 
-  admin: false,
-
   init( me ) {
     if ( me.auth !== "session" || !me.library ) return;
-    // For admins the server's library is their own library, so it is named
-    // "My library" and the own-server choice is offered only while in use.
-    this.admin = App.isAdmin( me );
     Dom.show( Dom.get( "account-library-panel" ) , true );
     Dom.onSubmit( Dom.get( "account-library-form" ) , this.onSave.bind( this ) );
     for ( const radio of document.querySelectorAll( "input[name='account-library-choice']" ) ) {
@@ -30,33 +25,19 @@ const AccountLibrary = {
   },
 
   // fill: also put the stored values in the fields (not while someone types).
-  // The server's library source, worded: "ZoteroWebDAV", "Zotero folder"...
-  sourceName( state ) {
-    const source = state.server_source || "";
-    return source ? I18n.get( "account.library_source_" + source ) : "";
-  },
-
   show( state , fill ) {
     this.state = state;
-    const source = this.sourceName( state );
+    const remote = state.own && !state.native;
     const badge = Dom.get( "account-library-badge" );
-    Dom.text( badge , I18n.get( state.native ? "account.library_native" : state.own ? "account.library_own" : "account.library_server" ) );
-    badge.className = "badge " + ( state.own ? "text-bg-primary" : "text-bg-secondary" );
+    Dom.text( badge , I18n.get( remote ? "account.library_own" : "account.library_native" ) );
+    badge.className = "badge " + ( remote ? "text-bg-primary" : "text-bg-secondary" );
     const status = Dom.get( "account-library-status" );
     status.className = "small mb-3 " + ( state.error ? "text-danger" : "text-body-secondary" );
     let line;
     if ( state.error ) {
       line = I18n.get( "account.library_status_error" ).replace( "{error}" , state.error );
-    } else if ( !state.own && !state.server_allowed ) {
-      line = I18n.get( "account.library_status_none" );
-    } else if ( !state.own ) {
-      line = I18n.get( this.admin ? "account.library_status_server_admin" : "account.library_status_server" )
-        .replace( "{source}" , source )
-        .replace( "{papers}" , String( state.papers ) );
-    } else if ( state.native ) {
-      line = I18n.get( this.admin && state.server_source !== "native" ? "account.library_status_native_admin" : "account.library_status_native" )
-        .replace( "{source}" , source )
-        .replace( "{papers}" , String( state.papers ) );
+    } else if ( !remote ) {
+      line = I18n.get( "account.library_status_native" ).replace( "{papers}" , String( state.papers ) );
     } else if ( !state.ready && !state.last_sync ) {
       line = I18n.get( "account.library_status_loading" );
     } else {
@@ -68,34 +49,14 @@ const AccountLibrary = {
     const key = Dom.get( "account-library-key" );
     key.placeholder = I18n.get( state.key_set ? "account.library_key_placeholder_set" : "account.library_key_placeholder_new" );
     key.required = !state.key_set;
-    // Without the server's library to fall back on, the choice is between
-    // your own server and a library kept here.
-    const serverAllowed = state.server_allowed !== false;
-    Dom.show( Dom.get( "account-library-choice-server" ) , serverAllowed );
-    Dom.show( document.querySelector( "label[for='account-library-choice-server']" ) , serverAllowed );
-    if ( !serverAllowed ) badge.className = "badge text-bg-warning";
-    if ( !serverAllowed && !state.own ) Dom.text( badge , I18n.get( "account.library_none" ) );
-    // Admins: the server's library is theirs; the own-server choice only
-    // shows while it is the one in use.
-    const serverLabel = document.querySelector( "label[for='account-library-choice-server'] span" );
-    serverLabel.removeAttribute( "data-i18n" );
-    const plainSource = !source || state.server_source === "native" || state.server_source === "none";
-    Dom.text( serverLabel , this.admin
-      ? ( plainSource ? I18n.get( "account.library_choice_server_admin_plain" ) : I18n.get( "account.library_choice_server_admin" ).replace( "{source}" , source ) )
-      : I18n.get( "account.library_choice_server" ) );
-    if ( this.admin && !state.own ) Dom.text( badge , I18n.get( "account.library_choice_server_admin_plain" ) );
-    const showOwn = !this.admin || ( state.own && !state.native );
-    Dom.show( Dom.get( "account-library-choice-own" ) , showOwn );
-    Dom.show( document.querySelector( "label[for='account-library-choice-own']" ) , showOwn );
     if ( fill ) {
-      const choice = state.native ? "native" : state.own ? "own" : "server";
-      Dom.get( "account-library-choice-" + choice ).checked = true;
-      Dom.show( Dom.get( "account-library-form" ) , ( state.own && !state.native ) || ( !serverAllowed && !state.own ) );
+      Dom.get( "account-library-choice-" + ( remote ? "own" : "native" ) ).checked = true;
+      Dom.show( Dom.get( "account-library-form" ) , remote );
       Dom.get( "account-library-url" ).value = state.url;
       key.value = "";
       this.listedFor = "";
       this.setOptions( [] , state.name );
-      if ( state.own && !state.native ) this.loadLibraries( false );
+      if ( remote ) this.loadLibraries( false );
     }
     this.follow();
   },
@@ -164,7 +125,7 @@ const AccountLibrary = {
   // Puts the radio back on what is in use, after a choice was not made.
   restoreChoice() {
     const state = this.state || {};
-    Dom.get( "account-library-choice-" + ( state.native ? "native" : state.own ? "own" : "server" ) ).checked = true;
+    Dom.get( "account-library-choice-" + ( state.own && !state.native ? "own" : "native" ) ).checked = true;
   },
 
   async onChoice( event ) {
@@ -175,32 +136,15 @@ const AccountLibrary = {
       return;
     }
     Dom.show( Dom.get( "account-library-form" ) , false );
-    if ( choice === "native" ) {
-      if ( this.state.native ) return;
-      if ( !( await Dom.confirm( I18n.get( "account.library_native_confirm" ) ) ) ) {
-        this.restoreChoice();
-        return;
-      }
-      try {
-        const state = await Api.post( "/api/account/library/native" , {} );
-        this.show( state , true );
-        Dom.toast( I18n.get( "account.library_native_saved" ) , "ok" );
-      } catch ( error ) {
-        this.restoreChoice();
-        App.showError( Dom.worded( error ) );
-      }
-      return;
-    }
-    if ( !this.state.own ) return;
-    const ask = this.state.native ? ( this.admin ? "account.library_clear_native_confirm_admin" : "account.library_clear_native_confirm" ) : "account.library_clear_confirm";
-    if ( !( await Dom.confirm( I18n.get( ask ) ) ) ) {
+    if ( !this.state.own || this.state.native ) return;
+    if ( !( await Dom.confirm( I18n.get( "account.library_native_confirm" ) ) ) ) {
       this.restoreChoice();
       return;
     }
     try {
-      const state = await Api.post( "/api/account/library/clear" , {} );
+      const state = await Api.post( "/api/account/library/native" , {} );
       this.show( state , true );
-      Dom.toast( I18n.get( "account.library_cleared" ) , "ok" );
+      Dom.toast( I18n.get( "account.library_native_saved" ) , "ok" );
     } catch ( error ) {
       this.restoreChoice();
       App.showError( Dom.worded( error ) );

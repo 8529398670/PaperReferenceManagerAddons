@@ -81,11 +81,13 @@ Free.
 
 Scopes are in `src/appsscript.json`. Paste the text under each scope into the verification form.
 
-### https://www.googleapis.com/auth/documents
+### https://www.googleapis.com/auth/documents.currentonly (non-sensitive)
 
-PRMA References inserts references and a bibliography into the document the user has open, and refreshes them when the user changes the reference style or presses Refresh. To do this it reads the document's text, named ranges, footnotes and tabs, and writes the rendered references back. It stores no document content outside the document, and sends none to the publisher.
+Lets the add-on read and change only the document it runs in, through DocumentApp: the cursor, inserting references and the bibliography, and the document's style property.
 
-The narrower scopes cannot be used. `documents.currentonly` is not accepted by the advanced Docs service (the Docs REST API), which the add-on needs for named ranges, footnotes, tabs and a single atomic `batchUpdate` per refresh. The built-in DocumentApp service cannot create or read these. `drive.file` does not cover a document the add-on did not create, so it would not allow editing the user's existing document.
+### https://www.googleapis.com/auth/drive.file (non-sensitive)
+
+Lets the add-on open, through the Docs REST API (advanced Docs service), only files the person chose. The first command in a document opens Google's Picker pre-set to that document (`setFileIds`, Access.html); choosing it grants access to that one file. The REST API is needed for named ranges, footnotes, tabs and one atomic `batchUpdate` per refresh. Until 2026-12-12 the add-on used the broad `documents` scope; Google's review asked for this narrower pair.
 
 ### https://www.googleapis.com/auth/script.container.ui
 

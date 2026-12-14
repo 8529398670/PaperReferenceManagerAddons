@@ -88,7 +88,7 @@ def target_for(libraries: Any, user: Any, is_admin: bool, secret_key: str, serve
             raise IngestError(409, "your own library cannot be opened: check it on the Account screen")
         return Target(library.remote, "own", service)
     if not is_admin:
-        raise IngestError(403, "connect your own library on the Account screen first: only admins add to the server's library")
+        raise IngestError(403, "you read the server's library: only admins add to it. Choose Kept on this server on the Account screen to add your own papers")
     if server_source == "native":
         service = libraries.server
         library = getattr(service, "library", None)

@@ -13,6 +13,9 @@ from app.library import copying, native, trash
 from app.library.registry import LIBRARIES_DIR
 from app.models import mirrors, user_data, users
 
+# PAPER002's key as a paper: its DOI. Its trash record is kept under this.
+SECOND = "10.5555/second"
+
 
 class LibraryCopyCase(unittest.TestCase):
     def setUp(self) -> None:
@@ -29,14 +32,14 @@ class LibraryCopyCase(unittest.TestCase):
             [
                 ("PAPER001", {"key": "PAPER001", "itemType": "journalArticle", "title": "First", "collections": ["COLL0001"]}),
                 ("ATTACH01", {"key": "ATTACH01", "itemType": "attachment", "parentItem": "PAPER001", "contentType": "application/pdf", "filename": "first.pdf"}),
-                ("PAPER002", {"key": "PAPER002", "itemType": "journalArticle", "title": "Second"}),
+                ("PAPER002", {"key": "PAPER002", "itemType": "journalArticle", "title": "Second", "DOI": "10.5555/second"}),
                 ("PAPER003", {"key": "PAPER003", "itemType": "journalArticle", "title": "Gone", "deleted": 1}),
             ],
         )
         pdf = self.root / "upload.pdf"
         pdf.write_bytes(b"%PDF-1.4 first")
         self.alice_library.place("ATTACH01", pdf, "first.pdf", 0)
-        trash.put(self.store, "u%d" % self.alice.id, [{"key": "PAPER002", "title": "Second"}], "Alice")
+        trash.put(self.store, "u%d" % self.alice.id, [{"key": SECOND, "title": "Second"}], "Alice")
 
     def set_native(self, user_id: int) -> None:
         with self.store.transaction() as tx:
@@ -83,7 +86,7 @@ class Copying(LibraryCopyCase):
         self.assertEqual(items["PAPER001"]["collections"], ["COLL0001"])
         self.assertEqual(self.bob_file().read_bytes(), b"%PDF-1.4 first")
         listed, _ = trash.split(self.store, f"u{self.bob.id}")
-        self.assertEqual(listed, {"PAPER002"})
+        self.assertEqual(listed, {SECOND}, "kept under the paper's key, not the item's")
         self.assertTrue(users.get_user(self.store, self.bob.id).library_native, "Bob now reads the library kept for him")
         bob = self.library(self.bob.id)
         self.assertEqual(bob.counts()["items"], 3)
@@ -115,18 +118,19 @@ class Mirroring(LibraryCopyCase):
         self.assertEqual(set(self.items_of(self.bob.id)), {"PAPER001", "ATTACH01", "PAPER002"})
         self.assertEqual(self.bob_file().read_bytes(), b"%PDF-1.4 first")
         self.assertTrue(users.get_user(self.store, self.bob.id).library_native)
+        self.assertIsNotNone(self.store.get(BUCKET_PAPER_TRASH, f"u{self.bob.id}/{SECOND}"), "the trash follows")
 
         # A new paper, a changed title, the second out of the trash.
         self.alice_library.put_records([], [
             ("PAPER004", {"key": "PAPER004", "itemType": "journalArticle", "title": "Fourth"}),
             ("PAPER001", {"key": "PAPER001", "itemType": "journalArticle", "title": "First, again", "collections": ["COLL0001"]}),
         ])
-        trash.restore(self.store, f"u{self.alice.id}", ["PAPER002"])
+        trash.restore(self.store, f"u{self.alice.id}", [SECOND])
         mirrors.sync_mirror(self.store, mirror.id)
         items = self.items_of(self.bob.id)
         self.assertEqual(items["PAPER004"]["title"], "Fourth")
         self.assertEqual(items["PAPER001"]["title"], "First, again")
-        self.assertIsNone(self.store.get(BUCKET_PAPER_TRASH, f"u{self.bob.id}/PAPER002"))
+        self.assertIsNone(self.store.get(BUCKET_PAPER_TRASH, f"u{self.bob.id}/{SECOND}"))
 
         # A new file for the attachment replaces the old one.
         pdf = self.root / "second.pdf"

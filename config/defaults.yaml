@@ -260,14 +260,16 @@ backups:
   interval_hours: 24               # [live]
   keep: 7                          # [live]
 
-# The Zotero library this app reads: none of its own (each user connects
-# their own), your Zotero folder on this machine, a ZoteroWebDAV server, or
-# one kept on this server (source). Papers saved show up here within seconds
-# -- there is no reindex to run.
+# The libraries this app reads. Every account starts with its own library
+# kept on this server, and can choose a ZoteroWebDAV server of its own, or
+# the server's library below, on the Account screen. The server's library
+# (source) is none of its own, your Zotero folder on this machine, a
+# ZoteroWebDAV server, or one kept on this server. Papers saved show up
+# within seconds -- there is no reindex to run.
 library:
   # Where the server's library comes from: none (the default) has no server
-  # library, so everyone, the owner too, sets their own on the Account
-  # screen; local reads zotero_dir on this machine; remote reads a
+  # library, so everyone, the owner too, reads their own (kept here unless
+  # they connect a ZoteroWebDAV server); local reads zotero_dir on this machine; remote reads a
   # ZoteroWebDAV server (remote_url and remote_key below), read-only, with
   # PDFs fetched as they are needed; native keeps the library on this
   # server, filled by the Zotero plugin and the browser connector (`manage
@@ -290,9 +292,9 @@ library:
   # at once; past it, the one idle longest pauses until it is used again.
   # [live]
   max_user_libraries: 20
-  # Whether users may read this library. Off: everyone but the owner and
-  # admins sees an empty library until they connect their own ZoteroWebDAV
-  # server on the Account screen. [live]
+  # Whether users may choose this library on the Account screen. Off: only
+  # the owner and admins can; everyone else reads their own library (kept
+  # here, or their ZoteroWebDAV server). [live]
   users_read_server: false
   # A ZoteroWebDAV library's PDF work -- figures, OCR when the text layer is
   # poor, methods, links, modalities -- for every paper as it arrives

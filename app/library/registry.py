@@ -1,10 +1,12 @@
 """Every library the server reads: its own (config.yaml), and the ZoteroWebDAV
 server any user connected on the Account screen (app/models/user_library.py).
 
-A request is answered from its user's library (for_user): their own if they
-set one, else the server's -- for the owner and admins always, for other
-users only with library.users_read_server on. Off (the default), a user with
-no library of their own reads an empty one (NoLibrary) until they connect it. Each user's library has a folder of its own,
+A request is answered from its user's library (for_user): their own -- one
+kept on this server unless they chose otherwise (user_library.reads_native),
+or their ZoteroWebDAV server -- else, when they chose the server's library,
+the server's: for the owner and admins always, for other users only with
+library.users_read_server on; without it they read an empty one (NoLibrary).
+Each user's library has a folder of its own,
 <cache>/libraries/u<id>/, holding its index (search.db), the remote mirror and
 the PDFs fetched so far; the server's library keeps the paths it always had.
 
@@ -267,7 +269,7 @@ class LibraryRegistry:
         """Every user library is loaded (not watched), so app/content knows
         their papers from the start and never takes them for gone."""
         for user in users.list_users(self.store):
-            if user.library_url or user.library_native:
+            if user.library_url or user_library.reads_native(user):
                 try:
                     self.for_user(user, start=False)
                 except Exception as error:  # noqa: BLE001 -- one broken library must not stop the server
