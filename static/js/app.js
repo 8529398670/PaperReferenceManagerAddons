@@ -542,19 +542,17 @@ const App = {
   showViewOnly( me ) {
     const viewOnly = me.role === "viewer";
     document.documentElement.toggleAttribute( "data-view-only" , viewOnly );
-    Dom.show( Dom.get( "view-only-banner" ) , viewOnly );
     Dom.text( Dom.get( "display-name-text" ) , me.display_name );
     Dom.show( Dom.get( "display-name-text" ) , viewOnly );
   },
 
   // Opened through a view link: the sign-in cards go (style.css hides
-  // [data-sign-in] under data-viewing), and the generic view-only banner
-  // steps aside. Only a link made with show_banner says whose account this
-  // is and offers the way out; otherwise nothing says it is a view.
+  // [data-sign-in] under data-viewing). Only a link made with
+  // show_banner says whose account this is and offers the way out; otherwise
+  // nothing says it is a view.
   showViewing( me ) {
     const viewing = Boolean( me.viewing );
     document.documentElement.toggleAttribute( "data-viewing" , viewing );
-    if ( viewing ) Dom.show( Dom.get( "view-only-banner" ) , false );
     const banner = viewing && Boolean( me.viewing.show_banner );
     Dom.show( Dom.get( "viewing-banner" ) , banner );
     if ( !banner ) return;

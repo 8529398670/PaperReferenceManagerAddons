@@ -857,13 +857,21 @@ VIEW_ONLY_ALLOWED = re.compile(
     r"|api/keys/self/mint|api/keys/self/revoke)$"
 )
 
+# POST routes that change nothing: they render or find citations, or answer a
+# list or a table as a file. They are POST only because what they are asked
+# about is too long for an address. A viewer and a view link's session may
+# both call them.
+VIEW_ONLY_READS = re.compile( r"^/api/(?:cite(?:/document|/adopt)?|export/xlsx|lists/[^/]+/export\.csv)$" )
+
 
 def viewer_may_call( route: str ) -> bool:
     """Whether a viewer may call a route, given as "METHOD /path" (a real
     path or a route's template). ViewOnly asks it of every request, and MCP of
     every tool (Tool.visible_to), so the two cannot disagree."""
     method , _ , path = route.partition( " " )
-    return method in ( "GET" , "HEAD" , "OPTIONS" ) or VIEW_ONLY_ALLOWED.match( path ) is not None
+    if method in ( "GET" , "HEAD" , "OPTIONS" ) or VIEW_ONLY_ALLOWED.match( path ) is not None:
+        return True
+    return method == "POST" and VIEW_ONLY_READS.match( path ) is not None
 
 
 # What a view link's session may not even read: the account's sign-in
@@ -877,11 +885,11 @@ VIEW_LINK_HIDDEN = (
 
 def view_link_may_call( route: str ) -> bool:
     """Whether a view link's session may send route, given as "METHOD /path":
-    reads, except of the account's sign-in settings, and signing out (and
-    opening another view link). Everything else answers 403 view_only, before
+    reads (VIEW_ONLY_READS among them), except of the account's sign-in
+    settings, and signing out (and opening another view link). Everything else answers 403 view_only, before
     the viewer rule is asked (ViewOnly)."""
     method , _ , path = route.partition( " " )
-    if method == "POST" and path in ( "/api/logout" , "/api/view" ):
+    if method == "POST" and ( path in ( "/api/logout" , "/api/view" ) or VIEW_ONLY_READS.match( path ) ):
         return True
     if method not in ( "GET" , "HEAD" , "OPTIONS" ):
         return False
@@ -897,8 +905,8 @@ def signing_in( path: str ) -> bool:
 
 class ViewOnly:
     """The viewer role's one rule, for every route at once: a viewer's
-    session or key may read (GET and HEAD) and nothing else, bar
-    VIEW_ONLY_ALLOWED. Anything else answers 403 {"error": "view_only", "code": "view_only"} before
+    session or key may read (GET, HEAD and VIEW_ONLY_READS) and nothing else,
+    bar VIEW_ONLY_ALLOWED. Anything else answers 403 {"error": "view_only", "code": "view_only"} before
     a handler runs.
 
     Middleware right after LoadActor rather than a guard on each route, so a

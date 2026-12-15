@@ -267,7 +267,7 @@ const Lists = {
     const panel = Dom.get( "lists-panel" );
     const board = Dom.get( "list-scroll" );
     const wide = window.matchMedia( "(min-width: 768px)" );
-    const tops = () => [ panel.querySelector( ":scope > .card" ) , Dom.get( "list-view-only" ) , Dom.get( "list-editing" ) , Dom.get( "list-shelf" ) ];
+    const tops = () => [ panel.querySelector( ":scope > .card" ) , Dom.get( "list-editing" ) , Dom.get( "list-shelf" ) ];
     let frame = 0;
     const check = () => {
       frame = 0;
@@ -352,8 +352,6 @@ const Lists = {
     const doc = view.doc;
     const count = ( doc.items || [] ).length;
     Dom.text( Dom.get( "list-count" ) , I18n.get( "lists.count" ).replace( "{count}" , count.toLocaleString() ) );
-    // Not on the Library: it is never editable, so there is nothing to say.
-    Dom.show( Dom.get( "list-view-only" ) , view.locked && !view.builtin );
     Dom.get( "lists-panel" ).classList.toggle( "is-locked" , Boolean( view.locked ) );
     const columns = this.columns();
     const colSig = columns.map( ( column ) => column.id + "=" + column.label ).join( "|" );

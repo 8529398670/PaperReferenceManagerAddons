@@ -8,16 +8,16 @@ Fields for the Marketplace SDK **Store Listing** page. Paste each block as it is
 PRMA References
 ```
 
-## Short description (max 200 characters; this one is 181)
+## Short description (max 200 characters; this one is 182)
 
 ```
-Cite papers from your own Paper Reference Manager library in Google Docs and build the bibliography in any CSL style. You connect your own server, and nothing goes to the publisher.
+Cite papers from your own Paper Reference Manager library in Google Docs™ and build the bibliography in any CSL style. You connect your own server, and nothing goes to the publisher.
 ```
 
 ## Detailed description (max 16000 characters, plain text)
 
 ```
-PRMA References lets you cite papers from your own Paper Reference Manager (PRMA) library while you write in Google Docs, and builds the bibliography from those references.
+PRMA References lets you cite papers from your own Paper Reference Manager (PRMA) library while you write in Google Docs™, and builds the bibliography from those references.
 
 Features
 
@@ -31,7 +31,7 @@ Features
 How to connect
 
 1. In your Paper Reference Manager, make an API key under Account, API keys. A user key is enough.
-2. In Google Docs, open Extensions, PRMA References, Style & settings.
+2. In Google Docs™, open Extensions, PRMA References, Style & settings.
 3. Enter your PRMA's address (the https address you open it at) and paste the key.
 4. Press Save, then Test connection.
 
@@ -39,7 +39,7 @@ Your data stays with you
 
 PRMA References has no server of its own. Each person connects the add-on to their own Paper Reference Manager server with their own API key. The references are rendered by your server, and the requests go directly from your browser to your server. Nothing about your documents, your library or your key is sent to the publisher or to any third party.
 
-Your server address and API key are kept in the add-on's own storage for your Google account, never in a document. Other people who use the add-on on the same document cannot see them, and Forget removes them at any time.
+Your server address and API key are kept in the add-on's own storage for your account, never in a document. Other people who use the add-on on the same document cannot see them, and Forget removes them at any time.
 
 Requirements
 
@@ -47,9 +47,11 @@ A Paper Reference Manager server that is reachable over https from your browser,
 
 Support
 
-Questions and bug reports: https://github.com/8529398670/PaperReferenceManagerAddons/issues
+Questions and bug reports: https://prma-references.5404097.org/support.html
 Privacy policy: https://prma-references.5404097.org/privacy.html
 Terms of service: https://prma-references.5404097.org/terms.html
+
+Google Docs™ is a trademark of Google LLC.
 ```
 
 ## Category
@@ -66,7 +68,7 @@ Free.
 | --- | --- |
 | Terms of Service URL | https://prma-references.5404097.org/terms.html |
 | Privacy Policy URL | https://prma-references.5404097.org/privacy.html |
-| Support URL | https://github.com/8529398670/PaperReferenceManagerAddons/issues |
+| Support URL | https://prma-references.5404097.org/support.html |
 | Developer website | https://prma-references.5404097.org/ |
 | Developer name | PRMA References |
 | Developer email | banjo.kazooie.2955@gmail.com |

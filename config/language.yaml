@@ -16,11 +16,8 @@ app:
   title: "Paper Reference Manager"
   # Shown at the top of the Info screen; "" hides it.
   tagline: ""
-  # Shown to an account with the viewer role, above every screen.
-  view_only_badge: "View only"
-  view_only_body: "You can look at everything here, but not change anything."
-  # Shown instead of the two lines above while someone opens an account through
-  # a view link. {name} is the account, {label} the link's label if it has one.
+  # Shown above every screen while someone opens an account through a view link
+  # made to say so. {name} is the account, {label} the link's label if it has one.
   viewing_badge: "Viewing"
   viewing_body: "Viewing {name}'s account (read only)"
   viewing_label: "Link: {label}"
@@ -780,7 +777,6 @@ lists:
   scratch_skipped: "{count} were already there."
   # Someone else changed the list; {by} is who.
   changed_by: "Updated by {by}."
-  view_only: "This list is view-only. Turn it off in the list menu to change it."
   # A row's options menu (static/js/paper_menu.js): its "..." button after
   # "ref", or a right-click on the row.
   menu_button: "More"
@@ -1654,7 +1650,7 @@ view_links:
 # {time} a date and time.
 mirrors:
   heading: "Mirrors for {name}"
-  description: "A mirror keeps one account's data copied into another account. Sync copies new and changed items across; a two-way mirror copies both ways."
+  description: "A mirror keeps one account's library (papers, collections and stored files) copied into another account, and keeps the copy current. Lists are already shared by everyone. A two-way mirror copies both ways."
   empty: "This account is not on any mirror."
   direction_to: "{name} to {other}"
   direction_from: "{other} to {name}"
@@ -1681,10 +1677,9 @@ mirrors:
   create_heading: "Add a mirror"
   create_button: "Add a mirror"
   create_submit: "Add mirror"
-  other_label: "Other account"
-  direction_label: "Direction"
-  direction_to_option: "Copy from this account to the other"
-  direction_from_option: "Copy from the other account to this one"
+  # {from} is the account whose library is copied, {to} the one that gets it.
+  pair_label: "Whose library to copy, and where"
+  pair_option: "Copy {from}'s library into {to}"
   two_way_label: "Two-way: keep both accounts in step"
   clash_label: "When a name is already taken"
   clash_suffix_option: "Add a suffix to the new copy"

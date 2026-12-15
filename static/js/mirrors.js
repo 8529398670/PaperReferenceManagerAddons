@@ -154,18 +154,19 @@ const Mirrors = {
   },
 
   async onCreate( user ) {
-    const others = Object.entries( this.names )
-      .filter( ( entry ) => Number( entry[ 0 ] ) !== user.id && this.mirrorable[ entry[ 0 ] ] )
-      .map( ( entry ) => ( { value: entry[ 0 ] , label: entry[ 1 ] } ) );
+    // One choice per account and way round, each naming both accounts, so a
+    // mirror is not set up backwards. Into this account comes first.
+    const others = Object.keys( this.names ).map( Number ).filter( ( id ) => id !== user.id && this.mirrorable[ id ] );
+    const pair = ( from , to ) => ( {
+      value: from + ":" + to ,
+      label: I18n.get( "mirrors.pair_option" ).replace( "{from}" , () => this.nameOf( from ) ).replace( "{to}" , () => this.nameOf( to ) ),
+    } );
+    const pairs = [ ...others.map( ( id ) => pair( id , user.id ) ) , ...others.map( ( id ) => pair( user.id , id ) ) ];
     const made = await Dom.form( {
       title: I18n.get( "mirrors.create_heading" ),
       submit: I18n.get( "mirrors.create_submit" ),
       fields: [
-        { name: "other" , type: "select" , label: I18n.get( "mirrors.other_label" ) , options: others , required: true },
-        { name: "direction" , type: "select" , label: I18n.get( "mirrors.direction_label" ) , value: "to" , options: [
-          { value: "to" , label: I18n.get( "mirrors.direction_to_option" ) },
-          { value: "from" , label: I18n.get( "mirrors.direction_from_option" ) },
-        ] },
+        { name: "pair" , type: "select" , label: I18n.get( "mirrors.pair_label" ) , options: pairs , required: true },
         { name: "two_way" , type: "checkbox" , label: I18n.get( "mirrors.two_way_label" ) , value: false },
         { name: "clash" , type: "select" , label: I18n.get( "mirrors.clash_label" ) , value: "suffix" , options: [
           { value: "suffix" , label: I18n.get( "mirrors.clash_suffix_option" ) },
@@ -173,9 +174,7 @@ const Mirrors = {
         ] },
       ],
       save: ( values ) => {
-        const other = Number( values.other );
-        const from = values.direction === "to" ? user.id : other;
-        const to = values.direction === "to" ? other : user.id;
+        const [ from , to ] = String( values.pair ).split( ":" ).map( Number );
         return Api.createMirror( from , to , values.two_way , values.clash );
       },
     } );

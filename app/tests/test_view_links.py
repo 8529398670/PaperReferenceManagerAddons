@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
+from app.core import security
 from app.core.db import BUCKET_VIEW_LINKS
 from app.models import credentials , to_iso , users , utc_now
 from app.tests.route_support import RoutesTestCase
@@ -44,6 +45,16 @@ class ViewLinks( RoutesTestCase ):
             self.assertEqual( ( status , reply.get( "code" ) ) , ( 403 , "view_only" ) , ( path , reply ) )
         status , reply = self.send( viewer , "/api/account/sessions/revoke-others" )
         self.assertEqual( status , 403 , reply )
+        # The POST routes that only read (VIEW_ONLY_READS) are allowed; a
+        # write beside them is not.
+        for route in ( "/api/cite" , "/api/cite/document" , "/api/cite/adopt" , "/api/export/xlsx" , "/api/lists/main/export.csv" ):
+            self.assertTrue( security.view_link_may_call( "POST " + route ) , route )
+            self.assertTrue( security.viewer_may_call( "POST " + route ) , route )
+            status , reply = self.send( viewer , route )
+            self.assertNotIn( status , ( 401 , 403 ) , ( route , reply ) )
+        for route in ( "/api/lists/main/ops" , "/api/lists/main/lock" , "/api/cite/other" , "/api/lists/a/b/export.csv" ):
+            self.assertFalse( security.view_link_may_call( "POST " + route ) , route )
+            self.assertFalse( security.viewer_may_call( "POST " + route ) , route )
         # Signing out is allowed.
         status , reply = self.send( viewer , "/api/logout" )
         self.assertEqual( status , 200 , reply )

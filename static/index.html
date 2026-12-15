@@ -127,14 +127,8 @@
     </aside>
 
     <main hidden id="main" class="app-main" tabindex="-1">
-      <!-- A viewer reads and changes nothing: App.showViewOnly shows this and
-           hides every [data-write] (portal contract v2, role viewer). -->
-      <p id="view-only-banner" class="alert alert-secondary d-flex flex-wrap align-items-center gap-2" role="status" hidden>
-        <span class="badge text-bg-secondary"><i class="bi bi-eye" aria-hidden="true"></i> <span data-i18n="app.view_only_badge"></span></span>
-        <span data-i18n="app.view_only_body"></span>
-      </p>
-      <!-- Opened through a view link: App.showViewing shows this in place of the
-           banner above. Stop viewing signs the browser out. -->
+      <!-- Opened through a view link: App.showViewing shows this when the link
+           was made with show_banner. Stop viewing signs the browser out. -->
       <p id="viewing-banner" class="alert alert-secondary d-flex flex-wrap align-items-center gap-2" role="status" hidden>
         <span class="badge text-bg-secondary"><i class="bi bi-eye" aria-hidden="true"></i> <span data-i18n="app.viewing_badge"></span></span>
         <span id="viewing-text"></span>
@@ -1546,7 +1540,6 @@
 
           <!-- The open list: adding to it, its shelf, then the board itself. -->
           <div id="list-body" class="list-fill d-flex flex-column gap-3" hidden>
-            <p id="list-view-only" class="alert alert-secondary py-2 mb-0" hidden data-i18n="lists.view_only"></p>
             <!-- A scratch list's panel (list_scratch.js): send papers, import some. -->
             <section id="list-scratch" class="card" hidden>
               <div class="card-body">

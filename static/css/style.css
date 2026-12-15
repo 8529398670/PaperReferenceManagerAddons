@@ -607,7 +607,6 @@ html { scrollbar-gutter: stable; overflow-anchor: auto; }
    other table screens. */
 @media (min-width: 768px) {
   #lists-panel.is-compact > .card,
-  #lists-panel.is-compact #list-view-only,
   #lists-panel.is-compact #list-editing,
   #lists-panel.is-compact #list-shelf { display: none !important; }
 }
