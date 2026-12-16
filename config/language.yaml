@@ -2845,6 +2845,16 @@ import_page:
   pill_zotero: "Zotero"
   pill_mendeley: "Mendeley"
   pill_research_log: "Research log"
+  pill_missing_pdfs: "Missing PDFs"
+
+# The Import screen's Missing PDFs pane (static/js/missing_pdfs.js).
+missing_pdfs:
+  count: "{count} of your {papers} papers have a DOI but no PDF."
+  count_none: "Every paper with a DOI has its PDF."
+  help: "ScienceDirect and some other publishers give PDFs only to your own browser. The PRMA browser extension opens each paper in a tab, saves its PDF here, and closes the tab. You choose how many on the page that opens."
+  need_extension: "This needs the PRMA browser extension, version 5.0.218.14 or newer, set to this PRMA's address. Reload this page after installing or updating it."
+  get_extension: "Get the extension"
+  go: "Get missing PDFs"
 
 # The Import screen's PDFs and URLs panes (static/js/import_papers.js).
 import_papers:

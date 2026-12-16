@@ -1,0 +1,244 @@
+// PRMA References: Get missing PDFs. Goes through the PRMA papers that have no
+// PDF, opening each in a tab of this browser and saving it with the same call
+// the toolbar button makes; PRMA puts the PDF under the paper already there.
+//
+// One paper at a time, with a pause between them. It answers no sign-in and no
+// browser check: on either it stops and leaves the tab for the person.
+//
+// The loop runs in this page, so closing the page ends it. The background half
+// (prma-missing-background.js) knows which translators a tab has and starts
+// the save; PRMA requests go through prma-gm-background.js.
+"use strict";
+
+const PAGE = 200;
+const PAUSE = 20000;          // between papers
+const LOAD_LIMIT = 60000;     // for a page to settle and be recognized
+const SAVE_LIMIT = 180000;    // for the PDF to reach PRMA
+const SETTLE = 3000;          // an address unchanged this long is the last redirect
+const MAX_FAILED = 3;         // in a row, then stop
+const SHOWN = 200;
+const TRIED = "prmaMissingTried";
+
+const el = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+let papers = [];
+let tried = {};
+let results = {};
+let running = false;
+let stopping = false;
+let base = "";
+let key = "";
+let proxy = "";
+
+class NeedsPerson extends Error {}
+
+async function pref(name) {
+	const reply = await browser.runtime.sendMessage({ prmaGm: true, op: "get", name });
+	return String((reply && reply.value) || "").trim();
+}
+
+async function prma(path) {
+	const reply = await browser.runtime.sendMessage({
+		prmaGm: true, op: "xhr", method: "GET", url: base + path, timeout: 60000,
+		headers: { Authorization: "Bearer " + key, Accept: "application/json" },
+	});
+	if (!reply || !reply.ok) throw new Error("PRMA could not be reached");
+	if (reply.status !== 200) throw new Error("PRMA answered " + reply.status);
+	return JSON.parse(reply.responseText);
+}
+
+const background = (op, tabId) => browser.runtime.sendMessage({ prmaMissing: true, op, tabId });
+
+async function readLibrary() {
+	const out = [];
+	let offset = 0;
+	while (offset !== null) {
+		const reply = await prma(`/api/papers?sort=added&limit=${PAGE}&offset=${offset}`);
+		for (const paper of reply.papers) if (!paper.has_pdf && paper.doi) out.push(paper);
+		offset = reply.next;
+	}
+	return out;
+}
+
+function waiting() {
+	const words = el("filter").value.trim().toLowerCase();
+	return papers.filter((paper) => {
+		if (results[paper.key] && results[paper.key].state === "saved") return false;
+		if (!el("again").checked && tried[paper.key]) return false;
+		return !words || [paper.title, paper.journal, paper.doi].join(" ").toLowerCase().includes(words);
+	});
+}
+
+function render() {
+	const queue = waiting();
+	const done = papers.filter((paper) => results[paper.key]);
+	const listed = done.concat(queue.filter((paper) => !results[paper.key])).slice(0, SHOWN);
+	el("rows").replaceChildren(...listed.map((paper) => {
+		const row = document.createElement("tr");
+		const result = results[paper.key] || { state: "", text: "" };
+		for (const text of [paper.title || paper.doi, paper.journal || "", result.text]) {
+			const cell = document.createElement("td");
+			cell.textContent = text;
+			row.append(cell);
+		}
+		row.lastChild.className = result.state;
+		return row;
+	}));
+	el("start").disabled = running || !queue.length;
+	el("stop").disabled = !running || stopping;
+	for (const id of ["filter", "count", "again"]) el(id).disabled = running;
+	return queue.length;
+}
+
+function say(text) {
+	el("status").textContent = text;
+}
+
+function mark(paper, state, text) {
+	results[paper.key] = { state, text };
+	render();
+}
+
+async function look(tabId, doi) {
+	const [reply] = await browser.scripting.executeScript({
+		target: { tabId },
+		args: [doi.toLowerCase()],
+		func: (wanted) => {
+			const text = (document.title + " " + (document.body ? document.body.innerText.slice(0, 3000) : "")).toLowerCase();
+			return {
+				matches: document.documentElement.outerHTML.toLowerCase().includes(wanted),
+				check: /just a moment|are you a robot|verify you are human|captcha|unusual traffic|checking your browser/.test(text),
+				password: !!document.querySelector("input[type=password]"),
+			};
+		},
+	});
+	return reply.result;
+}
+
+// Waits for the paper's own page, after its redirects, to be recognized.
+async function settle(tabId, paper) {
+	const until = Date.now() + LOAD_LIMIT;
+	let address = "";
+	let since = Date.now();
+	let seen = null;
+	while (Date.now() < until) {
+		await sleep(1000);
+		const tab = await browser.tabs.get(tabId);
+		if (tab.url !== address || tab.status !== "complete") {
+			address = tab.url;
+			since = Date.now();
+			continue;
+		}
+		if (Date.now() - since < SETTLE) continue;
+		try { seen = await look(tabId, paper.doi); }
+		catch (e) { continue; }
+		const found = await background("translator", tabId);
+		if (seen.matches && found.type && found.type !== "multiple") return;
+	}
+	if (seen && (seen.check || (seen.password && !seen.matches))) {
+		throw new NeedsPerson(seen.check ? "the site asks for a browser check" : "the site asks you to sign in");
+	}
+	throw new Error(seen && seen.matches ? "no paper was recognized on the page" : "the page that opened is not this paper");
+}
+
+async function fetchOne(paper) {
+	// Encoded whole: EZproxy's login?url= takes the rest of the address as is.
+	const address = proxy + "https://doi.org/" + encodeURI(paper.doi).replace(/[?#]/g, encodeURIComponent);
+	const tab = await browser.tabs.create({ url: address, active: false });
+	let keep = false;
+	try {
+		await settle(tab.id, paper);
+		mark(paper, "", "Saving…");
+		await background("save", tab.id);
+		const until = Date.now() + SAVE_LIMIT;
+		let finished = 0;
+		while (Date.now() < until) {
+			await sleep(3000);
+			const now = await prma("/api/paper?key=" + encodeURIComponent(paper.key));
+			if (now.paper.has_pdf) return;
+			const state = await background("state", tab.id);
+			if (state.error) throw new Error(state.error);
+			// PRMA lists a new PDF a few seconds after the save ends.
+			if (state.done && !finished) finished = Date.now();
+			if (finished && Date.now() - finished > 30000) break;
+		}
+		throw new Error("saved, but no PDF came with it");
+	}
+	catch (e) {
+		keep = e instanceof NeedsPerson;
+		throw e;
+	}
+	finally {
+		if (keep) await browser.tabs.update(tab.id, { active: true }).catch(() => {});
+		else await browser.tabs.remove(tab.id).catch(() => {});
+	}
+}
+
+async function run() {
+	const batch = waiting().slice(0, Number(el("count").value));
+	running = true;
+	stopping = false;
+	let saved = 0;
+	let failed = 0;
+	let why = "";
+	for (let i = 0; i < batch.length && !stopping; i++) {
+		const paper = batch[i];
+		say(`Paper ${i + 1} of ${batch.length}`);
+		mark(paper, "", "Opening…");
+		try {
+			await fetchOne(paper);
+			saved++;
+			failed = 0;
+			delete tried[paper.key];
+			mark(paper, "saved", "PDF saved");
+		}
+		catch (e) {
+			mark(paper, "failed", e.message);
+			if (e instanceof NeedsPerson) {
+				why = `Stopped: ${e.message}. Finish it in the tab left open, then press Start.`;
+				break;
+			}
+			tried[paper.key] = Date.now();
+			if (++failed >= MAX_FAILED) {
+				why = `Stopped after ${failed} papers in a row failed.`;
+				break;
+			}
+		}
+		finally {
+			await browser.storage.local.set({ [TRIED]: tried });
+		}
+		for (let waited = 0; waited < PAUSE && i + 1 < batch.length && !stopping; waited += 500) await sleep(500);
+	}
+	running = false;
+	const left = render();
+	say(`${why || (stopping ? "Stopped." : "Done.")} ${saved} PDF${saved === 1 ? "" : "s"} saved, ${left} still to try.`);
+}
+
+async function start() {
+	[base, key, proxy] = await Promise.all([pref("prmaBase"), pref("prmaKey"), pref("proxyBase")]);
+	base = base.replace(/\/+$/, "");
+	if (!base || !key) {
+		say("Set your PRMA address and API key in the extension's settings first.");
+		return;
+	}
+	tried = (await browser.storage.local.get(TRIED))[TRIED] || {};
+	try { papers = await readLibrary(); }
+	catch (e) {
+		say(e.message);
+		return;
+	}
+	const left = render();
+	say(`${papers.length} papers with a DOI have no PDF, ${left} still to try.`);
+}
+
+el("start").addEventListener("click", run);
+el("stop").addEventListener("click", () => {
+	stopping = true;
+	say("Stopping after this paper…");
+	render();
+});
+el("filter").addEventListener("input", render);
+el("again").addEventListener("change", render);
+window.addEventListener("beforeunload", (event) => { if (running) event.preventDefault(); });
+start();

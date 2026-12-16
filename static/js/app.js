@@ -335,6 +335,7 @@ const App = {
       ResearchLog.init();
       ImportPage.init();
       ImportPapers.init( me );
+      MissingPdfs.init();
       AccountProxy.init( me );
       AccountMendeley.init( me );
       MendeleyImport.init( me );

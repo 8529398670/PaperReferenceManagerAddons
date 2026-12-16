@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Get missing PDFs - PRMA References</title>
+	<link rel="stylesheet" href="prma-missing.css">
+	<script src="browser-polyfill.js"></script>
+	<script src="prma-missing.js" defer></script>
+</head>
+<body>
+	<header><h1>Get missing PDFs</h1></header>
+	<main>
+		<p>Opens each paper that has no PDF in PRMA in a tab, one at a time, and saves it the way the PRMA button does. Keep this page open while it runs. If a site asks you to sign in or to prove you are human, it stops and leaves that tab open for you.</p>
+		<p class="controls">
+			<label>Find <input type="search" id="filter" placeholder="title, journal or DOI" autocomplete="off"></label>
+			<label>Papers <select id="count"><option>1</option><option>5</option><option selected>10</option><option>25</option></select></label>
+			<label><input type="checkbox" id="again"> Include papers that failed before</label>
+		</p>
+		<p>
+			<button id="start" disabled>Start</button>
+			<button id="stop" disabled>Stop</button>
+			<span id="status" role="status">Reading your library&hellip;</span>
+		</p>
+		<table>
+			<thead><tr><th>Paper</th><th>Journal</th><th>Result</th></tr></thead>
+			<tbody id="rows"></tbody>
+		</table>
+	</main>
+</body>
+</html>

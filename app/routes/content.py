@@ -209,7 +209,7 @@ class StatusReply(Reply):
     ))]
     openalex_enabled: bool
     openalex_key: Annotated[bool, Meta(description="Whether library.openalex_api_key is set.")]
-    library: Annotated[dict[str, Any], Meta(description="papers, with_text, no_pdf, text_pending.")]
+    library: Annotated[dict[str, Any], Meta(description="papers, with_text, no_pdf, no_pdf_doi (those of no_pdf that have a DOI), text_pending.")]
 
 
 @route(
@@ -226,6 +226,7 @@ def content_status(request: Request) -> StatusReply:
         "papers": len(papers),
         "with_text": sum(1 for p in papers if p.has_text),
         "no_pdf": sum(1 for p in papers if not p.record.get("pdfs")),
+        "no_pdf_doi": sum(1 for p in papers if p.record.get("doi") and not p.record.get("pdfs")),
         "text_pending": catalogue.status.text_pending,
     }
     return StatusReply(library=library, **status)

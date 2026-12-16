@@ -1,16 +1,16 @@
 // The Import screen (/import): everything that brings papers in, one pane per
 // way in, picked by pills that are real links (/import/pdf, /import/urls,
-// /import/zotero, /import/mendeley, /import/research-log). The path is the only state, so Back,
+// /import/zotero, /import/mendeley, /import/research-log, /import/missing-pdfs). The path is the only state, so Back,
 // reload and a pasted link open the same pane; /import alone is the PDFs pane.
 //
 // The panes' own code lives elsewhere: the Zotero and Mendeley panes in library_transfer.js,
-// the Research log pane in research_log.js. This file only shows the pane the
+// the Research log pane in research_log.js, the Missing PDFs pane in missing_pdfs.js. This file only shows the pane the
 // path names, and says so: ImportPage.pane is the open pane's name, and a
 // "import-pane" event ({detail: {pane}}) is sent on window whenever it
 // changes, and on every visit to the screen (detail.entered is true then); on leaving
 // the screen it says pane "".
 const ImportPage = {
-  panes: [ "pdf" , "urls" , "zotero" , "mendeley" , "research-log" ],
+  panes: [ "pdf" , "urls" , "zotero" , "mendeley" , "research-log" , "missing-pdfs" ],
   fallback: "pdf",
   pane: "",
 

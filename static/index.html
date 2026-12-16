@@ -579,7 +579,7 @@
 
         <!-- Everything that brings papers in: PDFs, URLs, a Zotero or Mendeley export, a research log.
              static/js/import_page.js; the Zotero and Mendeley panes are static/js/library_transfer.js,
-             the Research log pane static/js/research_log.js. -->
+             the Research log pane static/js/research_log.js, the Missing PDFs pane static/js/missing_pdfs.js. -->
         <section class="view" data-view="import" data-path="/import" data-subpaths="/import" id="import-panel" hidden>
           <h2 class="view-title visually-hidden" data-i18n="import_page.heading"></h2>
           <p class="small text-body-secondary" data-i18n="import_page.help"></p>
@@ -589,6 +589,7 @@
             <li class="nav-item"><a class="nav-link" href="/import/zotero" data-import-pill="zotero" data-i18n="import_page.pill_zotero"></a></li>
             <li class="nav-item"><a class="nav-link" href="/import/mendeley" data-import-pill="mendeley" data-i18n="import_page.pill_mendeley"></a></li>
             <li class="nav-item"><a class="nav-link" href="/import/research-log" data-import-pill="research-log" data-i18n="import_page.pill_research_log"></a></li>
+            <li class="nav-item"><a class="nav-link" href="/import/missing-pdfs" data-import-pill="missing-pdfs" data-i18n="import_page.pill_missing_pdfs"></a></li>
           </ul>
           <!-- PDFs and URLs: static/js/import_papers.js (app/routes/imports.py). -->
           <div id="import-target-off" class="alert alert-warning small" role="status" hidden></div>
@@ -686,6 +687,22 @@
             </div>
             <div id="import-results"></div>
           </section>
+          <!-- Missing PDFs: static/js/missing_pdfs.js; the work is the browser extension's. -->
+          <div id="import-missing-pdfs-pane" data-import-pane="missing-pdfs" hidden>
+            <div class="card" data-write>
+              <div class="card-body">
+                <p id="missing-pdfs-count" class="mb-2" role="status"></p>
+                <p class="small text-body-secondary mb-0" data-i18n="missing_pdfs.help"></p>
+                <p id="missing-pdfs-get" class="small mt-2 mb-0">
+                  <span data-i18n="missing_pdfs.need_extension"></span>
+                  <a href="https://github.com/8529398670/PaperReferenceManagerAddons/releases/latest" target="_blank" rel="noopener noreferrer" data-i18n="missing_pdfs.get_extension"></a>
+                </p>
+              </div>
+              <div class="card-footer">
+                <button id="missing-pdfs-go" type="button" class="btn btn-primary" disabled><i class="bi bi-cloud-download" aria-hidden="true"></i> <span data-i18n="missing_pdfs.go"></span></button>
+              </div>
+            </div>
+          </div>
           <div id="import-research-log-pane" data-import-pane="research-log" hidden>
               <form id="log-form" class="card">
                 <div class="card-body">
@@ -3144,6 +3161,7 @@
   <script src="/js/library_transfer.js"></script>
   <script src="/js/import_page.js"></script>
   <script src="/js/import_papers.js"></script>
+  <script src="/js/missing_pdfs.js"></script>
   <script src="/js/account_proxy.js"></script>
   <script src="/js/account_mendeley.js"></script>
   <script src="/js/mendeley_import.js"></script>

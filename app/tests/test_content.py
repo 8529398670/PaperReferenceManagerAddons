@@ -312,6 +312,7 @@ if RoutesTestCase is not None:
             status = self.client.get("/api/content/status", headers=headers)
             self.assertEqual(status.status_code, 200, status.text)
             self.assertIn("openalex", status.json()["stages"])
+            self.assertLessEqual(status.json()["library"]["no_pdf_doi"], status.json()["library"]["no_pdf"])
             missing = self.client.get("/api/missing?sort=year:desc,conn:desc", headers=headers)
             self.assertEqual(missing.status_code, 200, missing.text)
             self.assertEqual(missing.json()["counts"], {"all": 0, "refs": 0, "citing": 0})

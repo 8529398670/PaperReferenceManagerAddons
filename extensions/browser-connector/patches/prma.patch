@@ -881,10 +881,10 @@ index 85c0a6e..2a596b9 100644
  		clearCredentials: false,
  		getUserInfo: true,
 diff --git a/src/common/preferences/preferences.html b/src/common/preferences/preferences.html
-index 1bbdb9d..ff4cd92 100644
+index 1bbdb9d..10ab6da 100644
 --- a/src/common/preferences/preferences.html
 +++ b/src/common/preferences/preferences.html
-@@ -39,26 +39,26 @@
+@@ -39,26 +39,27 @@
  		</div>
  		<div id="content-general" class="content">
  			<div class="group">
@@ -896,6 +896,7 @@ index 1bbdb9d..ff4cd92 100644
 +					<p><label style="display:block">PRMA address<br><input type="url" id="prma-url" size="45" placeholder="https://prma.example.org" autocomplete="off" spellcheck="false"></label></p>
 +					<p><label style="display:block">API key (PRMA: Account &rarr; API keys)<br><input type="password" id="prma-key" size="45" autocomplete="off" spellcheck="false"></label></p>
 +					<p><input type="button" id="prma-test" value="Test connection"> <span id="prma-status"></span></p>
++					<p><a href="../prma-missing.html" target="_blank">Get missing PDFs</a>: fetch the PDFs your library lacks, with this browser</p>
 +					<p>
 +						<label><input type="checkbox" data-pref="downloadAssociatedFiles"/>&nbsp;<span data-l10n-id="preferences_onlineLibrary_downloadAssociatedFiles">Automatically download associated PDFs and other files when saving items</span></label>
 +						<label><input type="checkbox" data-pref="automaticSnapshots"/>&nbsp;<span data-l10n-id="preferences_onlineLibrary_automaticSnapshots">Automatically take snapshots when saving items</span></label>
@@ -929,7 +930,7 @@ index 1bbdb9d..ff4cd92 100644
  				</div>
  			</div>
  			<div class="group" style="display: none" id="intercept-and-import">
-@@ -71,7 +71,7 @@
+@@ -71,7 +72,7 @@
  		<div id="content-proxies" class="content"></div>
  		<div id="content-advanced" class="content">
  			<div class="group">
@@ -938,7 +939,7 @@ index 1bbdb9d..ff4cd92 100644
  				<div class="group-content">
  					<div id="advanced-no-errors">
  						<span data-l10n-id="preferences_reportErrors_none">No errors have been logged.</span>
-@@ -80,7 +80,7 @@
+@@ -80,7 +81,7 @@
  						<p data-l10n-id="preferences_reportErrors_subtitle" data-l10n-client-name>The following errors have occurred since the Zotero Connector was started:</p>
  						<p><textarea id="advanced-textarea-errors" style="width:100%; height:10em;" readonly="true"></textarea></p>
  					</div>
@@ -947,7 +948,7 @@ index 1bbdb9d..ff4cd92 100644
  				</div>
  			</div>
  			<div class="group">
-@@ -97,7 +97,7 @@
+@@ -97,7 +98,7 @@
  					<p>
  						<input type="button" id="advanced-button-view-output" value="View Output" data-l10n-id="preferences_debugOutput_view"/>
  						<input type="button" id="advanced-button-clear-output" value="Clear Output" data-l10n-id="preferences_debugOutput_clear"/>
@@ -956,7 +957,7 @@ index 1bbdb9d..ff4cd92 100644
  					</p>
  					<p><textarea id="advanced-textarea-debug" style="width:100%; height:10em; display:none" readonly="true"></textarea></p>
  				</div>
-@@ -105,7 +105,7 @@
+@@ -105,7 +106,7 @@
  			<div class="group">
  				<div class="group-title" data-l10n-id="preferences_translators">Translators</div>
  				<div class="group-content">
@@ -965,7 +966,7 @@ index 1bbdb9d..ff4cd92 100644
  					<p>
  						<input type="button" id="advanced-button-reset-translators" value="Reset Translators" data-l10n-id="preferences_translators_reset"/>
  						<!--BEGIN DEBUG-->
-@@ -114,7 +114,7 @@
+@@ -114,7 +115,7 @@
  					</p>
  				</div>
  			</div>
@@ -1157,10 +1158,20 @@ index 8855329..6a69214 100644
  
  		return (
 diff --git a/src/common/zotero.js b/src/common/zotero.js
-index 30fea4a..eab03f7 100644
+index 30fea4a..5f5990a 100644
 --- a/src/common/zotero.js
 +++ b/src/common/zotero.js
-@@ -344,10 +344,17 @@ Zotero.Prefs = new function() {
+@@ -148,7 +148,8 @@ var Zotero = global.Zotero = new function() {
+ 					Zotero.logError(e);
+ 					return;
+ 				}
+-				await Zotero.API.clearCredentials();
++				// Upstream signs out of zotero.org here. The PRMA key stays: it may have
++				// been entered while the translators were still downloading.
+ 				Zotero.Prefs.set('migration.resetTranslators', true);
+ 			}
+ 		}
+@@ -344,10 +345,17 @@ Zotero.Prefs = new function() {
  		"interceptKnownFileTypes": true,
  		"allowedCSLExtensionHosts": ["^https://raw\\.githubusercontent\\.com/", "^https://gitee\\.com/.+/raw/"],
  		"allowedInterceptHosts": [],
@@ -1181,7 +1192,7 @@ index 30fea4a..eab03f7 100644
  		"singleFileConfig": {},
  		"translatorMetadata": [],
  		
-@@ -359,7 +366,7 @@ Zotero.Prefs = new function() {
+@@ -359,7 +367,7 @@ Zotero.Prefs = new function() {
  		"proxies.proxies": [],
  		"proxies.loopPreventionTimestamp": 0,
  		
@@ -1190,7 +1201,7 @@ index 30fea4a..eab03f7 100644
  		"integration.googleDocs.useV2API": false,
  		
  		"shortcuts.cite": {ctrlKey: true, altKey: true, key: 'c'}
-@@ -383,7 +390,7 @@ Zotero.Prefs = new function() {
+@@ -383,7 +391,7 @@ Zotero.Prefs = new function() {
  		} catch (e) {
  			if (DEFAULTS.hasOwnProperty(pref)) {
  				if (Zotero.isInject) {

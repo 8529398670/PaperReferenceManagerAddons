@@ -32,6 +32,16 @@ Which library it goes to is decided by PRMA, the same way as for the Zotero plug
 - your own ZoteroWebDAV library, if you connected one on PRMA's **Account** screen;
 - otherwise the server's library, which needs `library.source: remote` and an **admin** key.
 
+## Get missing PDFs
+
+Some publishers (ScienceDirect, for one) give their PDFs only to a person's own browser, so PRMA's server cannot fetch them. Press **Get missing PDFs** on PRMA's Import screen, or right-click the toolbar button and pick it there. The page that opens lists the papers in your library that have a DOI but no PDF. Choose how many to do and press **Start**.
+
+It opens each paper in a background tab, through your **Library proxy** if one is set, and saves it as the toolbar button would: PRMA puts the PDF under the paper it already has. It does one paper at a time with a 20-second pause, at most 25 per run, and only while the page stays open. ScienceDirect may show a small window while its PDF is prepared; it closes by itself.
+
+It never answers a sign-in or a browser check. On either it stops and leaves that tab open for you. It also stops after three failures in a row. Papers that failed are skipped next time unless you tick **Include papers that failed before**.
+
+The code is in `missing/`. PRMA's button only asks the extension to open the page (`prma-missing-bridge.js`), and only the PRMA address in the extension's settings may ask.
+
 ## Right-click menu
 
 Right-click a page, a link, or selected text. These items are in the menu (Chrome groups all of an extension's items under its name):
@@ -104,6 +114,7 @@ All of it is in `patches/prma.patch`:
 - The manifests and English strings say PRMA References, with its own Firefox id. The Google Docs integration is removed (PRMA has its own Google Docs add-on).
 - `zotero_config.js` sets `CLIENT_NAME` to `PRMA`, so the toolbar tooltip, context menu and save window say "Save to PRMA" and "Saving to PRMA". Messages about desktop Zotero, zotero.org and Zotero's forums are reworded for PRMA, and the save window's error messages no longer link to zotero.org.
 - Nothing is sent to zotero.org: reporting broken translators is off by default and hidden, and the settings page no longer offers to submit error reports or debug output. Translators still come from `repo.zotero.org`.
+- `zotero.js` no longer signs out during upstream's one-time translator reset: it erased a PRMA key entered before a new Chrome install had finished downloading translators.
 
 ### Moving to a newer Zotero Connector
 

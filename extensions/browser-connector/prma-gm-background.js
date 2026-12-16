@@ -93,6 +93,8 @@
     { id: "prma-menu-doi" , title: "Copy DOI" , op: "doi" } ,
     { id: "prma-menu-cite" , title: "Copy cite" , op: "cite" } ,
     { id: "prma-menu-ref" , title: "Copy ref" , op: "ref" } ,
+    // On the toolbar button's own menu; prma-missing-background.js opens it.
+    { id: "prma-menu-missing" , title: "Get missing PDFs" , contexts: [ browser.runtime.getManifest().manifest_version === 3 ? "action" : "browser_action" ] } ,
   ];
   const OPS = {};
   for ( const item of MENU ) if ( item.op ) OPS[ item.id ] = item.op;
@@ -101,7 +103,7 @@
 
   function makeMenus () {
     for ( const item of MENU ) {
-      const props = { id: item.id , title: item.title , contexts: [ "page" , "link" , "selection" ] };
+      const props = { id: item.id , title: item.title , contexts: item.contexts || [ "page" , "link" , "selection" ] };
       try { menus.create( props , () => void extApi.runtime.lastError ); } catch ( e ) {}
     }
   }

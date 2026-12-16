@@ -135,19 +135,22 @@ for dir in build/manifestv3 build/firefox; do
   cp "$root/extensions/browser-connector/prma-gm-shim.js" "$dir/prma-gm-shim.js"
   cp "$root/extensions/userscripts/doi-button.user.js" "$dir/prma-doi-button.js"
   cp "$root/extensions/browser-connector/prma-gm-background.js" "$dir/prma-gm-background.js"
-  jq '.content_scripts += [{ "matches": ["http://*/*", "https://*/*"], "js": ["prma-gm-shim.js", "prma-doi-button.js"], "run_at": "document_idle", "all_frames": false }]' \
+  jq '.content_scripts += [{ "matches": ["http://*/*", "https://*/*"], "js": ["prma-gm-shim.js", "prma-doi-button.js", "prma-missing-bridge.js"], "run_at": "document_idle", "all_frames": false }]' \
     "$dir/manifest.json" > "$dir/manifest.json.new"
   mv "$dir/manifest.json.new" "$dir/manifest.json"
+  # The Get missing PDFs page, its background half, and the bridge PRMA's
+  # Import screen opens it through.
+  cp "$root"/extensions/browser-connector/missing/* "$dir/"
   if jq -e '.background.service_worker' "$dir/manifest.json" >/dev/null; then
     # Chrome (MV3): the service worker imports its scripts from a list.
-    perl -0pi -e 's/("background\.js")(\s*\];)/$1,\n\t\t"prma-gm-background.js"$2/' "$dir/background-worker.js"
+    perl -0pi -e 's/("background\.js")(\s*\];)/$1,\n\t\t"prma-gm-background.js",\n\t\t"prma-missing-background.js"$2/' "$dir/background-worker.js"
     grep -q '"prma-gm-background.js"' "$dir/background-worker.js" \
       || { echo "could not add prma-gm-background.js to $dir/background-worker.js" >&2; exit 1; }
   else
     # Firefox (MV2): background scripts are listed in the manifest. The
     # update_url makes installed copies update themselves from the latest
     # GitHub release's updates.json (written by --sign below).
-    jq --arg u "$updates_url" '.background.scripts += ["prma-gm-background.js"] | .browser_specific_settings.gecko.update_url = $u' \
+    jq --arg u "$updates_url" '.background.scripts += ["prma-gm-background.js", "prma-missing-background.js"] | .browser_specific_settings.gecko.update_url = $u' \
       "$dir/manifest.json" > "$dir/manifest.json.new"
     mv "$dir/manifest.json.new" "$dir/manifest.json"
     # Clean-ups for AMO's validator, Firefox (MV2) only:
