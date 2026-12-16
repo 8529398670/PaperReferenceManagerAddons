@@ -196,6 +196,7 @@ def live_config( boot: Config , boot_file: config.File , file: config.File ) -> 
             openalex_enabled=file.library.openalex_enabled,
             openalex_api_key=file.library.openalex_api_key,
             ieee_api_key=file.library.ieee_api_key,
+            elsevier_api_key=file.library.elsevier_api_key,
             browser_pdf=file.library.browser_pdf,
             browser_pdf_channel=file.library.browser_pdf_channel,
             browser_pdf_headless=file.library.browser_pdf_headless,

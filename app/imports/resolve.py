@@ -242,7 +242,8 @@ class Importer:
     browser: browser_fetch.BrowserFetcher | None = None
     # IEEE Xplore's metadata API, asked before fetching an IEEE DOI: it gives
     # the article's Xplore number and whether it is open access
-    # (app/imports/ieee.py). None, or no key, skips the lookup.
+    # (app/imports/ieee.py). None, or no key, leaves only the number, read
+    # from where the DOI points.
     ieee: ieee.Client | None = None
 
     @property
@@ -344,24 +345,31 @@ class Importer:
         return (inner.body if inner.status < 400 and inner.is_pdf else None), False
 
     def _ieee(self, doi: str) -> ieee.Article | None:
-        """The Xplore record for an IEEE DOI, when there is a key to ask with.
-        A lookup that fails is a note, never the end of the import: the
-        browser fallback still runs exactly as it would without a key."""
-        if not doi or self.ieee is None or not self.ieee.usable or not ieee.is_ieee(doi):
+        """The Xplore article for an IEEE DOI: its record from the metadata
+        API when there is a key that works, otherwise just its number, from
+        where the DOI points. A lookup that fails is a note, never the end of
+        the import."""
+        if not doi or not ieee.is_ieee(doi):
             return None
+        if self.ieee is not None and self.ieee.usable:
+            try:
+                return self.ieee.by_doi(doi)
+            except ieee.NotFound:
+                pass
+            except ieee.Unavailable as error:
+                self._note(str(error))
         try:
-            return self.ieee.by_doi(doi)
-        except ieee.NotFound:
-            return None
-        except ieee.Unavailable as error:
+            page = self.fetcher.get(ieee.handle_url(doi), accept="application/json")
+        except FetchError as error:
             self._note(str(error))
             return None
+        return ieee.article_from_handle(page.body, doi) if page.status == 200 else None
 
     def _find_pdf(self, *, arxiv: str, oa_pdf: str, page_url: str, doi: str) -> tuple[bytes | None, str, bool]:
         """-> (pdf, where it came from, the proxy asked for a sign-in)."""
         login = False
         candidates: list[tuple[str, bool, str]] = []
-        # IEEE Xplore, when there is a key for it. Xplore's article page refuses
+        # IEEE Xplore, for an IEEE DOI. Xplore's article page refuses
         # this fetcher, but its stamped-PDF endpoint answers it, so the article
         # number alone is enough to fetch the paper with no browser at all:
         # straight from Xplore when it is open access, through the proxy when it

@@ -13,8 +13,11 @@ questions that decide how the fetch should go, in one cheap request:
 
 So with a key the order becomes: ask IEEE, take an open-access PDF directly,
 and otherwise hand the browser the address it would have had to find for
-itself. Without a key, or when the lookup fails, nothing changes: the browser
-fallback works exactly as it did (app/imports/resolve.py:_find_pdf).
+itself. Without a key, or when the lookup fails, the article number is read from
+the DOI's own registration instead (handle_url, article_from_handle): doi.org
+says which Xplore page a DOI points at, and that address holds the number. It
+does not say whether the paper is open access, so it is treated as a
+subscription one (app/imports/resolve.py:_find_pdf).
 
 The key is library.ieee_api_key. IEEE issues one only after reviewing the
 account, so a newly registered key answers 403 with "Developer Inactive" until
@@ -25,6 +28,7 @@ No third-party HTTP library: urllib is enough for a GET of JSON.
 from __future__ import annotations
 
 import json
+import re
 import socket
 import time
 import urllib.error
@@ -47,6 +51,10 @@ PREFIXES = ("10.1109/", "10.23919/")
 # fields). "Locked" is the subscription case; "Plagarized" is withdrawn.
 FREE_ACCESS = ("open access", "ephemera")
 
+# The article number in an Xplore address: /document/N/ and the older
+# /xpl/articleDetails.jsp?arnumber=N.
+ARTICLE_RE = re.compile(r"/document/(\d+)|[?&]arnumber=(\d+)", re.IGNORECASE)
+
 # What 403 says while IEEE has not activated a registered key yet.
 INACTIVE = "developer inactive"
 
@@ -62,6 +70,35 @@ class Unavailable(Exception):
 def is_ieee(doi: str) -> bool:
     """Whether this DOI is one Xplore would know."""
     return str(doi or "").lower().startswith(PREFIXES)
+
+
+def handle_url(doi: str) -> str:
+    """Where doi.org says, as JSON, which address a DOI points at."""
+    return "https://doi.org/api/handles/" + urllib.parse.quote(_text(doi), safe="/") + "?type=URL"
+
+
+def article_number_in(url: str) -> str:
+    """The article number in an Xplore address, or "" for any other address."""
+    parts = urllib.parse.urlparse(url)
+    if (parts.hostname or "").lower() != "ieeexplore.ieee.org":
+        return ""
+    found = ARTICLE_RE.search(url)
+    return (found.group(1) or found.group(2)) if found else ""
+
+
+def article_from_handle(body: bytes, doi: str) -> Article | None:
+    """The article a handle_url reply points at, knowing only its number, or
+    None when the reply names no Xplore page."""
+    try:
+        values = json.loads(body)["values"]
+        addresses = [_text(entry["data"]["value"]) for entry in values if entry.get("type") == "URL"]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+    for address in addresses:
+        number = article_number_in(address)
+        if number:
+            return Article(article_number=number, doi=doi)
+    return None
 
 
 def document_url(article_number: str) -> str:

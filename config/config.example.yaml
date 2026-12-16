@@ -345,8 +345,8 @@ library:
   #   pip install -r requirements-browser.txt && playwright install-deps
   # A headless Chrome is refused on sight (its User-Agent says so), so on a
   # server run the app under Xvfb: xvfb-run -a scripts/run.sh
-  # With ieee_api_key set below, an IEEE paper usually needs no browser at
-  # all; ScienceDirect refuses an automated browser either way. [live]
+  # An IEEE paper usually needs no browser at all (see ieee_api_key below);
+  # ScienceDirect refuses an automated browser either way. [live]
   browser_pdf: false
   # Which Chrome to drive: a Playwright channel ("chrome", "msedge", "chrome-beta").
   # [live]
@@ -370,10 +370,13 @@ library:
   # until they activate it). With a key, an IEEE DOI is looked up first: the
   # reply gives the article's Xplore number and whether it is open access, so
   # an open-access PDF is fetched straight from Xplore and a subscription one
-  # goes to the real browser already knowing its stamped-PDF address. The API
-  # itself never returns the PDF, so browser_pdf above is still what fetches
-  # a subscription paper. Empty skips the lookup. [live]
+  # through the library proxy. Empty, or while the key is refused, the number
+  # is read from doi.org instead, and the paper is fetched as a subscription
+  # one. [live]
   ieee_api_key: ""
+  # Your Elsevier API key (dev.elsevier.com), for ScienceDirect papers, whose
+  # pages refuse an automated browser. Not used by imports yet. [live]
+  elsevier_api_key: ""
 
 # Keys for enriching each paper's code and dataset links with what the hosts
 # say about them (repository descriptions, stars, file lists). Empty asks

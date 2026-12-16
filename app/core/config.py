@@ -198,6 +198,7 @@ class LibrarySection:
     openalex_enabled: bool
     openalex_api_key: str
     ieee_api_key: str
+    elsevier_api_key: str
     source: str
     remote_url: str
     remote_key: str
@@ -408,6 +409,9 @@ class LibraryConfig:
     # never returns the PDF itself, so browser_pdf still fetches a
     # subscription paper -- the lookup just tells it where to go.
     ieee_api_key: str = ""
+    # An Elsevier API key (dev.elsevier.com), for ScienceDirect's Article
+    # Retrieval API: ScienceDirect's own pages refuse an automated browser.
+    elsevier_api_key: str = ""
     # Where the library comes from: "none" (no server library: each user
     # connects their own ZoteroWebDAV server), "local" reads zotero_dir,
     # "remote" a ZoteroWebDAV server (app/library/remote.py), "native" keeps
@@ -1070,6 +1074,7 @@ def validate(file: File) -> list[str]:
     )
     check(len(library.openalex_api_key) <= 200 and "\n" not in library.openalex_api_key, "library.openalex_api_key is not a key")
     check(len(library.ieee_api_key) <= 200 and "\n" not in library.ieee_api_key, "library.ieee_api_key is not a key")
+    check(len(library.elsevier_api_key) <= 200 and "\n" not in library.elsevier_api_key, "library.elsevier_api_key is not a key")
     check(file.llm.provider in ("", "claude", "openai", "gemini"), "llm.provider must be empty, claude, openai or gemini")
     for name in ("anthropic_api_key", "openai_api_key", "gemini_api_key", "model"):
         value = getattr(file.llm, name)
@@ -1384,6 +1389,7 @@ def library_config(file: File, paths: "Paths") -> LibraryConfig:
         openalex_enabled=file.library.openalex_enabled,
         openalex_api_key=file.library.openalex_api_key,
         ieee_api_key=file.library.ieee_api_key,
+        elsevier_api_key=file.library.elsevier_api_key,
         source=file.library.source,
         remote_url=file.library.remote_url.rstrip("/"),
         remote_key=file.library.remote_key,

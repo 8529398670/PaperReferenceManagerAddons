@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from app.imports import browser_fetch, fetch, ieee, resolve
-from app.tests.test_imports import PDF, SUFFIX, Web, pdf_response
+from app.tests.test_imports import PDF, SUFFIX, Response, Web, pdf_response
 
 DOI = "10.1109/ACCESS.2023.3262138"
 ARNUMBER = "10081336"
@@ -57,6 +57,13 @@ def client(replies: list[tuple[int, bytes]], key: str = "k") -> tuple[ieee.Clien
 
 def found(articles: list[dict[str, Any]]) -> tuple[int, bytes]:
     return 200, json.dumps({"total_records": len(articles), "articles": articles}).encode()
+
+
+def handle(address: str = f"https://ieeexplore.ieee.org/document/{ARNUMBER}/") -> Response:
+    """doi.org's answer about where a DOI points."""
+    return Response(200, json.dumps({"responseCode": 1, "values": [
+        {"index": 1, "type": "URL", "data": {"format": "string", "value": address}}]}).encode(),
+        {"Content-Type": "application/json"})
 
 
 class ClientTest(unittest.TestCase):
@@ -248,9 +255,34 @@ class RoutingTest(unittest.TestCase):
         importer._find_pdf(arxiv="", oa_pdf="", page_url="", doi="10.1016/j.x.2023.1")
         self.assertEqual(asked, [], "only IEEE's own DOIs go to IEEE")
 
-    def test_no_key_changes_nothing(self) -> None:
-        importer = self.importer(Web({}), [])
-        self.assertIsNone(importer._ieee(DOI))
+    def test_no_key_reads_the_number_from_where_the_doi_points(self) -> None:
+        web = Web({ieee.handle_url(DOI): handle(), STAMPED: pdf_response()})
+        importer = self.importer(web, [])
+        pdf, via, _ = importer._find_pdf(arxiv="", oa_pdf="", page_url="", doi=DOI)
+        self.assertEqual(pdf, PDF)
+        self.assertEqual(via, "IEEE")
+        self.assertEqual([url for url, _ in web.asked], [ieee.handle_url(DOI), STAMPED])
+
+    def test_an_unactivated_key_falls_back_to_the_doi_through_the_proxy(self) -> None:
+        proxied = f"https://ieeexplore-ieee-org.{SUFFIX}/stampPDF/getPDF.jsp?tp=&arnumber={ARNUMBER}"
+        web = Web({ieee.handle_url(DOI): handle(), proxied: pdf_response()})
+        importer = self.importer(web, [(403, b"<h1>Developer Inactive</h1>")], cookie="ezproxy=a")
+        pdf, via, _ = importer._find_pdf(arxiv="", oa_pdf="", page_url="", doi=DOI)
+        self.assertEqual(pdf, PDF)
+        self.assertEqual(via, "IEEE (proxy)")
+        self.assertEqual(web.asked[0], (ieee.handle_url(DOI), ""), "the library session is not for doi.org")
+
+    def test_a_doi_that_points_elsewhere_gives_no_article(self) -> None:
+        for reply in (handle("https://example.org/document/5/"), Response(200, b"not json"),
+                      Response(200, b"[]"), Response(200, b'{"values": [null]}'), Response(404, b"")):
+            importer = self.importer(Web({ieee.handle_url(DOI): reply}), [])
+            self.assertIsNone(importer._ieee(DOI))
+
+    def test_the_number_is_read_from_both_address_forms(self) -> None:
+        self.assertEqual(ieee.article_number_in("http://ieeexplore.ieee.org/document/7780459/"), "7780459")
+        self.assertEqual(ieee.article_number_in(
+            "http://ieeexplore.ieee.org/xpl/articleDetails.jsp?arnumber=123"), "123")
+        self.assertEqual(ieee.article_number_in("https://ieeexplore.ieee.org/"), "")
 
 
 if __name__ == "__main__":
