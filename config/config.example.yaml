@@ -345,8 +345,14 @@ library:
   #   pip install -r requirements-browser.txt && playwright install-deps
   # A headless Chrome is refused on sight (its User-Agent says so), so on a
   # server run the app under Xvfb: xvfb-run -a scripts/run.sh
+  # With ieee_api_key set below, an IEEE paper usually needs no browser at
+  # all; ScienceDirect refuses an automated browser either way. [live]
   browser_pdf: false
+  # Which Chrome to drive: a Playwright channel ("chrome", "msedge", "chrome-beta").
+  # [live]
   browser_pdf_channel: "chrome"
+  # Run it headless. Publishers refuse a headless Chrome on sight, so leave
+  # this off and use Xvfb instead; it is here for trying things out. [live]
   browser_pdf_headless: false
   # The citation style lists use unless a list picks its own: a .csl file
   # name in config/citation-styles/ without the extension. Empty, or a style
@@ -359,6 +365,15 @@ library:
   # Your OpenAlex API key (free at openalex.org). Empty asks without one, at
   # OpenAlex's much lower anonymous limit. [live]
   openalex_api_key: ""
+  # Your IEEE Xplore API key (developer.ieee.org; IEEE issues it after
+  # reviewing the account, so a fresh key answers 403 "Developer Inactive"
+  # until they activate it). With a key, an IEEE DOI is looked up first: the
+  # reply gives the article's Xplore number and whether it is open access, so
+  # an open-access PDF is fetched straight from Xplore and a subscription one
+  # goes to the real browser already knowing its stamped-PDF address. The API
+  # itself never returns the PDF, so browser_pdf above is still what fetches
+  # a subscription paper. Empty skips the lookup. [live]
+  ieee_api_key: ""
 
 # Keys for enriching each paper's code and dataset links with what the hosts
 # say about them (repository descriptions, stars, file lists). Empty asks

@@ -19,7 +19,7 @@ from app.apidocs import QUERY, Reply, route
 from app.apidocs import Request as RequestType
 from app.content import openalex
 from app.core.security import actor_from
-from app.imports import browser_fetch, jobs, resolve
+from app.imports import browser_fetch, ieee, jobs, resolve
 from app.imports.fetch import Fetcher
 from app.library import ingest
 from app.models import users
@@ -141,8 +141,12 @@ def importer_factory(request: Request, target: ingest.Target | None = None, matc
             browser = browser_fetch.BrowserFetcher(
                 cookie=found.cookie, suffix=found.suffix,
                 channel=library.browser_pdf_channel, headless=library.browser_pdf_headless)
+        # IEEE Xplore's metadata API, when a key is set: it decides how an
+        # IEEE paper is fetched (app/imports/ieee.py), and needs no proxy of
+        # its own, so it is made whether or not there is a proxy session.
+        xplore = ieee.Client(library.ieee_api_key) if library.ieee_api_key else None
         return resolve.Importer(Fetcher(cookie=found.cookie, suffix=found.suffix), target, match, client, scratch,
-                                browser=browser)
+                                browser=browser, ieee=xplore)
 
     return make
 
@@ -155,7 +159,7 @@ class ImportRow(Reply, kw_only=True):
     title: str
     doi: str
     key: Annotated[str, Meta(description="The library paper's key: the one added, or the one already there.")]
-    via: Annotated[str, Meta(description='Where the PDF came from: "arXiv", "open access", "proxy", "publisher" or "upload". Empty when none.')]
+    via: Annotated[str, Meta(description='Where the PDF came from: "IEEE", "IEEE (proxy)", "arXiv", "open access", "proxy", "publisher", "browser (...)" or "upload". Empty when none.')]
     state: Annotated[str, Meta(description='"queued", "working", "added" (with its PDF), "metadata" (stored, no PDF found), "exists" (already in the library), "login" (the PDF is behind your proxy\'s sign-in: not stored), "failed" or "cancelled".')]
     message: str
 

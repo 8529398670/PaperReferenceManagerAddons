@@ -1,5 +1,13 @@
 # A real browser for fetching the PDFs publishers refuse the plain fetcher
 # (app/imports/browser_fetch.py; library.browser_pdf turns it on). Kept out of
-# requirements.txt because it downloads a browser and the app runs fine
-# without it; install with: playwright install-deps && playwright install chrome
-playwright==1.49.1
+# requirements.txt because the app runs fine without it.
+#
+#   pip install -r requirements-browser.txt
+#
+# It drives the Chrome already on the machine (channel "chrome"), so there is
+# no browser to download on a desktop that has one. On a server:
+#   playwright install-deps && playwright install chrome
+#
+# 1.49.1 cannot be installed on this project's Python 3.14: it pins
+# greenlet 3.1.1, which has no wheel for 3.14 and fails to build. 1.66 does.
+playwright>=1.66.0

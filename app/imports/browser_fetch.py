@@ -18,8 +18,14 @@ publishers answer the page but refuse a background request for the same URL.
 What it deliberately does not do: get around a browser check. There are no
 stealth patches, navigator.webdriver stays as the browser reports it, and a
 CAPTCHA or sign-in is reported, never answered. A publisher that refuses an
-automated browser (Elsevier refuses its PDF endpoint this way) comes back as
-refused, for the person to save from their own browser with the connector.
+automated browser comes back as refused, for the person to save from their own
+browser with the connector.
+
+ScienceDirect is that case today: its article page answers an automated Chrome
+with Cloudflare's "Just a moment..." and does not let go of it -- checked, it
+is still the interstitial after 25 seconds -- so no PDF link is ever on the
+page to read. That is reported as refused and left there. IEEE Xplore, by
+contrast, loads normally and hands over its stamped PDF.
 
 Needs Playwright and a Chrome to drive:
 
