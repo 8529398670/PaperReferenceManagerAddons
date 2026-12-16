@@ -38,9 +38,13 @@ const Pane = {
     select.value = Prma.docStyle();
   },
 
-  // What is saved on this computer, so reopening the pane shows it.
+  // What is saved on this computer, so reopening the pane shows it. With no
+  // key yet, the welcome stands in for the parts that need a connection.
   showSaved() {
     const key = Prma.apiKey();
+    document.getElementById( "welcome" ).hidden = Boolean( key );
+    document.getElementById( "style-section" ).hidden = !key;
+    document.getElementById( "document-section" ).hidden = !key;
     document.getElementById( "server" ).value = Prma.server();
     document.getElementById( "key" ).value = key ? "••••••••" : "";
     if ( key ) Pane.status( "key-status" , Prma.t( "word.pane.saved_state" , { server: Prma.server() , tail: key.slice( -4 ) } ) , true );
@@ -127,6 +131,7 @@ const Pane = {
       }
     } );
     if ( !Prma.supported() ) {
+      document.getElementById( "style-section" ).hidden = false;
       Pane.status( "style-status" , Prma.oldHostText() , false );
       return;
     }

@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 from app.content import openalex
 from app.core import db
-from app.imports import fetch, jobs, pdfmeta, proxy, resolve
+from app.imports import fetch, jobs, keepalive, pdfmeta, proxy, resolve
 from app.library import ingest, native
 from app.models import user_proxy, users
 
@@ -172,6 +172,14 @@ class FetchTest(unittest.TestCase):
         self.assertFalse(fetch.Page("https://x.example/", 403, "text/html", b"<html>Forbidden</html>").bot_check)
         self.assertFalse(fetch.Page("https://x.example/", 200, "text/html", challenge).bot_check)
 
+    def test_bot_check_named_in_a_header(self) -> None:
+        # IEEE Xplore's: a 202 with an empty page.
+        web = Web({"https://ieee.example/1": Response(202, b"", {"Content-Type": "text/html", "x-amzn-waf-action": "challenge"}),
+                   "https://plain.example/1": Response(202, b"", {"Content-Type": "text/html"})})
+        fetcher = fetch.Fetcher(host_ok=lambda url: True, open=web.open)
+        self.assertTrue(fetcher.get("https://ieee.example/1").bot_check)
+        self.assertFalse(fetcher.get("https://plain.example/1").bot_check)
+
 
 class ImportCase(unittest.TestCase):
     def setUp(self) -> None:
@@ -223,6 +231,31 @@ class ResolveTest(ImportCase):
         row = self.importer(web, {DOI: oa_work()}, cookie="ezproxy=old").url(DOI)
         self.assertEqual(row["state"], resolve.LOGIN)
         self.assertEqual(self.items(), [])
+
+    def test_a_page_that_sends_the_browser_on(self) -> None:
+        """Elsevier's DOI links: a page whose meta refresh goes to the article."""
+        landing = f"https://doi-org.{SUFFIX}/{DOI}"
+        onward = Response(200, b"<html><head><meta HTTP-EQUIV='REFRESH' content=\"2; url='/go?to=a&amp;key=1'\"></head></html>",
+                          {"Content-Type": "text/html"})
+        web = Web({landing: onward,
+                   f"https://doi-org.{SUFFIX}/go?to=a&key=1": html(citation_pdf_url=f"https://www-pub-com.{SUFFIX}/pdf/1"),
+                   f"https://www-pub-com.{SUFFIX}/pdf/1": pdf_response()})
+        row = self.importer(web, {DOI: oa_work()}, cookie="ezproxy=abc").url(DOI)
+        self.assertEqual((row["state"], row["via"]), (resolve.ADDED, "proxy"))
+
+    def test_a_refresh_is_followed_once(self) -> None:
+        landing = f"https://doi.org/{DOI}"
+        again = Response(200, b"<html><head><meta http-equiv='refresh' content='0;url=/again'></head></html>", {"Content-Type": "text/html"})
+        web = Web({landing: again, "https://doi.org/again": again})
+        row = self.importer(web, {DOI: oa_work()}).url(DOI)
+        self.assertEqual(row["state"], resolve.METADATA)
+        self.assertEqual([u for u, _ in web.asked], [landing, "https://doi.org/again"])
+
+    def test_a_bot_check_says_so(self) -> None:
+        web = Web({f"https://doi.org/{DOI}": Response(202, b"", {"Content-Type": "text/html", "x-amzn-waf-action": "challenge"})})
+        row = self.importer(web, {DOI: oa_work()}).url(DOI)
+        self.assertEqual(row["state"], resolve.METADATA)
+        self.assertIn("only a web browser", row["message"])
 
     def test_no_pdf_is_metadata_only(self) -> None:
         row = self.importer(Web({}), {DOI: oa_work()}).url(DOI)
@@ -304,6 +337,58 @@ class UserProxyTest(unittest.TestCase):
             found = user_proxy.of(stored, secret)
             self.assertEqual((found.suffix, found.cookie), (SUFFIX, "ezproxy=abc"))
             self.assertEqual(user_proxy.of(stored, "ef" * 32).cookie, "")
+
+
+class KeepAliveTest(unittest.TestCase):
+    """The proxy-keepalive job: each stored cookie, used once a run."""
+
+    HOME = f"https://doi-org.{SUFFIX}/"
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.store = db.Store(Path(folder.name) / "app.db", "ab" * 32, encrypt_at_rest=True)
+        self.store.initialise()
+        self.user = users.create_user(self.store, "Ada", "user")
+        users.create_user(self.store, "No proxy", "user")
+        user_proxy.set_login(self.store, self.user.id, LOGIN)
+        self.save("ezproxy=s3cret")
+
+    def save(self, cookie: str) -> None:
+        user_proxy.set_cookie(self.store, self.user.id, cookie, self.store.root)
+
+    def keeper(self, web: Web) -> keepalive.KeepAlive:
+        def fetcher(cookie: str, suffix: str) -> fetch.Fetcher:
+            return fetch.Fetcher(cookie=cookie, suffix=suffix, host_ok=lambda url: True, open=web.open)
+
+        return keepalive.KeepAlive(self.store, lambda: "", fetcher)
+
+    def test_keeps_awake(self) -> None:
+        web = Web({self.HOME: Response(200, b"<html></html>", {"Content-Type": "text/html"})})
+        note, error = self.keeper(web).job()
+        self.assertEqual((note, error), ("1 library proxy session(s) kept awake", ""))
+        self.assertEqual(web.asked, [(self.HOME, "ezproxy=s3cret")])
+
+    def test_an_ended_session_is_left_alone_until_a_new_cookie(self) -> None:
+        web = Web({self.HOME: Response(302, b"", {"Location": f"https://login.{SUFFIX}/login?qurl=x"})})
+        keeper = self.keeper(web)
+        for _ in range(2):
+            note, error = keeper.job()
+            self.assertIn("1 ended", note)
+            self.assertNotIn("s3cret", note + error)
+            self.assertEqual(error, "")
+        self.assertEqual(len(web.asked), 1)
+        self.save("ezproxy=newer")
+        keeper.job()
+        self.assertEqual(web.asked[-1], (self.HOME, "ezproxy=newer"))
+        self.assertEqual(len(web.asked), 2)
+
+    def test_a_failure_is_tried_again(self) -> None:
+        web = Web({self.HOME: Response(503)})
+        keeper = self.keeper(web)
+        for _ in range(2):
+            self.assertIn("could not be checked", keeper.job()[1])
+        self.assertEqual(len(web.asked), 2)
 
 
 class ProxyRoutesTest(__import__("app.tests.route_support", fromlist=["RoutesTestCase"]).RoutesTestCase):

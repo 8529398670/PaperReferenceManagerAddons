@@ -339,6 +339,15 @@ library:
   # A paper's DOI through your library's proxy, for the Proxy link. {doi} is
   # replaced by the DOI; empty hides the link. [live]
   proxy_url: "https://doi-org.ezproxy.libraries.wright.edu/{doi}"
+  # Fetch a paywalled PDF with a real browser through each person's library
+  # proxy, for publishers that refuse the server's own fetcher (IEEE Xplore
+  # answers it with 418 "unusual traffic"). Needs Playwright and a Chrome:
+  #   pip install -r requirements-browser.txt && playwright install-deps
+  # A headless Chrome is refused on sight (its User-Agent says so), so on a
+  # server run the app under Xvfb: xvfb-run -a scripts/run.sh
+  browser_pdf: false
+  browser_pdf_channel: "chrome"
+  browser_pdf_headless: false
   # The citation style lists use unless a list picks its own: a .csl file
   # name in config/citation-styles/ without the extension. Empty, or a style
   # that is missing or unusable, means the-journal-of-neuroscience. [live]

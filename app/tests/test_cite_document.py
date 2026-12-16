@@ -144,14 +144,15 @@ class WordAddinTest(LibraryCase):
         word = self.client.get("/word/pane.html")
         self.assertEqual(word.status_code, 200)
         csp = word.headers["content-security-policy"]
-        self.assertIn("https://appsforoffice.microsoft.com", csp)
+        self.assertIn("https://officeapis.public.onecdn.static.microsoft", csp)
+        self.assertIn('src="https://officeapis.public.onecdn.static.microsoft/1/office.js"', word.text)
         self.assertIn("frame-ancestors 'self' https://*.officeapps.live.com", csp)
         self.assertNotIn("x-frame-options", word.headers)
         self.assertEqual(word.headers["cross-origin-opener-policy"], "unsafe-none")
         # Everywhere else keeps the tight policy.
         page = self.client.get("/")
         self.assertIn("frame-ancestors 'none'", page.headers["content-security-policy"])
-        self.assertNotIn("appsforoffice", page.headers["content-security-policy"])
+        self.assertNotIn("officeapis", page.headers["content-security-policy"])
         self.assertEqual(page.headers["x-frame-options"], "DENY")
 
 

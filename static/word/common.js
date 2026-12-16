@@ -27,6 +27,10 @@
 // plain web host (scripts/build_office_site.py marks its pages with
 // <meta name="prma-standalone">), so there an address must be typed. The key
 // is sent only as the Authorization header to that address, and never logged.
+// A dialog may not share that storage: in Office on the web the pane and the
+// ribbon commands run in frames inside office.com, whose storage browsers
+// keep apart from a dialog window's. So a dialog asks the page that opened it
+// for the connection (askParent and answerDialog below).
 //
 // The install scripts can bake a setup into the installed manifest: the
 // pages' URLs carry ?prma_setup=<base64url JSON {server, key, style}>. Each
@@ -53,6 +57,7 @@ const Prma = {
   KEY_PATTERN: /^[^\s|]{1,300}$/,
   SEPARATOR: "|",
   host: "word",
+  given: null,         // in a dialog: what its parent page handed over
 
   // -- the host --------------------------------------------------------------
 
@@ -128,6 +133,7 @@ const Prma = {
 
   // The address typed in Style & Settings, or "" for the PRMA serving these pages.
   savedServer() {
+    if ( this.given ) return this.given.server;
     try {
       return window.localStorage.getItem( this.SERVER_STORE ) || "";
     } catch ( error ) {
@@ -158,6 +164,7 @@ const Prma = {
   },
 
   apiKey() {
+    if ( this.given ) return this.given.key;
     try {
       return window.localStorage.getItem( this.KEY_STORE ) || "";
     } catch ( error ) {
@@ -169,6 +176,57 @@ const Prma = {
     const key = String( value || "" ).trim();
     if ( key ) window.localStorage.setItem( this.KEY_STORE , key );
     else window.localStorage.removeItem( this.KEY_STORE );
+  },
+
+  // In a dialog: asks the page that opened it for the PRMA address, the key
+  // and whatever else that page has for it, and uses them from then on. The
+  // question is repeated until answered, since the parent may not be
+  // listening yet. Resolves with the answer, or null when none comes (an
+  // Office without DialogApi 1.2), which leaves this window's own storage.
+  askParent() {
+    if ( !Office.context.requirements.isSetSupported( "DialogApi" , "1.2" ) ) return Promise.resolve( null );
+    const wait = this.apiKey() ? 2000 : 6000;
+    return new Promise( function ( resolve ) {
+      let repeat = 0;
+      let limit = 0;
+      const finish = function ( value ) {
+        window.clearInterval( repeat );
+        window.clearTimeout( limit );
+        resolve( value );
+      };
+      const ask = function () {
+        Office.context.ui.messageParent( JSON.stringify( { action: "hello" } ) );
+      };
+      limit = window.setTimeout( function () { finish( null ); } , wait );
+      Office.context.ui.addHandlerAsync( Office.EventType.DialogParentMessageReceived , function ( arg ) {
+        let answer = null;
+        try {
+          answer = JSON.parse( arg.message );
+        } catch ( error ) {
+          answer = null;
+        }
+        if ( !answer || answer.action !== "connection" ) return;
+        Prma.given = { server: String( answer.server || "" ) , key: String( answer.key || "" ) };
+        finish( answer );
+      } , function ( result ) {
+        if ( result.status !== Office.AsyncResultStatus.Succeeded ) {
+          finish( null );
+          return;
+        }
+        ask();
+        repeat = window.setInterval( ask , 500 );
+      } );
+    } );
+  },
+
+  // The parent's side: true when the message was a dialog's askParent, which
+  // is answered here. messageChild reaches only pages of this same origin.
+  answerDialog( dialog , message , extra ) {
+    if ( !message || message.action !== "hello" ) return false;
+    if ( typeof dialog.messageChild === "function" ) {
+      dialog.messageChild( JSON.stringify( Object.assign( { action: "connection" , server: this.savedServer() , key: this.apiKey() } , extra || {} ) ) );
+    }
+    return true;
   },
 
   async api( path , options ) {
@@ -299,14 +357,15 @@ const Prma = {
   // about. Resolves with its choices, {picks: [{span, keys}], leave: [text],
   // replaceReflist}, or null when it was closed without them.
   askAdopt( reply ) {
-    window.localStorage.setItem( this.ADOPT_STORE , JSON.stringify( {
+    const handed = {
       asks: reply.asks || [] ,
       reflist: reply.reflist || null ,
       canReplace: typeof this.replaceReflist === "function" ,
-    } ) );
+    };
+    window.localStorage.setItem( this.ADOPT_STORE , JSON.stringify( handed ) );
     const url = window.location.origin + "/word/adopt.html";
     return new Promise( function ( resolve , reject ) {
-      Office.context.ui.displayDialogAsync( url , { height: 75 , width: 50 , displayInIframe: false } , function ( result ) {
+      Office.context.ui.displayDialogAsync( url , { height: 75 , width: 50 , displayInIframe: true } , function ( result ) {
         if ( result.status !== Office.AsyncResultStatus.Succeeded ) {
           reject( new PrmaError( String( result.error && result.error.message || "could not open the dialog" ) , "dialog" ) );
           return;
@@ -331,6 +390,7 @@ const Prma = {
           } catch ( error ) {
             message = null;
           }
+          if ( Prma.answerDialog( dialog , message , { adopt: handed } ) ) return;
           finish( message && message.action === "apply" ? message : null );
         } );
         dialog.addEventHandler( Office.EventType.DialogEventReceived , function () { finish( null ); } );

@@ -6,7 +6,8 @@ The cookie is what lets the server fetch a paywalled PDF as them, so it is
 sealed in the user record with its own subkey (PURPOSE_PROXY), on top of the
 record's encryption, and never sent back -- /api/me says only whether one is
 set and when. It is set by the person on the Account screen, or kept fresh by
-the PRMA browser connector, which sees the cookie change in their browser.
+the PRMA browser connector, which sees the cookie change in their browser. The proxy-keepalive job keeps its
+session from going idle (app/imports/keepalive.py).
 
 Only cookies for the proxy's own domain are kept. EZproxy signs in through
 the university's single sign-on, so a password would be no use here; when

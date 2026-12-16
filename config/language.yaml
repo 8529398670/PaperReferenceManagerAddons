@@ -1741,7 +1741,7 @@ account:
   library_name_load_error: "The libraries could not be listed: {error}"
   library_save_button: "Save and connect"
   proxy_heading: "Library proxy"
-  proxy_description: "Your library's EZproxy, so the Import screen can fetch paywalled PDFs as you, the way Zotero's proxy setting does. Sign in to your library in your browser, then paste the proxy's session cookie here, or let the PRMA browser connector keep it fresh."
+  proxy_description: "Your library's EZproxy, so the Import screen can fetch paywalled PDFs as you, the way Zotero's proxy setting does. Sign in to your library in your browser, then paste the proxy's session cookie here. The server keeps that session awake; if your library ends it anyway, sign in and paste the new one. The PRMA browser connector can also send it for you."
   proxy_login_label: "Login prefix"
   proxy_login_placeholder: "https://login.ezproxy.example.edu/login?url="
   proxy_login_help: "The address your library puts in front of a link. Empty uses the server's."
@@ -2316,6 +2316,7 @@ jobs:
   job_purge: "Clear out expired records"
   job_prune_logs: "Apply log retention"
   job_backup: "Scheduled backup"
+  job_proxy_keepalive: "Keep library proxy sessions awake"
 
 # The Settings screen (owner only; static/js/settings.js): config.yaml, one
 # field per setting. Placeholders in {braces} are filled in by the page. The
@@ -3109,6 +3110,15 @@ word:
     pane_tip: Pick this document's reference style, and connect to Paper Reference Manager.
   pane:
     title: PRMA References
+    welcome_heading: Cite your own papers as you write
+    welcome_what: PRMA References connects Word, PowerPoint and Excel to your Paper Reference Manager (PRMA) library, so you never type a citation or a reference list by hand.
+    welcome_cite: "Search your library and insert a citation, such as (LeCun et al., 2015), at the cursor."
+    welcome_bibliography: Build the bibliography from the papers you cited, and keep it up to date.
+    welcome_restyle: Switch the whole document between APA, IEEE, Chicago and other styles in one step.
+    account_heading: You need a PRMA account
+    account_help: PRMA is run by your organization, lab or yourself. Ask whoever runs yours for an account, or see how to get one. Then connect below.
+    account_get: Get an account
+    account_contact: Contact us
     style_heading: Reference style
     style_help: Saved in this document. Changing it re-renders every reference and the bibliography.
     style_none: Choose a style…

@@ -3,8 +3,8 @@
 // papers it may be, or a search), or mark it to leave as text. Apply sends
 // the choices back to the page that opened the dialog (commands.js or the
 // pane), which makes them references and refreshes: a dialog cannot reach
-// the document itself. The page hands the citations over in localStorage
-// (Prma.ADOPT_STORE), which the dialog shares with it.
+// the document itself. The page hands the citations over in its answer to
+// Prma.askParent, or in localStorage (Prma.ADOPT_STORE) where that is missing.
 "use strict";
 
 const Adopt = {
@@ -139,11 +139,14 @@ const Adopt = {
   async start() {
     await Prma.loadText();
     I18n.apply( document );
-    let handed = null;
-    try {
-      handed = JSON.parse( window.localStorage.getItem( Prma.ADOPT_STORE ) || "null" );
-    } catch ( error ) {
-      handed = null;
+    const answer = await Prma.askParent();
+    let handed = answer && answer.adopt || null;
+    if ( !handed ) {
+      try {
+        handed = JSON.parse( window.localStorage.getItem( Prma.ADOPT_STORE ) || "null" );
+      } catch ( error ) {
+        handed = null;
+      }
     }
     const asks = handed && Array.isArray( handed.asks ) ? handed.asks : [];
     const list = document.getElementById( "asks" );

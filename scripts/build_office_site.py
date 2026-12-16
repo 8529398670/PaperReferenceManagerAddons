@@ -67,7 +67,7 @@ def main() -> None:
     (SITE / "api").mkdir()
     (SITE / "api" / "language").write_text(json.dumps({"word": lang.values["word"]}, ensure_ascii=False), encoding="utf-8")
 
-    manifest = word.render(origin, lang, addin_id=word.STORE_ADDIN_ID, support=origin + "/office.html")
+    manifest = word.render(origin, lang, addin_id=word.STORE_ADDIN_ID, support=origin + "/office.html", provider=word.STORE_PROVIDER)
     (SITE / "word" / "manifest.xml").write_text(manifest, encoding="utf-8")
     print(f"Office add-in copied to {SITE.relative_to(ROOT)} for {origin}")
 

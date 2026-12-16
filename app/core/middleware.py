@@ -87,7 +87,8 @@ SECURE_HEADERS = dict( PLAIN_HEADERS , **{ "strict-transport-security": "max-age
 # opener, which a same-origin opener policy would cut. The ribbon draws the
 # icons from another origin. Everything else stays as above.
 WORD_PREFIX = "/word/"
-OFFICE_SCRIPTS = "https://appsforoffice.microsoft.com"
+# The second address is the CDN's former one, which office.js may still name.
+OFFICE_SCRIPTS = "https://officeapis.public.onecdn.static.microsoft https://appsforoffice.microsoft.com"
 OFFICE_HOSTS = " ".join(
     [
         "https://*.officeapps.live.com",

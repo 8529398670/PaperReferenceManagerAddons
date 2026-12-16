@@ -31,6 +31,7 @@ MAX_REDIRECTS = 6
 MAX_PAGE_BYTES = 5 * 1024 * 1024
 MAX_PDF_BYTES = 100 * 1024 * 1024
 REDIRECTS = (301, 302, 303, 307, 308)
+CHALLENGE_HEADERS = ("cf-mitigated", "x-amzn-waf-action")
 
 
 class FetchError(Exception):
@@ -45,6 +46,7 @@ class Page:
     content_type: str
     body: bytes
     login: bool = False  # it ended on the proxy's sign-in page
+    challenged: bool = False  # the site said, in a header, that this is its browser check
 
     @property
     def is_pdf(self) -> bool:
@@ -57,7 +59,10 @@ class Page:
     @property
     def bot_check(self) -> bool:
         """A refusal that is a browser check (Cloudflare's "Just a moment...")
-        rather than the page: only a web browser gets past it."""
+        rather than the page: only a web browser gets past it. Cloudflare and
+        AWS (IEEE Xplore: a 202 with nothing in it) also say so in a header."""
+        if self.challenged:
+            return True
         if self.status not in (403, 429, 503) or not self.is_html:
             return False
         head = self.body[:4096].lower()
@@ -146,7 +151,8 @@ class Fetcher:
                 body = response.read(max_bytes + 1) if status < 400 else response.read(64 * 1024)
                 if len(body) > max_bytes:
                     raise FetchError(f"the file at {host} is larger than {max_bytes // (1024 * 1024)} MB")
-                return Page(current, status, kind, body)
+                challenged = any((headers.get(name) or "").strip().lower() in ("challenge", "captcha") for name in CHALLENGE_HEADERS)
+                return Page(current, status, kind, body, challenged=challenged)
             finally:
                 try:
                     response.close()

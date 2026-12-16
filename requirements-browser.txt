@@ -1,0 +1,5 @@
+# A real browser for fetching the PDFs publishers refuse the plain fetcher
+# (app/imports/browser_fetch.py; library.browser_pdf turns it on). Kept out of
+# requirements.txt because it downloads a browser and the app runs fine
+# without it; install with: playwright install-deps && playwright install chrome
+playwright==1.49.1

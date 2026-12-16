@@ -157,6 +157,16 @@ class Imports:
                 del self._jobs[user_id]
 
     def _run(self, job: Job) -> None:
+        try:
+            self._rows(job)
+        finally:
+            # Releases the browser a PDF fetch may have opened (resolve.Importer.close).
+            try:
+                job.importer.close()
+            except Exception:  # noqa: BLE001 - shutting down is best effort
+                pass
+
+    def _rows(self, job: Job) -> None:
         while True:
             with self._lock:
                 if job.stop or not job.queue:

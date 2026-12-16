@@ -6,9 +6,12 @@
 const Commands = {
   dialog: null,
 
+  // displayInIframe: Office on the web shows the dialog inside its own page,
+  // where a separate window may be stopped by the browser's pop-up blocker.
+  // Desktop Office ignores it.
   open( page , hash , size , onMessage , onClosed ) {
     const url = window.location.origin + "/word/" + page + ( hash ? "#" + hash : "" );
-    Office.context.ui.displayDialogAsync( url , { height: size.height , width: size.width , displayInIframe: false } , function ( result ) {
+    Office.context.ui.displayDialogAsync( url , { height: size.height , width: size.width , displayInIframe: true } , function ( result ) {
       if ( result.status !== Office.AsyncResultStatus.Succeeded ) {
         onClosed( new PrmaError( String( result.error && result.error.message || "could not open the dialog" ) , "dialog" ) );
         return;
@@ -22,6 +25,7 @@ const Commands = {
         } catch ( error ) {
           message = null;
         }
+        if ( Prma.answerDialog( dialog , message ) ) return;
         onMessage( dialog , message );
       } );
       dialog.addEventHandler( Office.EventType.DialogEventReceived , function () {

@@ -12,7 +12,9 @@ The PDF is looked for in order, first found wins:
   2. the open-access copy OpenAlex knows of;
   3. the pasted page itself, through the person's proxy when they have one;
   4. the DOI's landing page, through the proxy when they have one.
-A page that is HTML is read for its citation_pdf_url and that is tried once.
+A page that only sends a browser on (a meta refresh, as Elsevier's DOI links
+use) is followed once. A page that is HTML is read for its citation_pdf_url and
+that is tried once.
 Only a body that starts %PDF- counts.
 
 A paper the library already has (Catalogue.match: DOI, else title) is left
@@ -38,7 +40,7 @@ from urllib.parse import urljoin, urlparse
 from app.content import links
 from app.content import openalex
 from app.extras.logcheck import doi_in
-from app.imports import pdfmeta, proxy
+from app.imports import browser_fetch, pdfmeta, proxy
 from app.imports.fetch import MAX_PDF_BYTES, FetchError, Fetcher, Page
 from app.library import ingest
 
@@ -48,6 +50,7 @@ ARXIV_ID_RE = re.compile(r"^(?:arxiv:)?\s*(\d{4}\.\d{4,5}|[a-z][a-z.\-]+/\d{7})(
 ARXIV_DOI_RE = re.compile(r"^10\.48550/arxiv\.(.+)$", re.IGNORECASE)
 PREPRINT_PREFIXES = {"10.1101": "bioRxiv", "10.64898": "bioRxiv", "10.31234": "PsyArXiv", "10.21203": "Research Square",
                      "10.20944": "Preprints", "10.48550": "arXiv", "10.31219": "OSF Preprints", "10.2139": "SSRN"}
+REFRESH_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*[;,]\s*url\s*=\s*(.+)$", re.IGNORECASE | re.DOTALL)
 PDF_ACCEPT = "application/pdf,text/html;q=0.8,*/*;q=0.5"
 MAX_TITLE = 1000
 BOT_CHECK = ("{host} lets only a web browser in, so its PDF cannot be fetched here: "
@@ -123,6 +126,26 @@ def parse_meta(body: bytes, base: str) -> dict[str, Any]:
         "pages": f"{first_page}-{last_page}" if first_page and last_page else first_page,
         "abstract": first("citation_abstract", "dc.description", "description")[:20000],
     }
+
+
+def refresh_url(body: bytes, base: str) -> str:
+    """Where a page's <meta http-equiv="refresh"> sends a browser within 10
+    seconds, or ""."""
+    if b"refresh" not in body[:20_000].lower():
+        return ""
+    try:
+        from lxml import html as lhtml
+
+        tree = lhtml.fromstring(body[:20_000])
+    except Exception:  # noqa: BLE001 - not HTML after all
+        return ""
+    for node in tree.iter("meta"):
+        if str(node.get("http-equiv") or "").strip().lower() != "refresh":
+            continue
+        found = REFRESH_RE.match(str(node.get("content") or ""))
+        if found and float(found.group(1)) <= 10:
+            return urljoin(base, found.group(2).strip().strip("'\"").strip())
+    return ""
 
 
 # -- Zotero's JSON ------------------------------------------------------------------------
@@ -214,6 +237,9 @@ class Importer:
     scratch: Path
     pause: Callable[[], None] = lambda: time.sleep(0.4)
     notes: list[str] = field(default_factory=list)
+    # A real browser for the publishers that refuse this fetcher outright
+    # (app/imports/browser_fetch.py). None turns it off.
+    browser: browser_fetch.BrowserFetcher | None = None
 
     @property
     def suffix(self) -> str:
@@ -253,6 +279,11 @@ class Importer:
             found, _ = self.match("", title)
         return found
 
+    def close(self) -> None:
+        """Releases what the import held open: the browser, when it used one."""
+        if self.browser is not None:
+            self.browser.close()
+
     def _note(self, text: str) -> None:
         if text not in self.notes:
             self.notes.append(text)
@@ -269,6 +300,10 @@ class Importer:
         """The PDF at url, or behind its page's citation_pdf_url. ->
         (pdf, the proxy asked for a sign-in)."""
         page = self._get(url, proxied)
+        if page is not None and not page.login and not page.bot_check and page.status < 400 and page.is_html:
+            onward = refresh_url(page.body, page.url)
+            if onward and onward != page.url:
+                page = self._get(onward, proxied or proxy.under(urlparse(page.url).hostname or "", self.suffix))
         if page is None:
             return None, False
         if page.login:
@@ -326,6 +361,20 @@ class Importer:
             if pdf:
                 return pdf, via, False
             self.pause()
+        # Nothing yet: try a real browser through the proxy. IEEE Xplore and
+        # others answer a browser but not this fetcher, so this is where their
+        # PDFs come from. A publisher that refuses an automated browser says so
+        # in the row, to be saved with the connector instead.
+        if self.browser is not None and self.browser.usable:
+            found = self.browser.pdf(doi=doi, page_url=page_url)
+            for note in self.browser.notes:
+                self._note(note)
+            self.browser.notes.clear()
+            if found.pdf:
+                return found.pdf, found.via, False
+            if found.reason:
+                self._note(found.reason)
+            login = login or found.login
         return None, "", login
 
     # -- storing --

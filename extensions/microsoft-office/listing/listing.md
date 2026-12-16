@@ -26,7 +26,7 @@ Cite papers from your own Paper Reference Manager library in Word, PowerPoint an
 <li><b>Reference styles.</b> Choose any CSL style your PRMA offers, such as APA, Chicago or IEEE, and change it at any time. In Word, note styles place each reference in a footnote.</li>
 </ul>
 <p><b>Requirements</b></p>
-<p>PRMA References works with a Paper Reference Manager server that you or your organization run. You need its https address and an API key, made in PRMA under Account, API keys. Open Style &amp; Settings in the PRMA group on the Home tab, enter the address and key, and press Save.</p>
+<p>PRMA References is an enterprise add-in: it works with a Paper Reference Manager server that your organization, your lab or you run, and needs an account there. Ask your PRMA administrator for an account, or see <a href="https://prma-references.web.app/office.html#account">how to get one</a>. You then need the server's https address and an API key, made in PRMA under Account, API keys. Open Style &amp; Settings in the PRMA group on the Home tab, enter the address and key, and press Save.</p>
 <p><b>Your data stays with you</b></p>
 <p>The add-in has no server of its own. It talks only to the PRMA server you connect it to. The address and key are kept on your computer, in the add-in's own storage, never in a document, and nothing is sent to the publisher or to any third party.</p>
 ```

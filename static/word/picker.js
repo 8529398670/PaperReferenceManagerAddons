@@ -153,11 +153,14 @@ const Picker = {
     Picker.editing = Picker.chosen.length > 0;
     Picker.needStyle = params.get( "style" ) === "1";
     document.getElementById( "style-step" ).hidden = !Picker.needStyle;
-    document.getElementById( "no-key" ).hidden = Boolean( Prma.apiKey() );
     const search = document.getElementById( "search" );
+    const connected = Prma.askParent();
     search.addEventListener( "input" , function () {
       window.clearTimeout( Picker.timer );
-      Picker.timer = window.setTimeout( function () { Picker.load( search.value.trim() ); } , 250 );
+      Picker.timer = window.setTimeout( async function () {
+        await connected;
+        Picker.load( search.value.trim() );
+      } , 250 );
     } );
     document.addEventListener( "keydown" , function ( event ) {
       if ( event.key === "Enter" && !event.isComposing ) {
@@ -172,9 +175,12 @@ const Picker = {
     document.getElementById( "cancel" ).addEventListener( "click" , function () { Picker.send( { action: "cancel" } ); } );
     Picker.drawChosen();
     search.focus();
+    document.getElementById( "list-label" ).textContent = Prma.t( "word.picker.loading" );
+    await connected;
+    document.getElementById( "no-key" ).hidden = Boolean( Prma.apiKey() );
     if ( Picker.needStyle ) Picker.loadStyles();
     if ( Picker.editing ) Picker.loadChosen();
-    Picker.load( "" );
+    if ( !search.value.trim() ) Picker.load( "" );
   },
 };
 

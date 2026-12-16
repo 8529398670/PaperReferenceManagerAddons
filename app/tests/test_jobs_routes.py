@@ -33,6 +33,7 @@ class JobsRoutesTest( RoutesTestCase ):
         names.append("lists-purge")
         names.append("mendeley-sync")
         names.append("scratch-sweep")
+        names.append("proxy-keepalive")
         self.assertEqual([row["name"] for row in body["jobs"]], sorted(names))
         self.assertEqual(body["jobs"][0]["interval_seconds"], 3600)
 

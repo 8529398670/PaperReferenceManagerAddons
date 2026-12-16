@@ -19,7 +19,7 @@ from app.apidocs import QUERY, Reply, route
 from app.apidocs import Request as RequestType
 from app.content import openalex
 from app.core.security import actor_from
-from app.imports import jobs, resolve
+from app.imports import browser_fetch, jobs, resolve
 from app.imports.fetch import Fetcher
 from app.library import ingest
 from app.models import users
@@ -133,7 +133,16 @@ def importer_factory(request: Request, target: ingest.Target | None = None, matc
 
     def make() -> resolve.Importer:
         client = openalex.Client(library.openalex_api_key) if library.openalex_enabled else None
-        return resolve.Importer(Fetcher(cookie=found.cookie, suffix=found.suffix), target, match, client, scratch)
+        # A real browser for the publishers that refuse the plain fetcher. Only
+        # with a proxy cookie to present: without one it would just meet the
+        # paywall (app/imports/browser_fetch.py).
+        browser = None
+        if library.browser_pdf and found.cookie and found.suffix:
+            browser = browser_fetch.BrowserFetcher(
+                cookie=found.cookie, suffix=found.suffix,
+                channel=library.browser_pdf_channel, headless=library.browser_pdf_headless)
+        return resolve.Importer(Fetcher(cookie=found.cookie, suffix=found.suffix), target, match, client, scratch,
+                                browser=browser)
 
     return make
 

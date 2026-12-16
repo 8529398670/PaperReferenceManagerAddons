@@ -32,9 +32,11 @@ ADDIN_ID = "7c99597d-21df-426d-8afa-f0cf6e37beba"
 # The store copy (scripts/build_office_site.py, served from the Firebase site)
 # has an id of its own, so it and a sideloaded PRMA can be installed together.
 STORE_ADDIN_ID = "03f58036-1910-4894-a38a-0ea45aac2026"
+# The store requires the publisher name of the Partner Center account here.
+STORE_PROVIDER = "Ceberous LLC"
 # Icons carry ?v=ADDIN_VERSION: Office caches them by address, so a new
 # version is what makes it fetch redrawn ones.
-ADDIN_VERSION = "1.0.3.0"
+ADDIN_VERSION = "1.0.4.0"
 HOST = re.compile(r"^[A-Za-z0-9.-]+(:\d{1,5})?$|^\[[0-9A-Fa-f:.]+\](:\d{1,5})?$")
 
 # The PRMA group on the Home tab, the same in every host.
@@ -172,7 +174,7 @@ def origin_for(request: Request) -> str:
     return "https://" + host
 
 
-def render(origin: str, lang, *, addin_id: str = ADDIN_ID, support: str = "") -> str:
+def render(origin: str, lang, *, addin_id: str = ADDIN_ID, support: str = "", provider: str = "") -> str:
     """The manifest for pages served from origin (https://host[:port])."""
     def text(key: str) -> str:
         return escape(lang.get(f"word.manifest.{key}"), {'"': "&quot;"})
@@ -182,7 +184,7 @@ def render(origin: str, lang, *, addin_id: str = ADDIN_ID, support: str = "") ->
 
     return TEMPLATE.format(ribbon=RIBBON,
         id=addin_id, version=ADDIN_VERSION, origin=attr(origin), support=attr(support or origin + "/word/pane.html"),
-        provider=text("provider"), name=text("name"), description=text("description"),
+        provider=attr(provider) if provider else text("provider"), name=text("name"), description=text("description"),
         group=text("group"), cite=text("cite"), bib=text("bibliography"), refresh=text("refresh"), pane=text("pane"),
         cite_tip=text("cite_tip"), bib_tip=text("bibliography_tip"), refresh_tip=text("refresh_tip"), pane_tip=text("pane_tip"),
     )

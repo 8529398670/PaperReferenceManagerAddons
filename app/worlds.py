@@ -42,6 +42,7 @@ from app.extras.crawl import Crawler
 from app.extras.searches import SavedSearches
 from app.extras.summaries import Summaries
 from app.imports.jobs import Imports
+from app.imports.keepalive import INTERVAL_SECONDS as PROXY_KEEPALIVE_SECONDS, KeepAlive
 # Registers what of a person's data a copy or a mirror takes (their own
 # library) and what it leaves, shared, behind.
 from app.library import copying as _copying  # noqa: F401
@@ -207,6 +208,8 @@ class World:
         self.sheets = sheets
         self.imports = imports
         self.scratch_imports = scratch_imports
+        # Saved library proxy cookies, kept from going idle.
+        self.proxy_keepalive = KeepAlive(store, lambda: settings.get().library.proxy_url)
 
     # -- jobs -------------------------------------------------------------------
 
@@ -394,6 +397,7 @@ class Worlds:
         registry.register("mendeley-sync", housekeeping.HOUR_SECONDS, self.each(lambda world: world.mendeley.job()))
         registry.register("lists-purge", housekeeping.HOUR_SECONDS, self.each(lambda world: world.boards.purge_job()))
         registry.register("scratch-sweep", housekeeping.HOUR_SECONDS, self.each(lambda world: world.scratch_job()))
+        registry.register("proxy-keepalive", PROXY_KEEPALIVE_SECONDS, self.each(lambda world: world.proxy_keepalive.job()))
 
 
 def of(request: Any) -> World:

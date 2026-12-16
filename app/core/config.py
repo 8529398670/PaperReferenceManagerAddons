@@ -205,6 +205,9 @@ class LibrarySection:
     max_user_libraries: int
     users_read_server: bool
     process_on_open: bool
+    browser_pdf: bool
+    browser_pdf_channel: str
+    browser_pdf_headless: bool
 
 
 @dataclass
@@ -407,6 +410,13 @@ class LibraryConfig:
     remote_key: str = ""
     remote_library: str = ""
     remote_poll_seconds: int = 30
+    # Fetch a paywalled PDF with a real browser through the person's library
+    # proxy, for the publishers that refuse the server's own fetcher
+    # (app/imports/browser_fetch.py). Needs Playwright and a Chrome; headless
+    # is refused on sight by publishers, so on a server run under Xvfb.
+    browser_pdf: bool = False
+    browser_pdf_channel: str = "chrome"
+    browser_pdf_headless: bool = False
     # How many users' own libraries (app/library/registry.py) are watched at once.
     max_user_libraries: int = 20
     # Whether users (not the owner or admins) may read this library. Off:
@@ -1370,6 +1380,9 @@ def library_config(file: File, paths: "Paths") -> LibraryConfig:
         remote_key=file.library.remote_key,
         remote_library=file.library.remote_library,
         remote_poll_seconds=file.library.remote_poll_seconds,
+        browser_pdf=file.library.browser_pdf,
+        browser_pdf_channel=file.library.browser_pdf_channel,
+        browser_pdf_headless=file.library.browser_pdf_headless,
         max_user_libraries=file.library.max_user_libraries,
         users_read_server=file.library.users_read_server,
         process_on_open=file.library.process_on_open,
