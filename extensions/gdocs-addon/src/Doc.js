@@ -670,6 +670,12 @@ function flatten_( block , blanks ) {
     if ( to > from ) raw = raw.slice( 0 , from ) + " ".repeat( to - from ) + raw.slice( to );
   } );
   if ( raw.endsWith( "\n" ) ) raw = raw.slice( 0 , -1 );
+  return characters_( raw , sup );
+}
+
+// {text, sup, units} for a stretch of raw text and its superscript ranges:
+// the surrogate pairs of flatten_, above.
+function characters_( raw , sup ) {
   if ( !SURROGATES.test( raw ) ) return { text: raw , sup: sup , units: null };
   // units[n] is where character n starts, in units, with one more for the
   // end; forward[u] is the character that unit u belongs to.

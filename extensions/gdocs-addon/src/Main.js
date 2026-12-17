@@ -1,10 +1,12 @@
-// PRMA References for Google Docs: the Extensions menu and its commands.
+// PRMA References for Google Docs and Google Slides: the Extensions menu and
+// its commands.
 // An Editor add-on: onOpen runs before the person has authorised anything,
 // so the menu's labels come from the bundled STRINGS, never from PRMA.
 // Everything that needs PRMA opens a page (picker, sidebar, progress
 // dialog), because only the pages can reach it.
 //
-// Scopes: documents.currentonly (DocumentApp, this document only) and
+// Scopes in Slides: presentations.currentonly (SlidesApp, this presentation
+// only). In Docs: documents.currentonly (DocumentApp, this document only) and
 // drive.file (the Docs REST API, only files the person chose). drive.file
 // does not cover the open document by itself, so the first command in a
 // document opens Google's file picker, pre-set to this document
@@ -27,15 +29,15 @@ function fileAccess_() {
 // True when the command may go on; otherwise opens the access dialog, which
 // runs the command `next` once this document is chosen.
 function gate_( next ) {
-  if ( fileAccess_() ) return true;
+  if ( onSlides_() || fileAccess_() ) return true;
   const template = HtmlService.createTemplateFromFile( "Access" );
-  template.boot = boot_( { strings: STRINGS , next: next , fileId: docId_() , appId: PICKER_APP_ID } );
-  DocumentApp.getUi().showModalDialog( template.evaluate().setWidth( 720 ).setHeight( 520 ) , t_( "access.title" ) );
+  template.boot = boot_( { strings: strings_() , next: next , fileId: docId_() , appId: PICKER_APP_ID } );
+  ui_().showModalDialog( template.evaluate().setWidth( 720 ).setHeight( 520 ) , t_( "access.title" ) );
   return false;
 }
 
 function onOpen( e ) {
-  DocumentApp.getUi().createAddonMenu()
+  ui_().createAddonMenu()
     .addItem( t_( "menu.cite" ) , "menuAddCitation" )
     .addItem( t_( "menu.bibliography" ) , "menuBibliography" )
     .addItem( t_( "menu.refresh" ) , "menuRefresh" )
@@ -50,7 +52,7 @@ function onInstall( e ) {
 
 function alert_( error ) {
   const message = error && error.message ? error.message : String( error || "" );
-  DocumentApp.getUi().alert( t_( "menu.name" ) || "PRMA References" , message , DocumentApp.getUi().ButtonSet.OK );
+  ui_().alert( t_( "menu.name" ) || "PRMA References" , message , ui_().ButtonSet.OK );
 }
 
 // Data for a page, as JSON that is safe inside a <script> element.
@@ -67,18 +69,21 @@ function include_( name ) {
 function menuAddCitation() {
   try {
     if ( !gate_( "menuAddCitation" ) ) return;
-    const current = citationAtCursor_();
+    // In Slides a new citation has no keys yet, only its place.
+    const current = host_().citationAtCursor();
+    const editing = Boolean( current && current.keys.length );
     const template = HtmlService.createTemplateFromFile( "Picker" );
     template.boot = boot_( {
-      strings: STRINGS ,
+      strings: strings_() ,
       keys: current ? current.keys : [] ,
       editId: current ? current.id : "" ,
       editName: current ? current.name : "" ,
+      place: current && current.place || null ,
       needStyle: !docStyle_() ,
       connected: connected_() ,
     } );
     const page = template.evaluate().setWidth( 640 ).setHeight( 560 );
-    DocumentApp.getUi().showModalDialog( page , t_( current ? "picker.title_edit" : "picker.title" ) );
+    ui_().showModalDialog( page , t_( editing ? "picker.title_edit" : "picker.title" ) );
   } catch ( error ) {
     alert_( error );
   }
@@ -88,14 +93,14 @@ function menuAddCitation() {
 // cannot reach the person's PRMA (see Api.js).
 function showWork_( task ) {
   const template = HtmlService.createTemplateFromFile( "Work" );
-  template.boot = boot_( { strings: STRINGS , task: task , connected: connected_() } );
-  DocumentApp.getUi().showModalDialog( template.evaluate().setWidth( 420 ).setHeight( 170 ) , t_( "work.title" ) );
+  template.boot = boot_( { strings: strings_() , task: task , connected: connected_() } );
+  ui_().showModalDialog( template.evaluate().setWidth( 420 ).setHeight( 170 ) , t_( "work.title" ) );
 }
 
 function menuBibliography() {
   try {
     if ( !gate_( "menuBibliography" ) ) return;
-    placeBibliography_();
+    host_().placeBibliography();
     showWork_( "bibliography" );
   } catch ( error ) {
     alert_( error );
@@ -115,8 +120,8 @@ function menuSidebar() {
   try {
     if ( !gate_( "menuSidebar" ) ) return;
     const template = HtmlService.createTemplateFromFile( "Sidebar" );
-    template.boot = boot_( { strings: STRINGS } );
-    DocumentApp.getUi().showSidebar( template.evaluate().setTitle( t_( "pane.title" ) ) );
+    template.boot = boot_( { strings: strings_() } );
+    ui_().showSidebar( template.evaluate().setTitle( t_( "pane.title" ) ) );
   } catch ( error ) {
     alert_( error );
   }
@@ -127,6 +132,6 @@ function menuSidebar() {
 // modal dialog replaces any dialog already open.
 function showAdopt_() {
   const template = HtmlService.createTemplateFromFile( "Adopt" );
-  template.boot = boot_( { strings: STRINGS , connected: connected_() } );
-  DocumentApp.getUi().showModalDialog( template.evaluate().setWidth( 640 ).setHeight( 560 ) , t_( "adopt.title" ) );
+  template.boot = boot_( { strings: strings_() , connected: connected_() } );
+  ui_().showModalDialog( template.evaluate().setWidth( 640 ).setHeight( 560 ) , t_( "adopt.title" ) );
 }

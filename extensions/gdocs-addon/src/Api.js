@@ -1,5 +1,6 @@
-// PRMA References for Google Docs: the connection, the text, and the server
-// functions the add-on's pages call through google.script.run.
+// PRMA References for Google Docs and Google Slides: the connection, the
+// text, and the server functions the add-on's pages call through
+// google.script.run.
 //
 // Everyone runs their own Paper Reference Manager, so the add-on carries no
 // address. Each person enters their PRMA's address and an API key once, in
@@ -22,7 +23,7 @@ const API_KEY_PATTERN = /^[\x21-\x7e]{8,500}$/;
 // -- text (STRINGS: language.yaml's gdocs block, in the generated Strings.js) --
 
 function t_( key , values ) {
-  let node = STRINGS;
+  let node = strings_();
   String( key ).split( "." ).forEach( function ( part ) { node = node && typeof node === "object" ? node[ part ] : undefined; } );
   let text = typeof node === "string" ? node : "";
   Object.keys( values || {} ).forEach( function ( name ) { text = text.split( "{" + name + "}" ).join( String( values[ name ] ) ); } );
@@ -90,22 +91,22 @@ function setDocStyle( style ) {
 
 // The two halves of a refresh, with PRMA asked in between by the page.
 function docClusters() {
-  return docClusters_();
+  return host_().clusters();
 }
 
 function applyRender( reply , asked ) {
-  return applyRender_( reply , asked );
+  return host_().applyRender( reply , asked );
 }
 
 // Citations written as text (see Doc.js): the document's text for PRMA to
 // read, the spans PRMA recognised to make citations, and the texts the person
 // chose to leave alone.
 function adoptScan() {
-  return adoptScan_();
+  return host_().adoptScan();
 }
 
 function adoptWrap( spans ) {
-  return adoptWrap_( ( Array.isArray( spans ) ? spans : [] ).slice( 0 , 1000 ) );
+  return host_().adoptWrap( ( Array.isArray( spans ) ? spans : [] ).slice( 0 , 1000 ) );
 }
 
 function adoptIgnore( text ) {
@@ -120,11 +121,11 @@ function showAdopt() {
 
 // The picker's Insert: the style first when the document had none, then
 // the citation as a placeholder; the picker then refreshes the document.
-function insertCitation( keys , style , editId , editName ) {
+function insertCitation( keys , style , editId , editName , place ) {
   const clean = cleanKeys_( keys );
   if ( !clean.length ) throw new Error( t_( "errors.no_papers" ) );
   if ( style ) saveDocStyle_( String( style ).slice( 0 , 200 ) );
-  placeCitation_( clean , editId ? String( editId ) : "" , editName ? String( editName ) : "" );
+  host_().placeCitation( clean , editId ? String( editId ) : "" , editName ? String( editName ) : "" , place || null );
   return true;
 }
 

@@ -3081,7 +3081,7 @@ gdocs:
   errors:
     no_key: Not connected to Paper Reference Manager. Open Extensions → PRMA References → Style & settings and enter your PRMA address and API key.
     unauthorized: The API key was refused. Paste a new one in Style & settings.
-    network: "Paper Reference Manager could not be reached at {server}. Check the address in Style & settings, and that your PRMA is up to date (it must allow the Google Docs add-on)."
+    network: "Paper Reference Manager could not be reached at {server}. Check the address in Style & settings, and that your PRMA is up to date (it must allow this add-on)."
     bad_key: That does not look like an API key.
     bad_server: "Enter your PRMA's address as https://host or https://host:port, with nothing after it."
     busy: The document kept changing while references were updated. Try again.
@@ -3104,6 +3104,22 @@ gdocs:
     close: Close
     missing: "Updated {citations} references. These papers could not be cited (not in your library, or no author):"
   bibliography_placeholder: "[Bibliography: no references yet]"
+  references_title: References
+  # In Google Slides these take the place of the entries of the same name above.
+  slides:
+    pane:
+      style_help: Saved in this presentation. Changing it re-renders every reference and the bibliography.
+      working: Updating the presentation…
+      key_help: Make one in Paper Reference Manager under Account → API keys, and paste it here. The address and key are kept with your Google account, for this add-on only, never in a presentation.
+      missing_help: These keys are cited in the presentation but are not in your library, or have no author.
+      actions_heading: This presentation
+      adopt_stuck_unsupported: The same text appears earlier in this text box, so it cannot be made a reference here. Add it again with Add/Edit reference.
+    picker:
+      style_first: This presentation has no reference style yet. Pick one first; you can change it later in Extensions → PRMA References → Style & settings.
+    errors:
+      busy: The presentation kept changing while references were updated. Try again.
+      no_cursor: Click inside a text box on a slide where it should go, then try again. Tables and speaker notes are not supported.
+      box_full: This text box holds too many references. Put some of them in another text box.
 word:
   manifest:
     provider: Paper Reference Manager

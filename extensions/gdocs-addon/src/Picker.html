@@ -173,7 +173,7 @@
       try {
         // Placed once only: a retry after a failed render only renders.
         if ( !Picker.placed ) {
-          await Prma.call( "insertCitation" , Picker.chosen.slice() , style , BOOT.editId || "" , BOOT.editName || "" );
+          await Prma.call( "insertCitation" , Picker.chosen.slice() , style , BOOT.editId || "" , BOOT.editName || "" , BOOT.place || null );
           Picker.placed = true;
         }
         await Prma.refresh();

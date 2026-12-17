@@ -77,13 +77,24 @@ const Prma = {
     return data;
   },
 
+  // A server function that reads the file, asked again while Google still
+  // gives it an old copy (Slides.js): right after a write, for some seconds.
+  async read( name ) {
+    for ( let round = 0 ; round < 25 ; round++ ) {
+      const out = await Prma.call( name );
+      if ( !out.stale ) return out;
+      await new Promise( function ( resolve ) { window.setTimeout( resolve , 1500 ); } );
+    }
+    throw new Error( Prma.t( "errors.busy" ) );
+  },
+
   // Renders every citation and the bibliography: the document's citations
   // from Apps Script, PRMA's rendering from here, written back by Apps
   // Script. A round repeats when the document changed in between or the
   // citations moved into or out of footnotes. Returns {count, missing}.
   async render() {
     for ( let round = 0 ; round < 4 ; round++ ) {
-      const state = await Prma.call( "docClusters" );
+      const state = await Prma.read( "docClusters" );
       const reply = await Prma.api( "/api/cite/document" , { style: state.style , clusters: state.clusters , format: "runs" } );
       const out = await Prma.call( "applyRender" , reply , state.clusters );
       if ( !out.again ) return out;
@@ -95,7 +106,7 @@ const Prma = {
 
   // The document's text, read by Apps Script, and what PRMA finds in it.
   async findPasted() {
-    const scan = await Prma.call( "adoptScan" );
+    const scan = await Prma.read( "adoptScan" );
     return Prma.api( "/api/cite/adopt" , { style: scan.style , paragraphs: scan.paragraphs , clusters: scan.clusters , ignore: scan.ignore } );
   },
 
