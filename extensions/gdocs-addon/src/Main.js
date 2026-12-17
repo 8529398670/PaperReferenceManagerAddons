@@ -1,12 +1,13 @@
-// PRMA References for Google Docs and Google Slides: the Extensions menu and
-// its commands.
+// PRMA References for Google Docs, Google Slides and Google Sheets: the
+// Extensions menu and its commands.
 // An Editor add-on: onOpen runs before the person has authorised anything,
 // so the menu's labels come from the bundled STRINGS, never from PRMA.
 // Everything that needs PRMA opens a page (picker, sidebar, progress
 // dialog), because only the pages can reach it.
 //
 // Scopes in Slides: presentations.currentonly (SlidesApp, this presentation
-// only). In Docs: documents.currentonly (DocumentApp, this document only) and
+// only). In Sheets: spreadsheets.currentonly (SpreadsheetApp, this
+// spreadsheet only). In Docs: documents.currentonly (DocumentApp, this document only) and
 // drive.file (the Docs REST API, only files the person chose). drive.file
 // does not cover the open document by itself, so the first command in a
 // document opens Google's file picker, pre-set to this document
@@ -29,7 +30,7 @@ function fileAccess_() {
 // True when the command may go on; otherwise opens the access dialog, which
 // runs the command `next` once this document is chosen.
 function gate_( next ) {
-  if ( onSlides_() || fileAccess_() ) return true;
+  if ( !onDocs_() || fileAccess_() ) return true;
   const template = HtmlService.createTemplateFromFile( "Access" );
   template.boot = boot_( { strings: strings_() , next: next , fileId: docId_() , appId: PICKER_APP_ID } );
   ui_().showModalDialog( template.evaluate().setWidth( 720 ).setHeight( 520 ) , t_( "access.title" ) );

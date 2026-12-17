@@ -1,4 +1,4 @@
-// PRMA References for Google Docs and Google Slides: the connection, the
+// PRMA References for Google Docs, Slides and Sheets: the connection, the
 // text, and the server functions the add-on's pages call through
 // google.script.run.
 //
@@ -107,6 +107,13 @@ function adoptScan() {
 
 function adoptWrap( spans ) {
   return host_().adoptWrap( ( Array.isArray( spans ) ? spans : [] ).slice( 0 , 1000 ) );
+}
+
+// Why spans PRMA is sure of would not be taken, without writing anything:
+// {skipped: [{reason, index}]}, or null in an editor that cannot tell.
+function adoptCheck( spans ) {
+  const host = host_();
+  return host.adoptCheck ? host.adoptCheck( ( Array.isArray( spans ) ? spans : [] ).slice( 0 , 1000 ) ) : null;
 }
 
 function adoptIgnore( text ) {

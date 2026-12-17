@@ -17,7 +17,7 @@ The full feature list, and how each one replaced the old app, is in [docs/FEATUR
 | `docker/` | Hardened Dockerfiles for the server and the optional worker, and the scripts that run them |
 | `extensions/browser-connector/` | **PRMA References**, a browser extension (Chrome, Firefox) that saves the paper you are reading. See its [README](extensions/browser-connector/README.md) |
 | `extensions/microsoft-office/` | **PRMA References** for Word, PowerPoint and Excel (Mac, Windows, web). See its [README](extensions/microsoft-office/README.md) |
-| `extensions/gdocs-addon/` | **PRMA References** for Google Docs and Google Slides. See its [README](extensions/gdocs-addon/README.md) |
+| `extensions/gdocs-addon/` | **PRMA References** for Google Docs, Google Slides and Google Sheets. See its [README](extensions/gdocs-addon/README.md) |
 | `extensions/libre-office/` | **PRMA References** for LibreOffice (text documents, spreadsheets, presentations). See its [README](extensions/libre-office/README.md) |
 | `extensions/zotero/` | **PRMA References** for Zotero, sends papers from desktop Zotero to PRMA. See its [README](extensions/zotero/README.md) |
 | `extensions/userscripts/` | DOI buttons with "already in your library" highlighting, and a Google Docs toolbar button |
@@ -33,7 +33,7 @@ The full feature list, and how each one replaced the old app, is in [docs/FEATUR
 - **Code, Datasets and Figures screens.** Repositories (with GitHub and OSF details), datasets and their papers, and figure crops with method-figure matching and picks.
 - **Review.** A per-paper screener with editable rules, extracted fields with the sentence each came from, and the missing pool screened on its abstracts.
 - **Summaries.** Optional LLM summaries per paper section (Claude, OpenAI or Gemini), only when asked, with a rollup to `.xlsx`.
-- **Citing.** CSL citations and bibliographies in Word, Google Docs, Google Slides and LibreOffice, from the styles in `config/citation-styles/`.
+- **Citing.** CSL citations and bibliographies in Word, Google Docs, Google Slides, Google Sheets and LibreOffice, from the styles in `config/citation-styles/`.
 - **Accounts.** No open signup: admins hand out login links or invite links. Roles, API keys, two-factor sign-in, sessions, activity log, backups.
 - **API and MCP.** Every screen's data is on the HTTP API, and most of it is an MCP tool, so agents can search, edit lists and run the screener. See [config/api.md](config/api.md) and [config/mcp.md](config/mcp.md).
 

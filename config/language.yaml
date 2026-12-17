@@ -3120,6 +3120,23 @@ gdocs:
       busy: The presentation kept changing while references were updated. Try again.
       no_cursor: Click inside a text box on a slide where it should go, then try again. Tables and speaker notes are not supported.
       box_full: This text box holds too many references. Put some of them in another text box.
+  # In Google Sheets these take the place of the entries of the same name above.
+  sheets:
+    pane:
+      style_help: Saved in this spreadsheet. Changing it re-renders every reference and the bibliography.
+      working: Updating the spreadsheet…
+      key_help: Make one in Paper Reference Manager under Account → API keys, and paste it here. The address and key are kept with your Google account, for this add-on only, never in a spreadsheet.
+      missing_help: These keys are cited in the spreadsheet but are not in your library, or have no author.
+      actions_heading: This spreadsheet
+      adopt_stuck_cell: A cell holds one reference, at the end of its text. Move this citation to the end of its cell, or to a cell of its own, and refresh.
+      adopt_stuck_unsupported: This text cannot be made a reference here. Add it again with Add/Edit reference.
+    picker:
+      style_first: This spreadsheet has no reference style yet. Pick one first; you can change it later in Extensions → PRMA References → Style & settings.
+    errors:
+      busy: The spreadsheet kept changing while references were updated. Try again.
+      no_cursor: Click the cell the reference should go in, then try again.
+      formula_cell: This cell holds a formula. Pick a cell with text, or an empty one, for the reference.
+      cell_full: This reference cites too many papers. Split it over two cells.
 word:
   manifest:
     provider: Paper Reference Manager

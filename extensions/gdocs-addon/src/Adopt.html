@@ -175,8 +175,23 @@
       Adopt.cards = [];
       Prma.status( "status" , Prma.t( "pane.working" ) );
       const found = await Prma.findPasted();
+      // The editor may know why a span PRMA is sure of is still text (in
+      // Sheets: not at the end of its cell); otherwise it changed meanwhile.
+      const sure = found.found.filter( function ( span ) { return span.status === "sure"; } );
+      const reasons = {};
+      if ( sure.length ) {
+        try {
+          const check = await Prma.call( "adoptCheck" , sure );
+          ( check && check.skipped || [] ).forEach( function ( skip ) { if ( Number.isInteger( skip.index ) ) reasons[ skip.index ] = skip.reason; } );
+        } catch ( error ) {
+          // Keep the general reason.
+        }
+      }
+      let nth = -1;
       const spans = found.found.map( function ( span ) {
-        return span.status === "sure" ? Object.assign( {} , span , { stuck: true , reason: "changed" } ) : span;
+        if ( span.status !== "sure" ) return span;
+        nth += 1;
+        return Object.assign( {} , span , { stuck: true , reason: reasons[ nth ] || "changed" } );
       } );
       spans.forEach( function ( span ) { list.appendChild( Adopt.card( span ) ); } );
       const note = document.getElementById( "reflist-text" );

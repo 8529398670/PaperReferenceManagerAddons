@@ -1,6 +1,6 @@
-# PRMA References (Google Docs and Google Slides add-on)
+# PRMA References (Google Docs, Google Slides and Google Sheets add-on)
 
-Cite papers from your Paper Reference Manager library while you write in Google Docs or Google Slides, and build the bibliography from them. It does what the Word add-in (`extensions/microsoft-office/README.md`) does, in the same way. References are rendered by the same `POST /api/cite/document` call and the same CSL styles in `config/citation-styles/`.
+Cite papers from your Paper Reference Manager library while you write in Google Docs, Google Slides or Google Sheets, and build the bibliography from them. It does what the Word add-in (`extensions/microsoft-office/README.md`) does, in the same way. References are rendered by the same `POST /api/cite/document` call and the same CSL styles in `config/citation-styles/`.
 
 It is a Google Workspace **Editor add-on**. It carries no PRMA address: each person points it at their own Paper Reference Manager. That PRMA must be reachable over https from the person's browser, and it must be new enough to allow the add-on (see "How it works").
 
@@ -42,6 +42,18 @@ The menu, the picker, the styles and the connection are the same as in Docs, and
 - The add-on finds its own boxes by their alt text titles: `PRMA references`, `PRMA references title` and `PRMA notes`. Leave those as they are.
 - For some seconds after a write, Google can give the next script an old copy of the presentation. The add-on recognises one by the text it last wrote and waits for the new copy, so a refresh right after an insert can take a few seconds longer.
 - There is no file chooser on first use: `presentations.currentonly` covers the open presentation.
+
+### In Google Sheets
+
+It works like the Excel add-in (`static/word/excel.js`). The menu, the picker, the styles and the connection are the same as in Docs. What differs:
+
+- Select a cell first. A new reference goes at the end of its text, and a cell holds one reference, which can cite several papers. With the cell of a reference selected, **Add/Edit reference** edits it. A formula cell is refused.
+- **Insert bibliography** adds a **References** sheet at the end: a title in A1, then one entry per row. It is found by the named range `PRMA_BIB`, so you can rename or move the sheet.
+- References are numbered sheet by sheet in tab order, then row by row, then column by column.
+- Italic and bold are kept. A Sheets cell has no superscript or small caps, so those are written as plain text. A note style puts the full note in the cell.
+- Each reference is a named range `PRMA_CITE_<random>` on its cell, and the papers it cites are in the document property `prma.cell.<name>`, with the exact text last written. Inserting or deleting rows and columns moves the names with their cells. When a reference's text is gone (deleted, retyped, or sorted into another cell), its name is removed, and the next refresh picks the text up as a pasted citation.
+- A pasted citation becomes a reference only at the end of a cell that has none yet.
+- There is no file chooser on first use: `spreadsheets.currentonly` covers the open spreadsheet.
 
 ## Connecting
 
@@ -104,7 +116,7 @@ The publishing account is banjo.kazooie.2955@gmail.com, and the Cloud project is
    - Authorized domain `5404097.org`.
    - Add the scopes from `src/appsscript.json`.
 4. **OAuth verification.** Google counts `script.container.ui` as sensitive, so the app must be verified before the listing can be approved. Google checks the brand (name, logo, domains) and then reviews the sensitive scope. The review needs a demo video and a justification for each scope. Both are in `extensions/gdocs-addon/listing/listing.md` (sections "OAuth verification justification" and "Demo video script"). While it is unverified, people see an "unverified app" warning when they authorise it.
-5. **Marketplace SDK app configuration.** Enable the **Google Workspace Marketplace SDK**. Under **App Configuration**, choose **Editor add-on → Docs add-on** and **Slides add-on**, and give each the same script ID and the version number of a deployment. Adding an integration to the published listing needs a new review. Make the deployment with **Deploy → New deployment → Add-on** in the Apps Script editor.
+5. **Marketplace SDK app configuration.** Enable the **Google Workspace Marketplace SDK**. Under **App Configuration**, choose **Editor add-on → Docs add-on**, **Slides add-on** and **Sheets add-on**, and give each the same script ID and the version number of a deployment. Adding an integration to the published listing needs a new review. Make the deployment with **Deploy → New deployment → Add-on** in the Apps Script editor.
 6. **Store listing.** Under **Store Listing**, paste the fields from `extensions/gdocs-addon/listing/listing.md` (name, descriptions, category, links, contact). Upload the icons (`icon-32.png`, `icon-128.png`) and the card banner (`banner-220x140.png`) from `extensions/gdocs-addon/listing/`, and add screenshots.
 7. **Visibility.** Set visibility to **Public** (required for a @gmail.com publisher), and choose **Unlisted** if you want it out of search. Submit for review.
 
@@ -130,6 +142,7 @@ After approval, share the listing's link. Each person installs it from there and
   - `src/Api.js`: each person's PRMA address and key (user properties), and the functions the pages call through `google.script.run`.
   - `src/Host.js`: which editor the add-on is running in, and that editor's functions and text.
   - `src/Slides.js`: the presentation model, with SlidesApp only.
+  - `src/Sheets.js`: the spreadsheet model, with SpreadsheetApp only.
   - `src/Doc.js`: the document model.
     - DocumentApp finds the cursor, and a unique marker is put there.
     - The Docs REST API (the advanced Docs service) finds that marker's index, reads the named ranges, footnotes and tabs, and writes each refresh as one `batchUpdate`.

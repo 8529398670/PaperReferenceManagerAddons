@@ -8,16 +8,16 @@ Fields for the Marketplace SDK **Store Listing** page. Paste each block as it is
 PRMA References
 ```
 
-## Short description (max 200 characters; this one is 198)
+## Short description (max 200 characters; this one is 200)
 
 ```
-Cite papers from your own Paper Reference Manager library in Google Docs™ and Google Slides™, and build the bibliography in any CSL style. You connect your own server. Nothing goes to the publisher.
+Cite papers from your own Paper Reference Manager library in Google Docs™, Slides™ and Sheets™, and build the bibliography in any CSL style. You connect your own server. Nothing goes to the publisher.
 ```
 
 ## Detailed description (max 16000 characters, plain text)
 
 ```
-PRMA References lets you cite papers from your own Paper Reference Manager (PRMA) library while you write in Google Docs™ and Google Slides™, and builds the bibliography from those references.
+PRMA References lets you cite papers from your own Paper Reference Manager (PRMA) library while you write in Google Docs™, Google Slides™ and Google Sheets™, and builds the bibliography from those references.
 
 Features
 
@@ -34,10 +34,16 @@ In Google Slides™
 - With a note style, each reference is a superscript number and the slide's notes are along its bottom.
 - Tables and speaker notes are not supported.
 
+In Google Sheets™
+
+- Select a cell and add a reference: it goes at the end of the cell's text. One reference per cell; it can cite several papers.
+- The bibliography goes on its own References sheet, one entry per row.
+- References are numbered sheet by sheet, then row by row. Formula cells are left alone.
+
 How to connect
 
 1. In your Paper Reference Manager, make an API key under Account, API keys. A user key is enough.
-2. In Google Docs™ or Google Slides™, open Extensions, PRMA References, Style & settings.
+2. In Google Docs™, Google Slides™ or Google Sheets™, open Extensions, PRMA References, Style & settings.
 3. Enter your PRMA's address (the https address you open it at) and paste the key.
 4. Press Save, then Test connection.
 
@@ -57,7 +63,7 @@ Questions and bug reports: https://prma-references.5404097.org/support.html
 Privacy policy: https://prma-references.5404097.org/privacy.html
 Terms of service: https://prma-references.5404097.org/terms.html
 
-Google Docs™ and Google Slides™ are trademarks of Google LLC.
+Google Docs™, Google Slides™ and Google Sheets™ are trademarks of Google LLC.
 ```
 
 ## Category
@@ -101,9 +107,13 @@ Lets the add-on open, through the Docs REST API (advanced Docs service), only fi
 
 Lets the add-on read and change only the presentation it runs in, through SlidesApp: the cursor, inserting references and the references slide, and the presentation's style property.
 
+### https://www.googleapis.com/auth/spreadsheets.currentonly (Google Sheets)
+
+Lets the add-on read and change only the spreadsheet it runs in, through SpreadsheetApp: the current cell, inserting references and the References sheet, the named ranges that mark each reference, and the spreadsheet's style property.
+
 ### https://www.googleapis.com/auth/script.container.ui
 
-The add-on shows its own user interface inside Google Docs and Google Slides: a sidebar (Style & settings) and dialogs (the reference picker, and a small progress dialog while references are refreshed). Showing a sidebar or dialog in the document that contains the add-on requires this scope. It gives no access to any user data.
+The add-on shows its own user interface inside Google Docs, Google Slides and Google Sheets: a sidebar (Style & settings) and dialogs (the reference picker, and a small progress dialog while references are refreshed). Showing a sidebar or dialog in the document that contains the add-on requires this scope. It gives no access to any user data.
 
 ## Demo video script
 

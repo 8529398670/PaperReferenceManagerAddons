@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PRMA References - Privacy policy</title>
-<meta name="description" content="Privacy policy for the PRMA References add-on for Google Docs and Google Slides.">
+<meta name="description" content="Privacy policy for the PRMA References add-on for Google Docs, Google Slides and Google Sheets.">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <style>
 :root{color-scheme:light dark;--bg:#fff;--fg:#1d2330;--muted:#5a6475;--accent:#046a38;--line:#d9dee7}
@@ -32,28 +32,29 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}
 </header>
 <h1>Privacy policy</h1>
 <p class="meta">Effective date: 2026-12-17</p>
-<p>This policy describes how the PRMA References add-on for Google Docs and Google Slides ("the add-on") handles data. In short: the add-on has no server of its own, and its publisher collects nothing.</p>
+<p>This policy describes how the PRMA References add-on for Google Docs, Google Slides and Google Sheets ("the add-on") handles data. In short: the add-on has no server of its own, and its publisher collects nothing.</p>
 
 <h2>What the publisher collects</h2>
 <p>Nothing. The publisher operates no server for the add-on and receives no document content, no account information, no addresses, no API keys and no usage data. The add-on contains no analytics, no advertising and no tracking, and no data is sold or shared with anyone.</p>
 
 <h2>How the add-on works</h2>
-<p>The add-on runs inside Google Docs and Google Slides, on Google's Apps Script platform. Each user connects it to their own Paper Reference Manager (PRMA) server, which the user (or their organisation) operates. The add-on's pages, running in your browser, talk directly to that server.</p>
+<p>The add-on runs inside Google Docs, Google Slides and Google Sheets, on Google's Apps Script platform. Each user connects it to their own Paper Reference Manager (PRMA) server, which the user (or their organisation) operates. The add-on's pages, running in your browser, talk directly to that server.</p>
 
 <h2>Data the add-on stores</h2>
 <ul>
 <li><strong>Your PRMA address and API key.</strong> You enter these in Style &amp; settings. They are stored in Apps Script user properties belonging to your Google account, so they are available in every document you open. They are never written into a document and are not visible to other people who use the add-on on the same document. The <strong>Forget</strong> button deletes both. This data is held by Google as part of the Apps Script platform and is not accessible to the publisher.</li>
 <li><strong>The reference style</strong> for a document is stored in that document's properties, shared by everyone who uses the add-on on it.</li>
-<li><strong>References</strong> are stored in the document as named ranges. The list of cited papers' keys is part of the document (or, for very long lists, of its properties). In Google Slides, each text box's references are stored in the presentation's properties.</li>
+<li><strong>References</strong> are stored in the document as named ranges. The list of cited papers' keys is part of the document (or, for very long lists, of its properties). In Google Slides, each text box's references are stored in the presentation's properties. In Google Sheets, each reference is a named range on its cell, and the papers it cites are stored in the spreadsheet's properties.</li>
 </ul>
 
 <h2>Google user data and permissions</h2>
-<p>The add-on requests four Google permissions (OAuth scopes), the narrowest that let it work:</p>
+<p>The add-on requests five Google permissions (OAuth scopes), the narrowest that let it work:</p>
 <ul>
 <li><code>https://www.googleapis.com/auth/documents.currentonly</code>: lets the add-on read and change only the document it is running in, through Apps Script's DocumentApp. It is used to find the cursor, insert references and the bibliography there, and keep the reference style in the document's properties.</li>
 <li><code>https://www.googleapis.com/auth/drive.file</code>: lets the add-on open only files you have chosen for it. The first time you use the add-on in a document, Google's file picker opens on that document and you choose it; the add-on can then read and write that one document through the Google Docs API (Apps Script's advanced Docs service), which it needs to place references in footnotes and tabs. It cannot see or open any other file in your Google Drive.</li>
 <li><code>https://www.googleapis.com/auth/presentations.currentonly</code>: lets the add-on read and change only the presentation it is running in, through Apps Script's SlidesApp. It is used in Google Slides to find the cursor, insert references and the references slide, and keep the reference style in the presentation's properties.</li>
-<li><code>https://www.googleapis.com/auth/script.container.ui</code>: used to show the add-on's sidebar and dialogs inside Google Docs and Google Slides.</li>
+<li><code>https://www.googleapis.com/auth/spreadsheets.currentonly</code>: lets the add-on read and change only the spreadsheet it is running in, through Apps Script's SpreadsheetApp. It is used in Google Sheets to find the current cell, insert references and the References sheet, and keep the reference style in the spreadsheet's properties.</li>
+<li><code>https://www.googleapis.com/auth/script.container.ui</code>: used to show the add-on's sidebar and dialogs inside Google Docs, Google Slides and Google Sheets.</li>
 </ul>
 <p>Google user data accessed through these permissions is used only to provide the add-on's visible features. It is not transferred to the publisher, is not used for advertising, and is not read by humans.</p>
 <p>PRMA References' use and transfer of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
@@ -72,7 +73,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}
 <p>Only your browser sends data, and only to the PRMA server address you entered. It is sent with your API key, and the key is never sent anywhere else. The following is sent:</p>
 <ul>
 <li>When references are rendered: the reference style name and, for each reference in the document, the keys of the papers it cites (in document order).</li>
-<li>When you press Refresh references: the document's text (in Google Slides, the text of the slides' text boxes), so that your PRMA can find references that were pasted in as plain text and offer to turn them into managed references. The text of existing managed references is blanked out first. Your PRMA uses the text only to answer that request.</li>
+<li>When you press Refresh references: the document's text (in Google Slides, the text of the slides' text boxes; in Google Sheets, the text of the cells that hold text), so that your PRMA can find references that were pasted in as plain text and offer to turn them into managed references. The text of existing managed references is blanked out first. Your PRMA uses the text only to answer that request.</li>
 <li>When you search in the paper picker: the words you type in the search box.</li>
 <li>When you add papers or choose a style: the keys of those papers, and requests for the list of available styles and for your library's status.</li>
 </ul>
