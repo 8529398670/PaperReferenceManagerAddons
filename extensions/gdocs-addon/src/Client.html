@@ -77,6 +77,28 @@ const Prma = {
     return data;
   },
 
+  // Fills a style <select>: the styles the person's PRMA has, or the ones
+  // shipped with the add-on (BOOT.styles) when there is no connection or PRMA
+  // does not answer, so a style can be chosen before connecting. Returns
+  // PRMA's default style and the error, if any.
+  async fillStyles( select , connected ) {
+    let styles = BOOT.styles || [];
+    let preset = "";
+    let failed = null;
+    if ( connected ) {
+      try {
+        const reply = await Prma.api( "/api/cite/styles" );
+        styles = reply.styles.filter( function ( style ) { return style.ok; } );
+        preset = reply.default || "";
+      } catch ( error ) {
+        failed = error;
+      }
+    }
+    select.replaceChildren( new Option( Prma.t( "pane.style_none" ) , "" ) );
+    styles.forEach( function ( style ) { select.appendChild( new Option( style.title , style.id ) ); } );
+    return { preset: preset , error: failed };
+  },
+
   // A server function that reads the file, asked again while Google still
   // gives it an old copy (Slides.js): right after a write, for some seconds.
   async read( name ) {

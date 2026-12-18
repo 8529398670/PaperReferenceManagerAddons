@@ -3022,6 +3022,8 @@ gdocs:
     style_help: Saved in this document. Changing it re-renders every reference and the bibliography.
     style_none: Choose a style…
     style_saved: Style saved. References updated.
+    style_saved_offline: Style saved. It will be used once you connect below.
+    style_cleared: Style cleared.
     working: Updating the document…
     connection_heading: Connection
     server_label: Your PRMA address

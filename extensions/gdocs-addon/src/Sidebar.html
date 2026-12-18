@@ -56,17 +56,12 @@
   const MASK = "••••••••";
 
   const Pane = {
-    async loadStyles( current ) {
+    async loadStyles( current , connected ) {
       const select = document.getElementById( "style" );
-      select.replaceChildren( new Option( Prma.t( "pane.style_none" ) , "" ) );
-      try {
-        const reply = await Prma.api( "/api/cite/styles" );
-        reply.styles.filter( function ( style ) { return style.ok; } ).forEach( function ( style ) { select.appendChild( new Option( style.title , style.id ) ); } );
-        Prma.status( "style-status" , "" );
-      } catch ( error ) {
-        Prma.status( "style-status" , error.message , false );
-      }
+      const out = await Prma.fillStyles( select , connected );
       select.value = current || "";
+      if ( out.error ) Prma.status( "style-status" , out.error.message , false );
+      else Prma.status( "style-status" , "" );
     },
 
     async refresh() {
@@ -103,6 +98,11 @@
         try {
           await Prma.call( "setDocStyle" , event.target.value );
           state.style = event.target.value;
+          const link = await Prma.connection();
+          if ( !link.server || !link.key ) {
+            Prma.status( "style-status" , Prma.t( state.style ? "pane.style_saved_offline" : "pane.style_cleared" ) , true );
+            return;
+          }
           await Pane.refresh();
           Prma.status( "style-status" , Prma.t( "pane.style_saved" ) , true );
         } catch ( error ) {
@@ -132,7 +132,7 @@
           server.value = Prma.link.server;
           key.value = MASK;
           Prma.status( "key-status" , Prma.t( "pane.key_saved" ) , true );
-          Pane.loadStyles( document.getElementById( "style" ).value || state.style );
+          Pane.loadStyles( document.getElementById( "style" ).value || state.style , true );
         } catch ( error ) {
           Prma.status( "key-status" , error.message , false );
         }
@@ -157,8 +157,7 @@
           Prma.status( "key-status" , Prma.t( "pane.test_failed" , { error: error.message } ) , false );
         }
       } );
-      if ( state.server && state.hasKey ) Pane.loadStyles( state.style );
-      else document.getElementById( "style" ).replaceChildren( new Option( Prma.t( "pane.style_none" ) , "" ) );
+      Pane.loadStyles( state.style , Boolean( state.server && state.hasKey ) );
     },
   };
 

@@ -143,14 +143,9 @@
 
     async loadStyles() {
       const select = document.getElementById( "style" );
-      select.replaceChildren( new Option( Prma.t( "pane.style_none" ) , "" ) );
-      try {
-        const reply = await Prma.api( "/api/cite/styles" );
-        reply.styles.filter( function ( style ) { return style.ok; } ).forEach( function ( style ) { select.appendChild( new Option( style.title , style.id ) ); } );
-        if ( reply.default ) select.value = reply.default;
-      } catch ( error ) {
-        // load() shows the error.
-      }
+      // load() shows the error, if there is one.
+      const out = await Prma.fillStyles( select , Boolean( BOOT.connected ) );
+      if ( out.preset ) select.value = out.preset;
       Picker.drawChosen();
     },
 
@@ -212,8 +207,8 @@
       document.getElementById( "cancel" ).addEventListener( "click" , function () { google.script.host.close(); } );
       Picker.drawChosen();
       search.focus();
-      if ( !BOOT.connected ) return;
       if ( Picker.needStyle ) Picker.loadStyles();
+      if ( !BOOT.connected ) return;
       if ( Picker.editing ) Picker.loadChosen();
       Picker.load( "" );
     },

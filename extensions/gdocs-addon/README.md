@@ -11,7 +11,7 @@ The add-on adds **Extensions → PRMA References** to Google Docs:
 - **Add/Edit reference.** The first time in a document, it asks for the reference style. The style is saved with the document, and everyone who uses the add-on on it shares that style. Then a picker opens on the papers you added most recently. Type to search by title, author or DOI. Click papers to add them to the reference, then press Enter. To edit a reference, put the cursor inside it (or just after it) first.
 - **Insert bibliography.** Puts the bibliography at the cursor, in its own paragraph. If the document already has one, it brings it up to date.
 - **Refresh references.** Renders every reference and the bibliography again. It also lists papers that could not be cited, and picks up citations written as plain text (see below). Press it after moving or deleting references, so numbered styles renumber.
-- **Style & settings.** Opens a sidebar where you change the style (everything re-renders), refresh, open the pasted citations dialog, and connect to PRMA.
+- **Style & settings.** Opens a sidebar where you change the style (everything re-renders), refresh, open the pasted citations dialog, and connect to PRMA. Before connecting, the list shows the styles shipped with the add-on, and the one you choose is saved for later; once connected, it shows your PRMA's styles.
 
 Notes:
 
@@ -66,7 +66,7 @@ The address and key are kept with your Google account, in this add-on's own user
 
 ## Building and installing
 
-The code is in `extensions/gdocs-addon/src/`. `scripts/gdocs_addon.sh` builds it into `extensions/gdocs-addon/build/`, adding `Strings.js`, which is the `gdocs:` block of `config/language.yaml`. `clasp` uploads the build. Nothing in it names a PRMA server.
+The code is in `extensions/gdocs-addon/src/`. `scripts/gdocs_addon.sh` builds it into `extensions/gdocs-addon/build/`, adding `Strings.js`, which is the `gdocs:` block of `config/language.yaml`, and `Styles.js`, the usable styles in `config/citation-styles/`. `clasp` uploads the build. Nothing in it names a PRMA server.
 
 ### One-time setup
 

@@ -76,6 +76,7 @@ function menuAddCitation() {
     const template = HtmlService.createTemplateFromFile( "Picker" );
     template.boot = boot_( {
       strings: strings_() ,
+      styles: STYLES ,
       keys: current ? current.keys : [] ,
       editId: current ? current.id : "" ,
       editName: current ? current.name : "" ,
@@ -121,7 +122,7 @@ function menuSidebar() {
   try {
     if ( !gate_( "menuSidebar" ) ) return;
     const template = HtmlService.createTemplateFromFile( "Sidebar" );
-    template.boot = boot_( { strings: strings_() } );
+    template.boot = boot_( { strings: strings_() , styles: STYLES } );
     ui_().showSidebar( template.evaluate().setTitle( t_( "pane.title" ) ) );
   } catch ( error ) {
     alert_( error );
