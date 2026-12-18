@@ -18,10 +18,12 @@
 //   of the presentation. Its text box is tagged PRMABIBBODY. A long one
 //   spills onto more slides; extras are removed when it shrinks. Moved
 //   reference slides stay where they were moved.
-// - A note style (Chicago full note) puts a superscript number in the text
-//   (between invisible word joiners, U+2060, so it is told apart from
-//   digits in the slide's own text), and that slide's notes in a text box along the bottom of the slide,
+// - A note style (Chicago full note) puts a superscript number in the text,
+//   and that slide's notes in a text box along the bottom of the slide,
 //   tagged PRMANOTES. Numbers start at 1 on each slide.
+// - A citation that is only numbers (a note number, or a numeric style such
+//   as Nature or IEEE) goes between invisible word joiners, U+2060, so it is
+//   told apart from digits in the slide's own text (joinBareNumber).
 //
 // Needs PowerPointApi 1.5 (the text selection). Superscript (1.8) and the
 // slide size (1.10) are used where the host has them.
@@ -216,6 +218,21 @@ const PrmaSlides = {
     return Object.assign( { text: text , italic: false , bold: false , superscript: false , subscript: false , smallCaps: false } , flags || {} );
   },
 
+  // A citation that is only numbers (a note number, or a numeric style such
+  // as Nature or IEEE: "1", "2,3", "4-6") gets invisible word joiners (U+2060)
+  // at both ends. Its saved text is then unique, so the next refresh cannot
+  // take the same digits in the slide's own text for it and overwrite them.
+  BARE_NUMBER: /^[\d\s,;\-\u2010-\u2015]+$/,
+  JOINER: "\u2060",
+
+  joinBareNumber( runs ) {
+    if ( !runs.length || !this.BARE_NUMBER.test( this.plain( runs ) ) ) return runs;
+    const out = runs.map( function ( run ) { return Object.assign( {} , run ); } );
+    out[ 0 ].text = this.JOINER + out[ 0 ].text;
+    out[ out.length - 1 ].text += this.JOINER;
+    return out;
+  },
+
   citeRuns( rendered , keys ) {
     let runs = Prma.runs( rendered.html );
     const missing = rendered.missing || [];
@@ -248,12 +265,10 @@ const PrmaSlides = {
           const list = notesBySlide.get( cite.slide ) || [];
           list.push( runs );
           notesBySlide.set( cite.slide , list );
-          // Invisible word joiners around the number make its text unique, so
-          // the next refresh cannot take a digit in the slide's own text for it.
-          const number = "\u2060" + list.length + "\u2060";
-          cite.entry.runs = PrmaSlides.canSuperscript() ? [ PrmaSlides.run( number , { superscript: true } ) ] : [ PrmaSlides.run( "(" + number + ")" ) ];
+          const number = PrmaSlides.joinBareNumber( [ PrmaSlides.run( String( list.length ) , { superscript: true } ) ] );
+          cite.entry.runs = PrmaSlides.canSuperscript() ? number : [ PrmaSlides.run( "(" + PrmaSlides.plain( number ) + ")" ) ];
         } else {
-          cite.entry.runs = runs;
+          cite.entry.runs = PrmaSlides.joinBareNumber( runs );
         }
       } );
 
