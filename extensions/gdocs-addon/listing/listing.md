@@ -87,9 +87,9 @@ Free.
 
 ## Graphics
 
-- App icons: `icon-32.png` (32x32) and `icon-128.png` (128x128), in this folder.
+- App icons: `icon-32.png` (32x32) and `icon-128.png` (128x128), in this folder. The 48x48 and 96x96 slots take `icon-128.png` scaled down.
 - Card banner: `banner-220x140.png` (220x140), in this folder.
-- Screenshots (1280x800), in this folder: `screenshot-1-picker.png`, `screenshot-2-sidebar.png`, `screenshot-3-cited.png`, `screenshot-4-slides.png`. Marketplace asks for at least one, at 1280x800 or 640x400.
+- Screenshots (1280x800), in this folder: `screenshot-1-picker.png`, `screenshot-2-sidebar.png`, `screenshot-3-cited.png`, `screenshot-4-slides.png`, `screenshot-5-sheets.png`. Marketplace asks for at least one, at 1280x800 or 640x400.
 
 ## OAuth verification justification
 
