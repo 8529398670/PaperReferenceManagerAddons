@@ -3072,6 +3072,80 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Search the paper sites"
+      },
+      "description": "Search OpenAlex, arXiv, PubMed, Crossref or OpenReview for papers, newest first (crossref and openreview: best match first), and say which are already in the library. The server asks the site, so the caller needs no access to it. Nothing is saved. Searches of one site wait for each other, with the pause that site asks for.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "abstracts": {
+            "default": true,
+            "description": "Include abstracts. Default true.",
+            "type": "boolean"
+          },
+          "cites": {
+            "description": "openalex only: works citing any of these, as OpenAlex ids, comma-separated (at most 50).",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Papers a page. Default 50.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "new_only": {
+            "description": "Leave out papers already in the library. total still counts them.",
+            "type": "boolean"
+          },
+          "page": {
+            "default": 1,
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "publisher": {
+            "description": "openalex only: one publisher and its imprints, as an OpenAlex id (P4310319965 is Springer Nature).",
+            "type": "string"
+          },
+          "q": {
+            "description": "The search, in that site's own syntax. openalex: AND, OR, NOT, parentheses and \"phrases\", over title and abstract. arxiv: abs:fMRI AND (abs:transformer OR ti:mamba). pubmed: fMRI[Title/Abstract] AND .... crossref: plain words, or one DOI to get its record. openreview: plain words.",
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "since": {
+            "description": "Only papers from this day on, such as 2026-12-01: published (openalex, crossref), submitted (arxiv, openreview) or entered (pubmed).",
+            "type": "string"
+          },
+          "source": {
+            "default": "openalex",
+            "description": "The site to search. Default openalex.",
+            "enum": [
+              "openalex",
+              "arxiv",
+              "pubmed",
+              "crossref",
+              "openreview"
+            ],
+            "type": "string"
+          },
+          "until": {
+            "description": "Only papers up to this day.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "find_papers",
+      "route": "GET /api/find",
+      "title": "Search the paper sites"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "A saved search's last crawl"
       },
       "description": "The works the last crawl for a saved search found, best score first.",

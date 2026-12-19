@@ -75,6 +75,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`delete_screener_setup`](#delete_screener_setup) | [`POST /api/review/setups/{setup}/delete`](api.md#post-apireviewsetupssetupdelete) | admin keys | Delete a rule setup (admin) |
 | [`delete_summary`](#delete_summary) | [`POST /api/summaries/delete`](api.md#post-apisummariesdelete) | any key | Delete a summary |
 | [`figure_picks`](#figure_picks) | [`GET /api/figures/state`](api.md#get-apifiguresstate) | any key | A view's picks and skipped papers |
+| [`find_papers`](#find_papers) | [`GET /api/find`](api.md#get-apifind) | any key | Search the paper sites |
 | [`get_crawl`](#get_crawl) | [`GET /api/crawl/{search}`](api.md#get-apicrawlsearch) | any key | A saved search's last crawl |
 | [`get_list`](#get_list) | [`GET /api/lists/{slug}`](api.md#get-apilistsslug) | any key | Read a list |
 | [`get_list_sheet`](#get_list_sheet) | [`GET /api/lists/{slug}/sheet`](api.md#get-apilistsslugsheet) | any key | A list's Google Sheet mirror |
@@ -1302,6 +1303,31 @@ Every picked figure (in pick order) and every skipped paper of one view.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `view` | string | no | one of `all`, `method`; default `all` | "all" (default): every figure. "method": the figures whose caption reads as a model design. |
+
+## find_papers
+
+Search OpenAlex, arXiv, PubMed, Crossref or OpenReview for papers, newest first (crossref and openreview: best match first), and say which are already in the library. The server asks the site, so the caller needs no access to it. Nothing is saved. Searches of one site wait for each other, with the pause that site asks for.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/find`](api.md#get-apifind) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `abstracts` | boolean | no | default `true` | Include abstracts. Default true. |
+| `cites` | string | no |  | openalex only: works citing any of these, as OpenAlex ids, comma-separated (at most 50). |
+| `limit` | integer | no | 1 to 100; default `50` | Papers a page. Default 50. |
+| `new_only` | boolean | no |  | Leave out papers already in the library. total still counts them. |
+| `page` | integer | no | 1 to 1000; default `1` |  |
+| `publisher` | string | no |  | openalex only: one publisher and its imprints, as an OpenAlex id (P4310319965 is Springer Nature). |
+| `q` | string | no | at most 4000 characters | The search, in that site's own syntax. openalex: AND, OR, NOT, parentheses and "phrases", over title and abstract. arxiv: abs:fMRI AND (abs:transformer OR ti:mamba). pubmed: fMRI[Title/Abstract] AND .... crossref: plain words, or one DOI to get its record. openreview: plain words. |
+| `since` | string | no |  | Only papers from this day on, such as 2026-12-01: published (openalex, crossref), submitted (arxiv, openreview) or entered (pubmed). |
+| `source` | string | no | one of `openalex`, `arxiv`, `pubmed`, `crossref`, `openreview`; default `openalex` | The site to search. Default openalex. |
+| `until` | string | no |  | Only papers up to this day. |
 
 ## get_crawl
 

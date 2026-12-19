@@ -1,5 +1,6 @@
 """Phase 7's extras: saved searches, the missing.xlsx workbook, the
-research-log check and the citation-graph crawl. See app/extras/.
+research-log check, the citation-graph crawl and searching the paper
+sites. See app/extras/.
 """
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from starlette.responses import Response
 from app.apidocs import PATH, QUERY, Reply, route
 from app.apidocs import Request as RequestType
 from app.extras import crawl as cr
+from app.extras import find as finder
 from app.extras import logcheck, xlsx
 from app.extras.searches import SavedSearches, SearchError
 from app.library.catalogue import public
@@ -478,3 +480,70 @@ def crawl_export(request: Request, body: CrawlExportQuery) -> Response:
         rows[view] = [[r["score"], r["hits"], r["links"], r["depth"], r.get("from_title") or r.get("from") or "", r.get("how") or ""]
                       + xlsx.work_row({**r, "conn": r["links"], "lib_cites": "", "cites_lib": ""}, proxy) for r in result.get(f"{view}_rows") or []]
     return attachment(xlsx.workbook([("Novel", header, rows["novel"]), ("Visited", header, rows["visited"])]), f"crawl-{search['name']}")
+
+# -- searching the paper sites -------------------------------------------------------------
+
+class FindQuery(RequestType):
+    source: Annotated[Literal["openalex", "arxiv", "pubmed", "crossref", "openreview"], QUERY, Meta(
+        description="The site to search. Default openalex.", extra={"error": "source must be one of: " + ", ".join(finder.SOURCES)},
+    )] = "openalex"
+    q: Annotated[str, QUERY, Meta(max_length=4000, description=(
+        'The search, in that site\'s own syntax. openalex: AND, OR, NOT, parentheses and "phrases", over title and abstract. arxiv: abs:fMRI AND '
+        '(abs:transformer OR ti:mamba). pubmed: fMRI[Title/Abstract] AND .... crossref: plain words, or one DOI to get its record. openreview: plain words.'
+    ))] = ""
+    since: Annotated[str, QUERY, Meta(description=(
+        "Only papers from this day on, such as 2026-12-01: published (openalex, crossref), submitted (arxiv, openreview) or entered (pubmed)."
+    ))] = ""
+    until: Annotated[str, QUERY, Meta(description="Only papers up to this day.")] = ""
+    cites: Annotated[str, QUERY, Meta(description="openalex only: works citing any of these, as OpenAlex ids, comma-separated (at most 50).")] = ""
+    publisher: Annotated[str, QUERY, Meta(description="openalex only: one publisher and its imprints, as an OpenAlex id (P4310319965 is Springer Nature).")] = ""
+    new_only: Annotated[bool, QUERY, Meta(description="Leave out papers already in the library. total still counts them.")] = False
+    abstracts: Annotated[bool, QUERY, Meta(description="Include abstracts. Default true.")] = True
+    page: Annotated[int, QUERY, Meta(ge=1, le=1000, extra={"error": "page must be 1-1000"})] = 1
+    limit: Annotated[int, QUERY, Meta(ge=1, le=100, description="Papers a page. Default 50.", extra={"error": "limit must be 1-100"})] = 50
+
+
+class FindReply(Reply):
+    works: Annotated[list[dict[str, Any]], Meta(description=(
+        "source, id (the site's own), title, doi, year, date, journal, authors, abstract, url, type, and in_library (by DOI or by title)."
+    ))]
+    total: Annotated[int, Meta(description="How many the site says match. openreview counts before the dates are applied.")]
+    next: Annotated[int | None, Meta(description="The next page, or null on the last one.")]
+    error: Annotated[str, Meta(description="Why the site could not be searched; empty when it was. works is then empty, which does not mean nothing matches.")]
+
+
+@route(
+    "GET /api/find", summary="Search the paper sites",
+    tag="Find papers",
+    description=(
+        "Search OpenAlex, arXiv, PubMed, Crossref or OpenReview for papers, newest first (crossref and openreview: best match first), and say which are "
+        "already in the library. The server asks the site, so the caller needs no access to it. Nothing is saved. Searches of one site wait for each "
+        "other, with the pause that site asks for."
+    ),
+    mcp="find_papers", read_only=True,
+)
+def find_papers(request: Request, body: FindQuery) -> FindReply:
+    library = request.app.state.settings.get().library
+    if body.source == "openalex" and not library.openalex_enabled:
+        raise Refused(409, "OpenAlex is switched off on this server")
+    query = finder.Query(
+        source=body.source, q=body.q, since=body.since, until=body.until, cites=[w.strip() for w in body.cites.split(",") if w.strip()],
+        publisher=body.publisher.strip(), page=body.page, limit=body.limit,
+    )
+    try:
+        found_works = finder.FINDER.search(query, library.openalex_api_key)
+    except finder.BadSearch as refusal:
+        raise Refused(400, str(refusal)) from None
+    except finder.SearchFailed as failure:
+        return FindReply(works=[], total=0, next=None, error=str(failure))
+    catalogue = get_catalogue(request)
+    rows = []
+    for row in found_works.works:
+        row["in_library"] = bool((row["doi"] and catalogue.exists(row["doi"], "")) or (row["title"] and catalogue.exists("", row["title"])))
+        if body.new_only and row["in_library"]:
+            continue
+        if not body.abstracts:
+            row.pop("abstract")
+        rows.append(row)
+    more = body.page * body.limit < found_works.total and body.page < 1000
+    return FindReply(works=rows, total=found_works.total, next=body.page + 1 if more else None, error="")

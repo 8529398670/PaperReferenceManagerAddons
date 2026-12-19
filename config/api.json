@@ -528,7 +528,7 @@
             "type": "string"
           },
           "via": {
-            "description": "Where the PDF came from: \"arXiv\", \"open access\", \"proxy\", \"publisher\" or \"upload\". Empty when none.",
+            "description": "Where the PDF came from: \"IEEE\", \"IEEE (proxy)\", \"arXiv\", \"open access\", \"proxy\", \"publisher\", \"browser (...)\" or \"upload\". Empty when none.",
             "type": "string"
           }
         },
@@ -13378,7 +13378,7 @@
                 "schema": {
                   "properties": {
                     "library": {
-                      "description": "papers, with_text, no_pdf, text_pending.",
+                      "description": "papers, with_text, no_pdf, no_pdf_doi (those of no_pdf that have a DOI), text_pending.",
                       "type": "object"
                     },
                     "openalex_enabled": {
@@ -14847,6 +14847,175 @@
         "summary": "A view's picks and skipped papers",
         "tags": [
           "Figures"
+        ]
+      }
+    },
+    "/api/find": {
+      "get": {
+        "description": "Search OpenAlex, arXiv, PubMed, Crossref or OpenReview for papers, newest first (crossref and openreview: best match first), and say which are already in the library. The server asks the site, so the caller needs no access to it. Nothing is saved. Searches of one site wait for each other, with the pause that site asks for.",
+        "operationId": "get_api_find",
+        "parameters": [
+          {
+            "description": "The site to search. Default openalex.",
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "default": "openalex",
+              "enum": [
+                "openalex",
+                "arxiv",
+                "pubmed",
+                "crossref",
+                "openreview"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The search, in that site's own syntax. openalex: AND, OR, NOT, parentheses and \"phrases\", over title and abstract. arxiv: abs:fMRI AND (abs:transformer OR ti:mamba). pubmed: fMRI[Title/Abstract] AND .... crossref: plain words, or one DOI to get its record. openreview: plain words.",
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 4000,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only papers from this day on, such as 2026-12-01: published (openalex, crossref), submitted (arxiv, openreview) or entered (pubmed).",
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only papers up to this day.",
+            "in": "query",
+            "name": "until",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "openalex only: works citing any of these, as OpenAlex ids, comma-separated (at most 50).",
+            "in": "query",
+            "name": "cites",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "openalex only: one publisher and its imprints, as an OpenAlex id (P4310319965 is Springer Nature).",
+            "in": "query",
+            "name": "publisher",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Leave out papers already in the library. total still counts them.",
+            "in": "query",
+            "name": "new_only",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Include abstracts. Default true.",
+            "in": "query",
+            "name": "abstracts",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Papers a page. Default 50.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "description": "Why the site could not be searched; empty when it was. works is then empty, which does not mean nothing matches.",
+                      "type": "string"
+                    },
+                    "next": {
+                      "description": "The next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "description": "How many the site says match. openreview counts before the dates are applied.",
+                      "type": "integer"
+                    },
+                    "works": {
+                      "description": "source, id (the site's own), title, doi, year, date, journal, authors, abstract, url, type, and in_library (by DOI or by title).",
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "next",
+                    "total",
+                    "works"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Search the paper sites",
+        "tags": [
+          "Find papers"
         ]
       }
     },
@@ -27825,6 +27994,9 @@
     },
     {
       "name": "Figures"
+    },
+    {
+      "name": "Find papers"
     },
     {
       "name": "Google Sheets"

@@ -19,6 +19,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Content](#content)
 - [Crawl](#crawl)
 - [Figures](#figures)
+- [Find papers](#find-papers)
 - [Google Sheets](#google-sheets)
 - [Import](#import)
 - [Ingest](#ingest)
@@ -4126,7 +4127,7 @@ Per stage, how many papers are done, pending, running, failed or not found; the 
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `library` | object | yes |  | papers, with_text, no_pdf, text_pending. |
+| `library` | object | yes |  | papers, with_text, no_pdf, no_pdf_doi (those of no_pdf that have a DOI), text_pending. |
 | `openalex_enabled` | boolean | yes |  |  |
 | `openalex_key` | boolean | yes |  | Whether library.openalex_api_key is set. |
 | `pool` | map of integer | yes |  | The missing pool: all, refs, citing, and papers (library papers whose network is in). |
@@ -4571,6 +4572,48 @@ Every picked figure (in pick order) and every skipped paper of one view.
 |---|---|---|---|---|
 | `selected` | array of string | yes |  | The picked figures' ids, in pick order. |
 | `skipped` | array of string | yes |  | The skipped papers' keys. |
+
+## Find papers
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/find`](#get-apifind) | Search the paper sites | browser session or API key, anyone signed in |
+
+### GET /api/find
+
+Search the paper sites
+
+Search OpenAlex, arXiv, PubMed, Crossref or OpenReview for papers, newest first (crossref and openreview: best match first), and say which are already in the library. The server asks the site, so the caller needs no access to it. Nothing is saved. Searches of one site wait for each other, with the pause that site asks for.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`find_papers`](mcp.md#find_papers) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `source` | query | string | no | one of `openalex`, `arxiv`, `pubmed`, `crossref`, `openreview`; default `openalex` | The site to search. Default openalex. |
+| `q` | query | string | no | at most 4000 characters | The search, in that site's own syntax. openalex: AND, OR, NOT, parentheses and "phrases", over title and abstract. arxiv: abs:fMRI AND (abs:transformer OR ti:mamba). pubmed: fMRI[Title/Abstract] AND .... crossref: plain words, or one DOI to get its record. openreview: plain words. |
+| `since` | query | string | no |  | Only papers from this day on, such as 2026-12-01: published (openalex, crossref), submitted (arxiv, openreview) or entered (pubmed). |
+| `until` | query | string | no |  | Only papers up to this day. |
+| `cites` | query | string | no |  | openalex only: works citing any of these, as OpenAlex ids, comma-separated (at most 50). |
+| `publisher` | query | string | no |  | openalex only: one publisher and its imprints, as an OpenAlex id (P4310319965 is Springer Nature). |
+| `new_only` | query | boolean | no |  | Leave out papers already in the library. total still counts them. |
+| `abstracts` | query | boolean | no | default `true` | Include abstracts. Default true. |
+| `page` | query | integer | no | 1 to 1000; default `1` |  |
+| `limit` | query | integer | no | 1 to 100; default `50` | Papers a page. Default 50. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `error` | string | yes |  | Why the site could not be searched; empty when it was. works is then empty, which does not mean nothing matches. |
+| `next` | integer or null | yes |  | The next page, or null on the last one. |
+| `total` | integer | yes |  | How many the site says match. openreview counts before the dates are applied. |
+| `works` | array of object | yes |  | source, id (the site's own), title, doi, year, date, journal, authors, abstract, url, type, and in_library (by DOI or by title). |
 
 ## Google Sheets
 
@@ -7872,7 +7915,7 @@ The shapes the routes above refer to by name.
 | `message` | string | yes |  |  |
 | `state` | string | yes |  | "queued", "working", "added" (with its PDF), "metadata" (stored, no PDF found), "exists" (already in the library), "login" (the PDF is behind your proxy's sign-in: not stored), "failed" or "cancelled". |
 | `title` | string | yes |  |  |
-| `via` | string | yes |  | Where the PDF came from: "arXiv", "open access", "proxy", "publisher" or "upload". Empty when none. |
+| `via` | string | yes |  | Where the PDF came from: "IEEE", "IEEE (proxy)", "arXiv", "open access", "proxy", "publisher", "browser (...)" or "upload". Empty when none. |
 
 ### ImportStatus
 
