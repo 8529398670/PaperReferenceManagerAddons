@@ -23,7 +23,7 @@ Last checked: 2026-12-21.
 |---|---|---|
 | Microsoft Office add-in | Store listing for 1.0.4.0 | Microsoft's certification |
 | Microsoft Office add-in | PowerPoint fix for number-only references, already in the copy PRMA serves | The store copy gets it at the next website deploy, after certification |
-| Browser extension | Unlisted Chrome Web Store listing | A Chrome Web Store developer account, then Google's review |
+| Browser extension | Unlisted Chrome Web Store listing | Upload and submission in the developer dashboard, then Google's review |
 | LibreOffice extension | Version 1.0.1: reads the settings the install script saves | A GitHub release |
 
 ## Where each version is set

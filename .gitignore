@@ -91,3 +91,6 @@ extensions/browser-connector/amo-key
 /extensions/gdocs-addon/site/js/
 /extensions/gdocs-addon/site/vendor/
 /extensions/gdocs-addon/site/api/
+
+# Private list of add-on share links.
+/ADDON_LINKS.md
