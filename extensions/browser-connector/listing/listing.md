@@ -44,7 +44,7 @@ Upload `dist/prma-connector-chrome-store.zip` (from `scripts/build_browser_conne
 | `management` (optional) | Lists other extensions in an error report, only if the user allows it. |
 | `clipboardWrite` (optional) | Copies a link without the library proxy when the user picks that menu item. |
 
-- **Remote code:** Yes. Zotero's translators, the site-specific rules for reading a page's metadata, are downloaded from repo.zotero.org. They run only inside a sandboxed page (`translateHost/translateHost.html`) with no access to extension APIs.
+- **Remote code** (the dashboard did not ask on 2026-12-21; use this if it does): Yes. Zotero's translators, the site-specific rules for reading a page's metadata, are downloaded from repo.zotero.org. They run only inside a sandboxed page (`translateHost/translateHost.html`) with no access to extension APIs.
 - **Data collected:** authentication information (the PRMA API key and library proxy cookies), web history (addresses of saved pages), and website content (paper metadata, PDFs and snapshots). All of it goes only to the PRMA server the user enters.
 
 ## Notes for the reviewer
