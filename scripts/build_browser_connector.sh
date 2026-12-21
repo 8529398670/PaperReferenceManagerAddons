@@ -16,6 +16,9 @@
 # Writes:
 #   dist/prma-connector-chrome/       Chrome: Load unpacked (Developer mode)
 #   dist/prma-connector-chrome.zip    the same, zipped to hand out
+#   dist/prma-connector-chrome-store.zip   for the Chrome Web Store: the same
+#                                     without the Sci-Hub buttons, which its
+#                                     policy bars (scripts/chrome_store_copy.py)
 #   dist/prma-connector-firefox.xpi   Firefox, unsigned (about:debugging only)
 #   dist/prma-connector-firefox-signed.xpi   with --sign: installs anywhere
 #
@@ -25,7 +28,7 @@
 # build number, appended to upstream's version: bump it before signing again,
 # since AMO signs each version once.
 #
-# Needs git, node + npm, jq, perl, zip, rsvg-convert. The upstream checkout and its
+# Needs git, node + npm, jq, perl, python3, zip, rsvg-convert. The upstream checkout and its
 # node_modules live in .build/zotero-connectors (gitignored) and are reused.
 set -euo pipefail
 cd "$( dirname "${BASH_SOURCE[0]}" )/.."
@@ -33,7 +36,7 @@ root=$( pwd )
 sign=0
 [ "${1:-}" = "--sign" ] && sign=1
 
-for tool in git node npm jq perl zip rsvg-convert; do
+for tool in git node npm jq perl python3 zip rsvg-convert; do
   command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 1; }
 done
 
@@ -178,11 +181,16 @@ done
 # 4. Package.
 dist="$root/dist"
 mkdir -p "$dist"
-rm -rf "$dist/prma-connector-chrome" "$dist/prma-connector-chrome.zip" "$dist/prma-connector-firefox.xpi"
+rm -rf "$dist/prma-connector-chrome" "$dist/prma-connector-chrome.zip" "$dist/prma-connector-chrome-store.zip" "$dist/prma-connector-firefox.xpi"
 cp -R build/manifestv3 "$dist/prma-connector-chrome"
 ( cd "$dist/prma-connector-chrome" && zip -q -r -X "$dist/prma-connector-chrome.zip" . )
+store="$root/.build/chrome-store"
+rm -rf "$store"
+cp -R build/manifestv3 "$store"
+python3 "$root/scripts/chrome_store_copy.py" "$store"
+( cd "$store" && zip -q -r -X "$dist/prma-connector-chrome-store.zip" . )
 ( cd build/firefox && zip -q -r -X "$dist/prma-connector-firefox.xpi" . )
-echo "wrote dist/prma-connector-chrome/, dist/prma-connector-chrome.zip and dist/prma-connector-firefox.xpi (version $version, Zotero Connector ${commit:0:10})"
+echo "wrote dist/prma-connector-chrome/, dist/prma-connector-chrome.zip, dist/prma-connector-chrome-store.zip and dist/prma-connector-firefox.xpi (version $version, Zotero Connector ${commit:0:10})"
 
 # 5. Optional: sign the Firefox build (unlisted, so it is not public).
 if [ "$sign" = 1 ]; then

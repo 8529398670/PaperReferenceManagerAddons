@@ -89,9 +89,18 @@ scripts/build_browser_connector.sh
 It needs git, node and npm, jq, perl, zip and rsvg-convert. It checks out the Zotero Connector at the commit in `UPSTREAM` into `.build/zotero-connectors/` (gitignored), applies `patches/prma.patch`, puts PRMA's icon in place of Zotero's (including on the toolbar button), adds `extensions/userscripts/prma-docs.user.js` as a content script for Google Docs and `extensions/userscripts/doi-button.user.js` (with `prma-gm-shim.js` and `prma-gm-background.js`) as one for every page, and builds:
 
 - `dist/prma-connector-chrome/` and `dist/prma-connector-chrome.zip`
+- `dist/prma-connector-chrome-store.zip`, for the Chrome Web Store only
 - `dist/prma-connector-firefox.xpi` (unsigned)
 
 The version is upstream's release plus the build number in `VERSION`, for example `5.0.218.1`. The first three parts must stay upstream's. Zotero's translator repository chooses translators by them, and it sends none to a version it doesn't know.
+
+### The Chrome Web Store build
+
+`dist/prma-connector-chrome-store.zip` is the Chrome build without the Sci-Hub buttons, because the store bars extensions that enable unauthorized access to copyrighted content, unlisted ones included. `scripts/chrome_store_copy.py` removes them and stops the build if any mention is left. Every other build keeps them.
+
+People who use the store extension can add the Sci-Hub buttons with `extensions/userscripts/doi-button.user.js`. It sees the store extension on the page and adds only those buttons.
+
+The listing text, permission reasons and images are in `listing/`, and the privacy policy is `PRIVACY.md`.
 
 ### Signing for Firefox
 

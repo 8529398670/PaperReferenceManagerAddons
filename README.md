@@ -23,6 +23,8 @@ The full feature list, and how each one replaced the old app, is in [docs/FEATUR
 | `extensions/userscripts/` | DOI buttons with "already in your library" highlighting, and a Google Docs toolbar button |
 | `docs/` | The feature list |
 
+Every add-on's current version and store status is in [ADDONS.md](ADDONS.md).
+
 ## Features at a glance
 
 - **Library.** Your papers kept on the server (records in the database, PDFs on disk), or read live from a Zotero folder. Import from and export to Zotero (Zotero RDF with files), BibTeX and CSL JSON. Each person can have their own library.

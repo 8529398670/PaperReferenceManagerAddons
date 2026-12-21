@@ -1,0 +1,41 @@
+# PRMA add-ons
+
+Every add-on for Paper Reference Manager, the version people have now, and what is waiting. Each person connects an add-on to their own PRMA with their own API key (**Account → API keys**).
+
+Last checked: 2026-12-21.
+
+## Versions
+
+| Add-on | Works in | Version in this repository | Version people get | Status |
+|---|---|---|---|---|
+| [Browser extension](extensions/browser-connector/README.md) | Firefox | 5.0.218.14 | [5.0.218.14](https://github.com/8529398670/PaperReferenceManagerAddons/releases/tag/prma-connector-5.0.218.14) | Released, signed by Mozilla (unlisted), updates itself |
+| [Browser extension](extensions/browser-connector/README.md) | Chrome, Edge, Brave | 5.0.218.14 | [5.0.218.14](https://github.com/8529398670/PaperReferenceManagerAddons/releases/tag/prma-connector-5.0.218.14) | Released as a zip, loaded by hand. The Chrome Web Store copy is built but not submitted |
+| [Google add-on](extensions/gdocs-addon/README.md) | Google Docs, Slides, Sheets | 10 | [9](https://workspace.google.com/marketplace/app/prma_references/1062862108013) | Published (unlisted), all three approved. Version 10 is waiting to be released |
+| [Microsoft Office add-in](extensions/microsoft-office/README.md) | Word, PowerPoint, Excel | 1.0.4.0 | 1.0.4.0, from your own PRMA | Works through the install script. The Microsoft store listing is in certification since 2026-12-16 |
+| [LibreOffice extension](extensions/libre-office/README.md) | Writer, Calc, Impress | 1.0.1 | [1.0.0](https://github.com/8529398670/PaperReferenceManagerAddons/releases/tag/prma-libreoffice-1.0.0) | Released on GitHub. Version 1.0.1 is not released |
+| [Zotero plugin](extensions/zotero/README.md) | Zotero 7 to 10 | 1.0.7 | None | Never released. Build it from this repository |
+| [DOI buttons userscript](extensions/userscripts/doi-button.user.js) | Tampermonkey and similar | 1.1.5 | 1.1.5 | Updates itself from this repository. Included in the browser extension. The Chrome Web Store copy has no Sci-Hub buttons; this script adds them beside it |
+| [Google Docs button userscript](extensions/userscripts/prma-docs.user.js) | Tampermonkey and similar | 1.5.3 | 1.5.3 | Updates itself from this repository. Included in the browser extension |
+
+## Waiting
+
+| Add-on | What | Waiting on |
+|---|---|---|
+| Google add-on | Version 10: choose a style before connecting, and the settings buttons line up | Release: point the Marketplace deployment and all three script versions at 10 |
+| Microsoft Office add-in | Store listing for 1.0.4.0 | Microsoft's certification |
+| Microsoft Office add-in | PowerPoint fix for number-only references, already in the copy PRMA serves | The store copy gets it at the next website deploy, after certification |
+| Browser extension | Unlisted Chrome Web Store listing | A Chrome Web Store developer account, then Google's review |
+| LibreOffice extension | Version 1.0.1: reads the settings the install script saves | A GitHub release |
+
+## Where each version is set
+
+| Add-on | File | Release |
+|---|---|---|
+| Browser extension | `extensions/browser-connector/VERSION` (the last number; the rest is Zotero Connector's version) | GitHub release `prma-connector-<version>`, marked latest |
+| Google add-on | Apps Script version number (`npx @google/clasp list-versions` in `extensions/gdocs-addon/`) | Marketplace SDK → App Configuration |
+| Microsoft Office add-in | `ADDIN_VERSION` in `app/routes/word.py` | Served by PRMA; Partner Center offer `prma-references` for the store |
+| LibreOffice extension | `extensions/libre-office/description.xml` | GitHub release `prma-libreoffice-<version>`, never marked latest |
+| Zotero plugin | `extensions/zotero/manifest.json` | None yet |
+| Userscripts | `@version` at the top of each file | Pushing to `master` |
+
+Update this page whenever a version changes, is released, or passes or fails a store review.

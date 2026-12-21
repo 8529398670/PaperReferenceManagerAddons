@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PRMA DOI Button
 // @namespace    prma
-// @version      1.1.4
+// @version      1.1.5
 // @description  Sci-Hub and library-proxy buttons for every DOI on paper and search pages, and green/orange highlighting for papers already in your PRMA library. Set your PRMA address and API key from the userscript menu: "PRMA settings".
 // @match        *://*/*
 // @grant        GM.xmlHttpRequest
@@ -33,7 +33,8 @@
 // and API key are the extension's own, and its Options page also sets the library
 // proxy and can turn the buttons off. This copy stays for people without the
 // extension. If both run, the first one to start marks the page and the other
-// stops.
+// stops. The Chrome Web Store copy of the extension is different: it has only
+// the library-proxy buttons, so this script runs beside it and adds the rest.
 //
 // Settings (PRMA address, API key, library proxy) are kept in the userscript manager's
 // storage for this browser, never in this file. Open them from the userscript menu
@@ -49,11 +50,18 @@
 ( function () {
   "use strict";
 
-  if ( document.documentElement.hasAttribute( "data-prma-doi-button" ) ) return;
-  document.documentElement.setAttribute( "data-prma-doi-button" , "" );
-
   // True inside PRMA References (prma-gm-shim.js), false under a userscript manager.
   const IN_EXTENSION = typeof GM !== "undefined" && GM.prmaConnector === true;
+
+  // True in a userscript manager when the Chrome Web Store copy of PRMA
+  // References is installed too: it marks every page before this runs
+  // (prma-store-mark.js). That copy does everything except the first kind of
+  // button, so here this script adds only that one.
+  const BESIDE_STORE = !IN_EXTENSION && document.documentElement.hasAttribute( "data-prma-store" );
+
+  const RUNNING = BESIDE_STORE ? "data-prma-doi-button-extra" : "data-prma-doi-button";
+  if ( document.documentElement.hasAttribute( RUNNING ) ) return;
+  document.documentElement.setAttribute( RUNNING , "" );
 
   /* ======================================================================
    * SETTINGS
@@ -499,7 +507,7 @@
   }
 
   function proxyUrlFor ( ref ) {
-    if ( !settings.proxyBase ) return null;
+    if ( BESIDE_STORE || !settings.proxyBase ) return null;
     if ( ref.doi ) return settings.proxyBase + "https://doi.org/" + ref.doi;
     if ( ref.url ) return settings.proxyBase + ref.url;
     return null;
@@ -521,11 +529,12 @@
   }
 
   function showFloatingButtons ( doi ) {
-    let box = document.getElementById( "prma-proxy-buttons" );
+    const boxId = BESIDE_STORE ? "prma-extra-buttons" : "prma-proxy-buttons";
+    let box = document.getElementById( boxId );
     if ( !box ) {
       box = document.createElement( "div" );
-      box.id = "prma-proxy-buttons";
-      box.style.cssText = "position:fixed;right:12px;top:100px;z-index:999999;display:flex;gap:4px;";
+      box.id = boxId;
+      box.style.cssText = `position:fixed;right:12px;top:${ BESIDE_STORE ? 140 : 100 }px;z-index:999999;display:flex;gap:4px;`;
       document.body.appendChild( box );
     }
     const stamp = doi + "|" + settings.proxyBase;
@@ -564,10 +573,11 @@
   function decorateLinks () {
     const selfIds = pageSelfIds();
     const ph = proxyHost();
+    const decorated = BESIDE_STORE ? "prmaDecoratedExtra" : "prmaDecorated";
 
     for ( const anchor of document.querySelectorAll( "a[href]" ) ) {
-      if ( anchor.dataset.prmaDecorated || anchor.dataset.prmaIcon ) continue;
-      anchor.dataset.prmaDecorated = "1";
+      if ( anchor.dataset[ decorated ] || anchor.dataset.prmaIcon ) continue;
+      anchor.dataset[ decorated ] = "1";
 
       const href = anchor.href;
       if ( !/^https?:/i.test( href ) || isSelfLink( href ) ) continue;
@@ -803,6 +813,7 @@
     // the proxy (there, you already have access and they're just noise).
     if ( isListingPage() || !onProxy() ) decorateLinks();
     if ( !skipFloatingButtons() && mainDoi ) showFloatingButtons( mainDoi );
+    if ( BESIDE_STORE ) return;   // the extension does the rest
     if ( isWos() ) paintWosVisited();
 
     if ( isListingPage() ) {
@@ -1113,7 +1124,7 @@
     await loadSettings();
     const register = ( typeof GM !== "undefined" && GM.registerMenuCommand ) ||
       ( typeof GM_registerMenuCommand !== "undefined" && GM_registerMenuCommand );
-    if ( register ) register( "PRMA settings\u2026" , openSettings );
+    if ( register && !BESIDE_STORE ) register( "PRMA settings\u2026" , openSettings );
 
     if ( isBlocked() || !isAllowedPage() || isFilePage() || isArticleChildPage() ) return;
     if ( isWos() ) installWosClickCapture();
