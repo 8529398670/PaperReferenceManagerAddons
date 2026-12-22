@@ -141,12 +141,15 @@ def remembering(request: Request, on_row: Callable[[dict[str, Any]], None], slug
 
 def attach_point(catalogue: Any, native: Any) -> Callable[[Any], str]:
     """Where a PDF may go for a paper already there: its Zotero key, when it
-    is in this catalogue and has no PDF, else ""."""
+    is in this catalogue and has no PDF, else "". The paper may have been
+    found in another library (a scratch list looks in the sender's first),
+    where the same paper has another Zotero key: only this catalogue's counts."""
     def attach_to(paper: Any) -> str:
-        if catalogue is None or catalogue.get(paper.key) is None:
+        held = catalogue.get(paper.key) if catalogue is not None else None
+        if held is None:
             return ""
-        zkey = str(paper.record.get("zkey") or "")
-        if not zkey or paper.record.get("pdfs"):
+        zkey = str(held.record.get("zkey") or "")
+        if not zkey or held.record.get("pdfs"):
             return ""
         # The library itself is ahead of its catalogue: a file may be on its way.
         children = native.records_of(zkey)[1:] if native is not None else []

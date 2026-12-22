@@ -322,6 +322,26 @@ class ResolveTest(ImportCase):
         self.assertEqual(attachment["filename"], "drop.pdf")
 
 
+class AttachPointTest(unittest.TestCase):
+    """Where a PDF goes for a paper already there."""
+
+    @staticmethod
+    def paper(zkey: str, pdfs: list[str]) -> Any:
+        return type("Paper", (), {"key": DOI, "record": {"zkey": zkey, "pdfs": pdfs}})()
+
+    def test_the_copy_in_the_library_written_to(self) -> None:
+        mine, scratch = self.paper("MINE2345", []), self.paper("SCRA2345", [])
+        attach_to = imports_routes.attach_point({DOI: scratch}, None)
+        self.assertEqual(attach_to(mine), "SCRA2345")
+        self.assertEqual(imports_routes.attach_point({}, None)(mine), "")
+        self.assertEqual(imports_routes.attach_point(None, None)(mine), "")
+
+    def test_one_with_a_pdf_is_left_alone(self) -> None:
+        self.assertEqual(imports_routes.attach_point({DOI: self.paper("SCRA2345", ["a.pdf"])}, None)(self.paper("MINE2345", [])), "")
+        coming = type("Native", (), {"records_of": lambda self, zkey: [(zkey, {}), ("CHLD2345", {"contentType": "application/pdf"})]})()
+        self.assertEqual(imports_routes.attach_point({DOI: self.paper("SCRA2345", [])}, coming)(self.paper("SCRA2345", [])), "")
+
+
 class JobsTest(ImportCase):
     def test_job_runs_and_pieces_arrive(self) -> None:
         imports = jobs.Imports(self.root / "staging")
