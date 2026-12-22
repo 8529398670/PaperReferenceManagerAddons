@@ -136,6 +136,25 @@ class Imports:
             job.rows = [r for r in job.rows if r not in again]
         return self.add(user_id, make_importer, [("url", r["input"], r.get("lists") or []) for r in again], on_row) if again else job
 
+    def resume(self, user_id: Any, make_importer: Callable[[], resolve.Importer], entries: list[tuple[str, Any, list[str]]],
+               on_row: Callable[[dict[str, Any]], None] | None = None) -> int:
+        """Sends papers that waited for a proxy sign-in again, in place of
+        their old rows. A job still running goes on with the new session.
+        -> how many were queued."""
+        with self._lock:
+            job = self._jobs.get(user_id)
+            busy: set[str] = set()
+            if job is not None:
+                busy = {r["input"] for r in job.rows if r["state"] in ("queued", "working")}
+                wanted = {value for _, value, _ in entries}
+                job.rows = [r for r in job.rows if r["state"] != resolve.LOGIN or r["input"] not in wanted]
+                if job.running:
+                    job.importer.fetcher = make_importer().fetcher
+        entries = [e for e in entries if e[1] not in busy]
+        if entries:
+            self.add(user_id, make_importer, entries, on_row)
+        return len(entries)
+
     def cancel(self, user_id: Any) -> Job | None:
         with self._lock:
             job = self._jobs.get(user_id)

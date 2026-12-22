@@ -261,16 +261,19 @@ const ImportPapers = {
     Dom.show( Dom.get( "import-cancel" ) , status.running );
     Dom.show( Dom.get( "import-retry" ) , !status.running && ( count( "login" ) + count( "failed" ) ) > 0 );
     Dom.show( Dom.get( "import-clear" ) , !status.running && status.rows.length > 0 );
-    this.proxyLine( status.proxy );
+    this.proxyLine( status );
     this.place();
     // Newest first: what was just sent is at the top.
     this.table.rows( status.rows.slice().reverse() );
   },
 
-  proxyLine( on ) {
+  proxyLine( status ) {
     const line = Dom.get( "import-proxy-state" );
+    const ended = status.proxy_state === "ended";
     Dom.clear( line );
-    line.appendChild( document.createTextNode( I18n.get( on ? "import_papers.proxy_on" : "import_papers.proxy_off" ) + " " ) );
+    line.classList.toggle( "text-warning-emphasis" , ended );
+    line.appendChild( document.createTextNode( I18n.get( ended ? "import_papers.proxy_ended" : status.proxy ? "import_papers.proxy_on" : "import_papers.proxy_off" ) + " " ) );
+    if ( status.waiting ) line.appendChild( document.createTextNode( I18n.get( "import_papers.proxy_waiting" ).replace( "{n}" , status.waiting.toLocaleString() ) + " " ) );
     line.appendChild( Dom.el( "a" , { text: I18n.get( "import_papers.proxy_link" ) , attrs: { href: "/account/proxy" } } ) );
   },
 

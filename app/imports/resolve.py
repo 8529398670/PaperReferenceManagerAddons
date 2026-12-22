@@ -18,9 +18,10 @@ that is tried once.
 Only a body that starts %PDF- counts.
 
 A paper the library already has (Catalogue.match: DOI, else title) is left
-alone. One whose PDF sits behind a proxy sign-in that has run out is not
-stored, so it can be retried once the person signs in again; one with no PDF
-anywhere is stored with its metadata alone.
+alone, but for one thing: matched by its DOI and without a PDF, it is given the
+one found. A paper with no PDF anywhere is stored with its metadata alone. So is
+one whose PDF sits behind a proxy sign-in that has run out: sent again once the
+person has signed in, it gets its PDF.
 
 Items are Zotero's JSON, stored through app/library/ingest.py like the Zotero
 plugin's, so nothing here writes a library directly.
@@ -53,6 +54,7 @@ PREPRINT_PREFIXES = {"10.1101": "bioRxiv", "10.64898": "bioRxiv", "10.31234": "P
 REFRESH_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*[;,]\s*url\s*=\s*(.+)$", re.IGNORECASE | re.DOTALL)
 PDF_ACCEPT = "application/pdf,text/html;q=0.8,*/*;q=0.5"
 MAX_TITLE = 1000
+BEHIND_SIGN_IN = "that is behind your library proxy's sign-in, and is fetched once you sign in again"
 BOT_CHECK = ("{host} lets only a web browser in, so its PDF cannot be fetched here: "
              "add the PDF itself, or save the paper with the browser connector")
 
@@ -60,7 +62,7 @@ BOT_CHECK = ("{host} lets only a web browser in, so its PDF cannot be fetched he
 ADDED = "added"          # stored with its PDF
 METADATA = "metadata"    # stored without a PDF: none could be found
 EXISTS = "exists"        # the library has it already
-LOGIN = "login"          # its PDF is behind the proxy's sign-in: not stored
+LOGIN = "login"          # its PDF is behind the proxy's sign-in: stored without it, when it could be named
 FAILED = "failed"
 
 
@@ -245,6 +247,9 @@ class Importer:
     # (app/imports/ieee.py). None, or no key, leaves only the number, read
     # from where the DOI points.
     ieee: ieee.Client | None = None
+    # The Zotero key to put a PDF under, for a paper match found: "" when it
+    # has one, or is not in the library this import writes. None: never.
+    attach_to: Callable[[Any], str] | None = None
 
     @property
     def suffix(self) -> str:
@@ -276,13 +281,16 @@ class Importer:
                 return None
         return None
 
-    def _exists(self, doi: str, title: str) -> Any:
+    def _exists(self, doi: str, title: str) -> tuple[Any, bool]:
+        """The paper the library has already, and whether its DOI said so."""
         if self.match is None:
-            return None
+            return None, False
         found, _ = self.match(doi, "") if doi else (None, "")
-        if found is None and title:
+        if found is not None:
+            return found, True
+        if title:
             found, _ = self.match("", title)
-        return found
+        return found, False
 
     def close(self) -> None:
         """Releases what the import held open: the browser, when it used one."""
@@ -431,31 +439,36 @@ class Importer:
         if self.target is None:
             raise ingest.IngestError(409, "there is no library to add to")
         parent = str(data["key"])
-        items = [{"key": parent, "data": data}]
+        self._write([{"key": parent, "data": data}], parent, pdf, filename, str(data.get("url") or ""))
+        service = self.target.service
+        if service is not None and hasattr(service, "restore_saved"):
+            service.restore_saved([parent])
+        return parent
+
+    def _write(self, items: list[dict[str, Any]], parent: str, pdf: Path | None, filename: str, url: str) -> None:
+        """Stores items, and the PDF as an attachment under parent, which is
+        one of them or in the library already."""
+        assert self.target is not None
         child = ""
         if pdf is not None:
             child = new_key()
             now = _now()
-            items.append({"key": child, "data": {
+            items = [*items, {"key": child, "data": {
                 "key": child, "itemType": "attachment", "parentItem": parent, "linkMode": "imported_file",
                 "title": "Full Text PDF", "contentType": "application/pdf", "filename": filename,
-                "url": data.get("url") or "", "accessDate": now, "tags": [], "relations": {},
+                "url": url, "accessDate": now, "tags": [], "relations": {},
                 "dateAdded": now, "dateModified": now,
-            }})
+            }}]
         result = ingest.store(self.target, items, [])
         failed = [r for r in result["results"] if not r.get("ok")]
         if failed:
             raise ingest.IngestError(424, str(failed[0].get("error") or "the library refused it"))
-        service = self.target.service
-        if service is not None and hasattr(service, "restore_saved"):
-            service.restore_saved([parent])
         if pdf is not None:
             size = pdf.stat().st_size
             mtime = int(time.time() * 1000)
             with open(pdf, "rb") as handle:
                 for offset in range(0, size, ingest.UPLOAD_PIECE):
                     ingest.store_piece(self.target, child, filename, size, offset, mtime, handle.read(ingest.UPLOAD_PIECE))
-        return parent
 
     def _scratch_file(self, body: bytes) -> Path:
         self.scratch.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -501,35 +514,50 @@ class Importer:
             row["message"] = "; ".join(self.notes) or ("the proxy asked to sign in again" if login else "could not tell which paper this is")
             row["state"] = LOGIN if login else FAILED
             return row
-        found = self._exists(doi, title)
+        found, by_doi = self._exists(doi, title)
+        parent = ""
         if found is not None:
-            row.update(state=EXISTS, key=getattr(found, "key", ""), message="already in your library")
-            return row
+            # had: the row's key is the library paper's, not one just made.
+            row.update(state=EXISTS, key=getattr(found, "key", ""), message="already in your library", had=True)
+            # Only a DOI is proof enough to put a file under someone's paper.
+            parent = self.attach_to(found) if by_doi and self.attach_to is not None else ""
+            if not parent:
+                return row
         pdf, via = early_pdf, ("proxy" if self.proxied else "publisher") if early_pdf else ""
         if pdf is None:
             oa_pdf = openalex.compact(work)["oa_pdf"] if work else ""
             pdf, via, asked = self._find_pdf(arxiv=arxiv, oa_pdf=oa_pdf, page_url=url, doi=doi)
             login = login or asked
-        if pdf is None and login:
-            row.update(state=LOGIN, message="the PDF is behind your library proxy's sign-in: sign in again, then retry")
+        if found is not None and pdf is None:
+            row.update(state=LOGIN if login else EXISTS,
+                       message=f"already in your library, without its PDF: {BEHIND_SIGN_IN}" if login
+                       else "already in your library, and no PDF could be found" + self._why())
             return row
-        data = item_data(new_key(), work=work, meta=meta, doi=doi, arxiv=arxiv, title=title, url=url or (f"https://doi.org/{doi}" if doi else ""),
+        data = item_data(parent or new_key(), work=work, meta=meta, doi=doi, arxiv=arxiv, title=title, url=url or (f"https://doi.org/{doi}" if doi else ""),
                          source=text)
-        row["title"] = data["title"]
+        row["title"] = row["title"] or data["title"]
         path = self._scratch_file(pdf) if pdf else None
         try:
-            row["key"] = self._store(data, path, pdf_name(data))
+            if parent:
+                self._write([], parent, path, pdf_name(data), str(data["url"]))
+            else:
+                row["key"] = self._store(data, path, pdf_name(data))
         except ingest.IngestError as error:
-            row["message"] = str(error)
+            row.update(state=FAILED, message=str(error))
             return row
         finally:
             if path is not None:
                 path.unlink(missing_ok=True)
         if pdf:
-            row.update(state=ADDED, via=via)
+            row.update(state=ADDED, via=via, message="its PDF was added to the paper already in your library" if parent else "")
+        elif login:
+            row.update(state=LOGIN, message=f"saved without its PDF: {BEHIND_SIGN_IN}")
         else:
-            row.update(state=METADATA, message="no PDF could be found" + (f" ({'; '.join(self.notes[-2:])})" if self.notes else ""))
+            row.update(state=METADATA, message="no PDF could be found" + self._why())
         return row
+
+    def _why(self) -> str:
+        return f" ({'; '.join(self.notes[-2:])})" if self.notes else ""
 
     def _pdf_ids(self, body: bytes) -> dict[str, str]:
         path = self._scratch_file(body)
@@ -559,7 +587,7 @@ class Importer:
         doi = doi or (openalex.compact(work)["doi"] if work else "")
         title = (work or {}).get("title") or info["title"] or stem
         row.update(doi=doi, title=title)
-        found = self._exists(doi, title if (work or info["title"]) else "")
+        found, _ = self._exists(doi, title if (work or info["title"]) else "")
         if found is not None:
             row.update(state=EXISTS, key=getattr(found, "key", ""), message="already in your library")
             return row

@@ -19,11 +19,11 @@ from app.apidocs import QUERY, Reply, route
 from app.apidocs import Request as RequestType
 from app.content import openalex
 from app.core.security import actor_from
-from app.imports import browser_fetch, ieee, jobs, resolve
+from app.imports import browser_fetch, ieee, jobs, keepalive, resolve
 from app.imports.fetch import Fetcher
 from app.library import ingest
-from app.models import users
-from app.routes.account_proxy import proxy_for
+from app.models import user_proxy, users
+from app.routes.account_proxy import proxy_for, proxy_session
 from app.routes.helpers import Refused, get_config, get_store
 from app.routes.ingest import _target
 from app import worlds
@@ -33,8 +33,9 @@ MAX_URLS = 200
 MAX_URL_LENGTH = 2000
 SPLIT_RE = re.compile(r"[\s,]+")
 RETRY_STATES = (resolve.LOGIN, resolve.FAILED)
-LANDED = (resolve.ADDED, resolve.METADATA, resolve.EXISTS)
+LANDED = (resolve.ADDED, resolve.METADATA, resolve.EXISTS, resolve.LOGIN)
 MAX_LISTS = 50
+LOOK_SECONDS = 60  # a proxy session checked this recently is not checked again
 LISTS_DESCRIPTION = "Lists each paper also joins, by slug, once it is in your library (or found already there). Empty: the library only."
 
 
@@ -94,7 +95,7 @@ def lists_on_row(request: Request) -> Callable[[dict[str, Any]], None]:
 
     def on_row(row: dict[str, Any]) -> None:
         slugs = row.get("lists") or []
-        if not slugs or row.get("state") not in LANDED:
+        if not slugs or row.get("state") not in LANDED or not (row.get("key") or row.get("doi")):
             return
         paper = paper_for(row)
         record = paper.record if paper is not None else {}
@@ -115,12 +116,51 @@ def lists_on_row(request: Request) -> Callable[[dict[str, Any]], None]:
     return on_row
 
 
+def remembering(request: Request, on_row: Callable[[dict[str, Any]], None], slug: str = "") -> Callable[[dict[str, Any]], None]:
+    """on_row, and before it: a row that met the proxy's sign-in is
+    remembered until the person signs in again (app/routes/import_resume.py),
+    and forgotten once it ends any other way. slug: the scratch list it is for."""
+    store = get_store(request)
+    user_id = actor_from(request).user.id
+    keeper = worlds.of(request).proxy_keepalive
+
+    def done(row: dict[str, Any]) -> None:
+        if row.get("kind") == "url":
+            state, source = row.get("state"), str(row.get("input") or "")
+            if state == resolve.LOGIN:
+                user_proxy.wait_for(store, user_id, source, row.get("lists") or [], slug)
+                user = users.get_user(store, user_id)
+                if user is not None:
+                    keeper.look(user, max_age=LOOK_SECONDS)
+            elif state != resolve.FAILED:
+                user_proxy.stop_waiting(store, user_id, source, slug)
+        on_row(row)
+
+    return done
+
+
+def attach_point(catalogue: Any, native: Any) -> Callable[[Any], str]:
+    """Where a PDF may go for a paper already there: its Zotero key, when it
+    is in this catalogue and has no PDF, else ""."""
+    def attach_to(paper: Any) -> str:
+        if catalogue is None or catalogue.get(paper.key) is None:
+            return ""
+        zkey = str(paper.record.get("zkey") or "")
+        if not zkey or paper.record.get("pdfs"):
+            return ""
+        # The library itself is ahead of its catalogue: a file may be on its way.
+        children = native.records_of(zkey)[1:] if native is not None else []
+        return "" if any(data.get("contentType") == "application/pdf" for _, data in children) else zkey
+
+    return attach_to
+
+
 def importer_factory(request: Request, target: ingest.Target | None = None, match: Any = None,
-                     imports: jobs.Imports | None = None) -> Callable[[], resolve.Importer]:
+                     imports: jobs.Imports | None = None, catalogue: Any = None) -> Callable[[], resolve.Importer]:
     """What a job of this person's runs with: their library, their proxy,
     the server's OpenAlex settings. Refused when they have nowhere to add
     papers, before anything is queued. A scratch list's job passes its own
-    target, match and imports (app/routes/scratch.py)."""
+    target, match, imports and catalogue (app/routes/scratch.py)."""
     target = target if target is not None else _target(request)
     cfg = get_config(request)
     user = users.get_user(get_store(request), actor_from(request).user.id) or actor_from(request).user
@@ -129,6 +169,7 @@ def importer_factory(request: Request, target: ingest.Target | None = None, matc
     if match is None:
         catalogue = getattr(target.service, "catalogue", None)
         match = catalogue.match if catalogue is not None else None
+    attach_to = attach_point(catalogue, target.native)
     scratch = (imports or get_imports(request)).staging / f"u{user.id}" / "fetched"
 
     def make() -> resolve.Importer:
@@ -146,7 +187,7 @@ def importer_factory(request: Request, target: ingest.Target | None = None, matc
         # its own, so it is made whether or not there is a proxy session.
         xplore = ieee.Client(library.ieee_api_key) if library.ieee_api_key else None
         return resolve.Importer(Fetcher(cookie=found.cookie, suffix=found.suffix), target, match, client, scratch,
-                                browser=browser, ieee=xplore)
+                                browser=browser, ieee=xplore, attach_to=attach_to)
 
     return make
 
@@ -160,7 +201,7 @@ class ImportRow(Reply, kw_only=True):
     doi: str
     key: Annotated[str, Meta(description="The library paper's key: the one added, or the one already there.")]
     via: Annotated[str, Meta(description='Where the PDF came from: "IEEE", "IEEE (proxy)", "arXiv", "open access", "proxy", "publisher", "browser (...)" or "upload". Empty when none.')]
-    state: Annotated[str, Meta(description='"queued", "working", "added" (with its PDF), "metadata" (stored, no PDF found), "exists" (already in the library), "login" (the PDF is behind your proxy\'s sign-in: not stored), "failed" or "cancelled".')]
+    state: Annotated[str, Meta(description='"queued", "working", "added" (with its PDF), "metadata" (stored, no PDF found), "exists" (already in the library), "login" (stored, but its PDF is behind your proxy\'s sign-in: it is fetched by itself after you sign in again), "failed" or "cancelled".')]
     message: str
 
 
@@ -173,20 +214,25 @@ class ImportStatus(Reply, kw_only=True):
     counts: Annotated[dict[str, int], Meta(description="Rows by state.")]
     rows: list[ImportRow]
     chunk_bytes: Annotated[int, Meta(description="How long each piece of a PDF sent to POST /api/import/pdf must be, all but the last.")]
-    proxy: Annotated[bool, Meta(description="Whether your library proxy has a cookie to fetch with (POST /api/account/proxy).")]
+    proxy: Annotated[bool, Meta(description="Whether your library proxy has a cookie to fetch with (POST /api/account/proxy). It may have run out: see proxy_state.")]
+    proxy_state: Annotated[str, Meta(description='Your library proxy session: "ok", "ended" (a person must sign in again), "unknown" (not checked yet) or "none" (no cookie saved).')]
+    proxy_message: Annotated[str, Meta(description="What to do about the proxy session. Empty when nothing is needed.")]
+    waiting: Annotated[int, Meta(description="Papers whose PDF is fetched once you sign in to your proxy again.")]
 
 
 def status_of(request: Request, job: jobs.Job | None) -> ImportStatus:
     user = users.get_user(get_store(request), actor_from(request).user.id) or actor_from(request).user
-    has_proxy = bool(proxy_for(request, user).cookie)
+    session = proxy_session(request, user)
+    about: dict[str, Any] = {"proxy": session.state != keepalive.NONE, "proxy_state": session.state, "proxy_message": session.message,
+                             "waiting": session.waiting}
     if job is None:
         return ImportStatus(id="", running=False, started_at=0.0, finished_at=0.0, counts={}, rows=[],
-                            chunk_bytes=ingest.UPLOAD_PIECE, proxy=has_proxy)
+                            chunk_bytes=ingest.UPLOAD_PIECE, **about)
     data = job.status()
     rows = [ImportRow(**{k: str(r.get(k) or "") for k in ("id", "kind", "input", "title", "doi", "key", "via", "state", "message")})
             for r in data["rows"]]
     return ImportStatus(id=data["id"], running=data["running"], started_at=data["started_at"], finished_at=data["finished_at"],
-                        counts=data["counts"], rows=rows, chunk_bytes=ingest.UPLOAD_PIECE, proxy=has_proxy)
+                        counts=data["counts"], rows=rows, chunk_bytes=ingest.UPLOAD_PIECE, **about)
 
 
 def refused(error: jobs.ImportRefused) -> Refused:
@@ -226,7 +272,7 @@ def split_urls(text: str, urls: list[str]) -> list[str]:
     tag=TAG, status=202, errors=(400, 403, 409, 429),
     description="Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: "
     "arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you "
-    f"already have is left alone. Pass lists to put each paper on those lists too, including papers already in your "
+    f"already have is left alone, or given its PDF when it has none. One behind your proxy's sign-in is saved without its PDF, which is fetched by itself once you sign in again (proxy_status says whether you are). Pass lists to put each paper on those lists too, including papers already in your "
     f"library (one already on a list is skipped). At most {MAX_URLS} at once. Runs in the background: GET /api/import says how it goes.",
     mcp="import_papers",
 )
@@ -242,7 +288,7 @@ def import_urls(request: Request, body: ImportUrls) -> ImportStatus:
     make = importer_factory(request)
     try:
         job = get_imports(request).add(actor_from(request).user.id, make, [("url", u, slugs) for u in wanted],
-                                       lists_on_row(request) if slugs else None)
+                                       remembering(request, lists_on_row(request)))
     except jobs.ImportRefused as error:
         raise refused(error) from None
     return status_of(request, job)
@@ -300,8 +346,8 @@ class RetryBody(RequestType):
 @route(
     "POST /api/import/retry", summary="Retry the URLs that did not make it",
     tag=TAG, status=202, errors=(400, 403, 409),
-    description="Sends again the URLs whose rows ended as login (behind the proxy's sign-in) or failed: after you sign "
-    "in to your library proxy again, say.",
+    description="Sends again the URLs whose rows ended as login (behind the proxy's sign-in) or failed. Papers waiting "
+    "for a proxy sign-in are sent by themselves once you sign in; this does it now, those from before a restart too.",
     mcp="retry_import",
 )
 def retry_import(request: Request, body: RetryBody) -> ImportStatus:
@@ -309,8 +355,13 @@ def retry_import(request: Request, body: RetryBody) -> ImportStatus:
     if not states:
         raise Refused(400, "states may be login, failed and metadata")
     make = importer_factory(request)
-    job = get_imports(request).retry(actor_from(request).user.id, make, states, lists_on_row(request))
-    return status_of(request, job)
+    imports, user_id = get_imports(request), actor_from(request).user.id
+    imports.retry(user_id, make, states, remembering(request, lists_on_row(request)))
+    if resolve.LOGIN in states:
+        from app.routes.import_resume import resume
+
+        resume(request)
+    return status_of(request, imports.job(user_id))
 
 
 @route(

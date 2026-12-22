@@ -8,21 +8,29 @@ connector calls with the person's own API key whenever their EZproxy cookie
 changes in the browser: it can only replace that person's cookie, and only
 with cookies of their own proxy's domain. Nothing here answers with the
 cookie, and a refusal never repeats it.
+
+What the connector sends is tried on the proxy before it replaces the stored
+cookie. A browser signed out of the library still holds other cookies of the
+proxy's domain (publishers served through it set their own), and those sent on
+their own would otherwise overwrite a session that works.
 """
 from __future__ import annotations
 
 import threading
 import time
-from typing import Annotated, Any, ClassVar, Literal
+from dataclasses import dataclass
+from typing import Annotated, ClassVar, Literal
 
 from msgspec import Meta
 from starlette.requests import Request
 
 from app.apidocs import SESSION_ONLY, Reply, route
 from app.apidocs import Request as RequestType
+from app.core import instances
 from app.core.logs import KIND_AUTH
 from app.core.security import actor_from
-from app.imports import proxy
+from app import worlds
+from app.imports import keepalive, proxy
 from app.imports.fetch import FetchError, Fetcher
 from app.models import to_iso, user_proxy, users
 from app.models.users import User
@@ -33,9 +41,15 @@ TAG = "Account"
 # A paywalled paper every university library subscribes to (Nature, 2015).
 TEST_DOI = "10.1038/nature14539"
 SYNC_MIN_SECONDS = 5
+# A cookie the proxy did not let in is not tried again for this long, however
+# often the connector sends it; nor is a stored one that has ended.
+SYNC_RETRY_SECONDS = 120
+LOOK_SECONDS = 60
 # (instance, user id) -> when its cookie last changed: account ids repeat
 # from one instance to the next.
 _last_sync: dict[tuple[str, int], tuple[float, str]] = {}
+# The same, for the last cookie it was sent that did not work.
+_turned_away: dict[tuple[str, int], tuple[float, str]] = {}
 _sync_lock = threading.Lock()
 
 
@@ -48,13 +62,55 @@ class MyProxy(Reply, kw_only=True):
     suffix: Annotated[str, Meta(description="The proxy's domain, from the login prefix.")]
     cookie_set: Annotated[bool, Meta(description="Whether a session cookie is stored. The cookie itself is never sent back.")]
     cookie_set_at: Annotated[str, Meta(description="When the cookie was stored (ISO 8601). Empty when none is.")]
+    state: Annotated[str, Meta(description='The session, when last checked: "ok", "ended" (sign in again), "unknown" (not checked yet) or "none" (no cookie).')]
+    sign_in_url: Annotated[str, Meta(description="Where to sign in to the proxy. Empty with no proxy.")]
+    waiting: Annotated[int, Meta(description="Papers whose PDF is fetched once you sign in again.")]
+
+
+@dataclass(frozen=True)
+class ProxySession:
+    """A person's proxy session, as the pages and the agents are told it."""
+
+    state: str
+    sign_in_url: str
+    waiting: int
+    checked_at: float
+    message: str
+
+
+def _keeper(request: Request) -> keepalive.KeepAlive:
+    return worlds.of(request).proxy_keepalive
+
+
+def proxy_session(request: Request, user: User, max_age: float | None = None) -> ProxySession:
+    """The person's session: what is known of it, or with max_age (seconds)
+    asking the proxy when that is older."""
+    found = proxy_for(request, user)
+    seen = _keeper(request).seen(user) if max_age is None else _keeper(request).look(user, max_age)
+    link, waiting = user_proxy.sign_in_url(found), len(user.proxy_waiting)
+    how = (f"sign in at {link} in the browser that has the PRMA References connector, which sends the new session here, "
+           "or save the cookie at /account/proxy")
+    after = " Papers imported meanwhile are saved, and their PDFs are fetched by themselves after the sign-in."
+    message = ""
+    if not found.suffix:
+        message = "No library proxy is set, so only open-access PDFs are fetched. Set one at /account/proxy."
+    elif seen.state == keepalive.NONE:
+        message = f"No library proxy session is saved, so only open-access PDFs are fetched. The account's owner must {how}."
+    elif seen.state == keepalive.ENDED:
+        message = f"The library proxy session has ended. The account's owner must {how}.{after}"
+    return ProxySession(seen.state, link, waiting, seen.at, message)
 
 
 def my_proxy(request: Request, user: User) -> MyProxy:
     cfg = get_config(request)
     found = user_proxy.of(user, get_store(request).root, cfg.library.proxy_url)
+    if get_store(request).scope == instances.CONTROL_SCOPE:
+        # /api/me answers the container's owner too, who has no library.
+        session = ProxySession(keepalive.NONE, user_proxy.sign_in_url(found), 0, 0.0, "")
+    else:
+        session = proxy_session(request, user)
     return MyProxy(login=found.login, own_login=bool(user.proxy_login), suffix=found.suffix, cookie_set=bool(found.cookie),
-                   cookie_set_at=to_iso(found.set_at) or "")
+                   cookie_set_at=to_iso(found.set_at) or "", state=session.state, sign_in_url=session.sign_in_url, waiting=session.waiting)
 
 
 def _fresh(request: Request) -> User:
@@ -86,6 +142,8 @@ def set_my_proxy(request: Request, body: SetMyProxy) -> MyProxy:
         user_proxy.set_login(store, actor.user.id, login)
     if cookie:
         user_proxy.set_cookie(store, actor.user.id, cookie, get_store(request).root)
+        if _keeper(request).look(_fresh(request)).state == keepalive.OK:
+            _resume(request)
     audit(request, KIND_AUTH, "library proxy set", {"user_id": actor.user.id, "cookie": bool(cookie)})
     return my_proxy(request, _fresh(request))
 
@@ -151,15 +209,16 @@ class SyncCookie(RequestType):
 class SyncCookieReply(Reply, kw_only=True):
     api_name: ClassVar[str] = "ProxyCookieSync"
     ok: bool
-    changed: Annotated[bool, Meta(description="false when the stored cookie was already exactly this.")]
+    changed: Annotated[bool, Meta(description="false when the stored cookie was already exactly this, or when the proxy did not let this one in, so the stored one was kept.")]
 
 
 @route(
     "POST /api/account/proxy/cookie", summary="Keep your proxy cookie fresh",
     tag=TAG, errors=(400, 429),
     description="For the PRMA browser connector: the browser's cookies for your library proxy's domain, sent "
-    "whenever they change, so the Import screen keeps fetching as you. Replaces only your own stored cookie; "
-    "cookies of any other domain are refused.",
+    "whenever they change, so the Import screen keeps fetching as you. Replaces only your own stored cookie, and only "
+    "when the proxy lets the new one in; cookies of any other domain are refused. A new session also fetches the PDFs "
+    "that waited for it.",
     mcp_http="The browser connector's; an agent never holds your proxy cookie.",
 )
 def sync_my_proxy_cookie(request: Request, body: SyncCookie) -> SyncCookieReply:
@@ -177,20 +236,69 @@ def sync_my_proxy_cookie(request: Request, body: SyncCookie) -> SyncCookieReply:
         cookie = user_proxy.from_browser([{"name": c.name, "value": c.value, "domain": c.domain} for c in body.cookies], found.suffix)
     except user_proxy.ProxyError as invalid:
         raise Refused(400, str(invalid)) from None
+    keeper, who = _keeper(request), (store.scope, user.id)
     if cookie == found.cookie:
+        # The same cookie can come back to life: a proxy may keep it across a
+        # sign-out and a new sign-in.
+        if keeper.seen(user).state == keepalive.ENDED and keeper.look(user, SYNC_RETRY_SECONDS).state == keepalive.OK:
+            _resume(request)
         return SyncCookieReply(ok=True, changed=False)
-    now = time.monotonic()
+    now, mark = time.monotonic(), keepalive.mark_of(found.suffix, cookie)
     with _sync_lock:
-        last = _last_sync.get((store.scope, user.id))
+        away = _turned_away.get(who)
+        if away is not None and away[1] == mark and now - away[0] < SYNC_RETRY_SECONDS:
+            return SyncCookieReply(ok=True, changed=False)
+        last = _last_sync.get(who)
         if last is not None and now - last[0] < SYNC_MIN_SECONDS:
             raise Refused(429, f"at most one change every {SYNC_MIN_SECONDS} seconds")
-        _last_sync[(store.scope, user.id)] = (now, "")
+        _last_sync[who] = (now, "")
+    state = keeper.try_cookie(cookie, found.suffix)
+    # With the proxy out of reach there is only the names to go by: a cookie
+    # that lacks one the stored session has is not that session renewed.
+    if state == keepalive.ENDED or (state == keepalive.UNKNOWN and not user_proxy.names_of(cookie) >= user_proxy.names_of(found.cookie)):
+        with _sync_lock:
+            _turned_away[who] = (now, mark)
+        return SyncCookieReply(ok=True, changed=False)
     user_proxy.set_cookie(store, user.id, cookie, get_store(request).root)
+    keeper.note(user.id, mark, state)
     audit(request, KIND_AUTH, "library proxy cookie refreshed", {"user_id": actor.user.id})
+    if state == keepalive.OK:
+        _resume(request)
     return SyncCookieReply(ok=True, changed=True)
 
 
-def proxy_for(request: Request, user: User) -> Any:
+def _resume(request: Request) -> None:
+    """Fetches the PDFs that waited for this sign-in."""
+    from app.routes.import_resume import resume
+
+    resume(request)
+
+
+class ProxyStatus(Reply, kw_only=True):
+    api_name: ClassVar[str] = "ProxyStatus"
+    state: Annotated[Literal["ok", "ended", "unknown", "none"], Meta(description='"ok": signed in, so paywalled PDFs are fetched. "ended": a person must sign in again. "unknown": the proxy could not be reached. "none": no session is saved.')]
+    proxy: Annotated[str, Meta(description="The proxy's domain. Empty when none is set.")]
+    sign_in_url: Annotated[str, Meta(description="Where the account's owner signs in. Empty with no proxy.")]
+    checked_at: Annotated[float, Meta(description="When the proxy was last asked, in Unix seconds. 0: never.")]
+    waiting: Annotated[int, Meta(description="Papers saved without their PDF, which is fetched after the next sign-in.")]
+    message: Annotated[str, Meta(description="What to tell the account's owner. Empty when nothing is needed.")]
+
+
+@route(
+    "GET /api/account/proxy/status", summary="Whether your library proxy is signed in",
+    tag=TAG, mcp="proxy_status", read_only=True,
+    description="Whether paywalled PDFs can be fetched through your library proxy (EZproxy) right now, checked with the "
+    "proxy at most once a minute. An agent cannot sign in: when state is ended or none, pass message on to the person. "
+    "Importing still works meanwhile; the PDFs follow after the sign-in. Never answers with the cookie.",
+)
+def proxy_status(request: Request, body: Empty) -> ProxyStatus:
+    user = _fresh(request)
+    session = proxy_session(request, user, LOOK_SECONDS)
+    return ProxyStatus(state=session.state, proxy=proxy_for(request, user).suffix, sign_in_url=session.sign_in_url,  # type: ignore[arg-type]
+                       checked_at=session.checked_at, waiting=session.waiting, message=session.message)
+
+
+def proxy_for(request: Request, user: User) -> user_proxy.Proxy:
     """The person's proxy, for the import routes."""
     cfg = get_config(request)
     return user_proxy.of(user, get_store(request).root, cfg.library.proxy_url)

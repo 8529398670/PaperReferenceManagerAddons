@@ -521,7 +521,7 @@
             "type": "string"
           },
           "state": {
-            "description": "\"queued\", \"working\", \"added\" (with its PDF), \"metadata\" (stored, no PDF found), \"exists\" (already in the library), \"login\" (the PDF is behind your proxy's sign-in: not stored), \"failed\" or \"cancelled\".",
+            "description": "\"queued\", \"working\", \"added\" (with its PDF), \"metadata\" (stored, no PDF found), \"exists\" (already in the library), \"login\" (stored, but its PDF is behind your proxy's sign-in: it is fetched by itself after you sign in again), \"failed\" or \"cancelled\".",
             "type": "string"
           },
           "title": {
@@ -567,8 +567,16 @@
             "type": "string"
           },
           "proxy": {
-            "description": "Whether your library proxy has a cookie to fetch with (POST /api/account/proxy).",
+            "description": "Whether your library proxy has a cookie to fetch with (POST /api/account/proxy). It may have run out: see proxy_state.",
             "type": "boolean"
+          },
+          "proxy_message": {
+            "description": "What to do about the proxy session. Empty when nothing is needed.",
+            "type": "string"
+          },
+          "proxy_state": {
+            "description": "Your library proxy session: \"ok\", \"ended\" (a person must sign in again), \"unknown\" (not checked yet) or \"none\" (no cookie saved).",
+            "type": "string"
           },
           "rows": {
             "items": {
@@ -581,6 +589,10 @@
           },
           "started_at": {
             "type": "number"
+          },
+          "waiting": {
+            "description": "Papers whose PDF is fetched once you sign in to your proxy again.",
+            "type": "integer"
           }
         },
         "required": [
@@ -589,9 +601,12 @@
           "finished_at",
           "id",
           "proxy",
+          "proxy_message",
+          "proxy_state",
           "rows",
           "running",
-          "started_at"
+          "started_at",
+          "waiting"
         ],
         "type": "object"
       },
@@ -2073,9 +2088,21 @@
             "description": "Whether login is one you set, rather than the server's.",
             "type": "boolean"
           },
+          "sign_in_url": {
+            "description": "Where to sign in to the proxy. Empty with no proxy.",
+            "type": "string"
+          },
+          "state": {
+            "description": "The session, when last checked: \"ok\", \"ended\" (sign in again), \"unknown\" (not checked yet) or \"none\" (no cookie).",
+            "type": "string"
+          },
           "suffix": {
             "description": "The proxy's domain, from the login prefix.",
             "type": "string"
+          },
+          "waiting": {
+            "description": "Papers whose PDF is fetched once you sign in again.",
+            "type": "integer"
           }
         },
         "required": [
@@ -2083,7 +2110,10 @@
           "cookie_set_at",
           "login",
           "own_login",
-          "suffix"
+          "sign_in_url",
+          "state",
+          "suffix",
+          "waiting"
         ],
         "type": "object"
       },
@@ -2268,7 +2298,7 @@
       "ProxyCookieSync": {
         "properties": {
           "changed": {
-            "description": "false when the stored cookie was already exactly this.",
+            "description": "false when the stored cookie was already exactly this, or when the proxy did not let this one in, so the stored one was kept.",
             "type": "boolean"
           },
           "ok": {
@@ -2278,6 +2308,49 @@
         "required": [
           "changed",
           "ok"
+        ],
+        "type": "object"
+      },
+      "ProxyStatus": {
+        "properties": {
+          "checked_at": {
+            "description": "When the proxy was last asked, in Unix seconds. 0: never.",
+            "type": "number"
+          },
+          "message": {
+            "description": "What to tell the account's owner. Empty when nothing is needed.",
+            "type": "string"
+          },
+          "proxy": {
+            "description": "The proxy's domain. Empty when none is set.",
+            "type": "string"
+          },
+          "sign_in_url": {
+            "description": "Where the account's owner signs in. Empty with no proxy.",
+            "type": "string"
+          },
+          "state": {
+            "description": "\"ok\": signed in, so paywalled PDFs are fetched. \"ended\": a person must sign in again. \"unknown\": the proxy could not be reached. \"none\": no session is saved.",
+            "enum": [
+              "ok",
+              "ended",
+              "unknown",
+              "none"
+            ],
+            "type": "string"
+          },
+          "waiting": {
+            "description": "Papers saved without their PDF, which is fetched after the next sign-in.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "checked_at",
+          "message",
+          "proxy",
+          "sign_in_url",
+          "state",
+          "waiting"
         ],
         "type": "object"
       },
@@ -5667,7 +5740,7 @@
     },
     "/api/account/proxy/cookie": {
       "post": {
-        "description": "For the PRMA browser connector: the browser's cookies for your library proxy's domain, sent whenever they change, so the Import screen keeps fetching as you. Replaces only your own stored cookie; cookies of any other domain are refused.",
+        "description": "For the PRMA browser connector: the browser's cookies for your library proxy's domain, sent whenever they change, so the Import screen keeps fetching as you. Replaces only your own stored cookie, and only when the proxy lets the new one in; cookies of any other domain are refused. A new session also fetches the PDFs that waited for it.",
         "operationId": "post_api_account_proxy_cookie",
         "requestBody": {
           "content": {
@@ -5762,6 +5835,45 @@
           "Account"
         ],
         "x-mcp-http": "The browser connector's; an agent never holds your proxy cookie."
+      }
+    },
+    "/api/account/proxy/status": {
+      "get": {
+        "description": "Whether paywalled PDFs can be fetched through your library proxy (EZproxy) right now, checked with the proxy at most once a minute. An agent cannot sign in: when state is ended or none, pass message on to the person. Importing still works meanwhile; the PDFs follow after the sign-in. Never answers with the cookie.",
+        "operationId": "get_api_account_proxy_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProxyStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Whether your library proxy is signed in",
+        "tags": [
+          "Account"
+        ]
       }
     },
     "/api/account/proxy/test": {
@@ -15339,7 +15451,7 @@
     },
     "/api/import/retry": {
       "post": {
-        "description": "Sends again the URLs whose rows ended as login (behind the proxy's sign-in) or failed: after you sign in to your library proxy again, say.",
+        "description": "Sends again the URLs whose rows ended as login (behind the proxy's sign-in) or failed. Papers waiting for a proxy sign-in are sent by themselves once you sign in; this does it now, those from before a restart too.",
         "operationId": "post_api_import_retry",
         "requestBody": {
           "content": {
@@ -15412,7 +15524,7 @@
     },
     "/api/import/urls": {
       "post": {
-        "description": "Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you already have is left alone. Pass lists to put each paper on those lists too, including papers already in your library (one already on a list is skipped). At most 200 at once. Runs in the background: GET /api/import says how it goes.",
+        "description": "Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you already have is left alone, or given its PDF when it has none. One behind your proxy's sign-in is saved without its PDF, which is fetched by itself once you sign in again (proxy_status says whether you are). Pass lists to put each paper on those lists too, including papers already in your library (one already on a list is skipped). At most 200 at once. Runs in the background: GET /api/import says how it goes.",
         "operationId": "post_api_import_urls",
         "requestBody": {
           "content": {

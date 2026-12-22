@@ -113,6 +113,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`papers_exist`](#papers_exist) | [`POST /api/exists`](api.md#post-apiexists) | any key | Which of these papers are in the library |
 | [`parse_refs`](#parse_refs) | [`POST /api/refs/parse`](api.md#post-apirefsparse) | any key | Read a reference list |
 | [`pick_figures`](#pick_figures) | [`POST /api/figures/pick`](api.md#post-apifigurespick) | any key | Pick or unpick figures |
+| [`proxy_status`](#proxy_status) | [`GET /api/account/proxy/status`](api.md#get-apiaccountproxystatus) | any key | Whether your library proxy is signed in |
 | [`recent_papers`](#recent_papers) | [`GET /api/papers/recent`](api.md#get-apipapersrecent) | any key | Papers added lately |
 | [`rename_account`](#rename_account) | [`POST /api/account/rename`](api.md#post-apiaccountrename) | any key | Rename your account |
 | [`reset_screener_setup`](#reset_screener_setup) | [`POST /api/review/setups/{setup}/reset`](api.md#post-apireviewsetupssetupreset) | admin keys | Reset the default rule setup (admin) |
@@ -1477,7 +1478,7 @@ A setup's whole rules -- every word list, threshold, extraction field and datase
 
 ## import_papers
 
-Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you already have is left alone. Pass lists to put each paper on those lists too, including papers already in your library (one already on a list is skipped). At most 200 at once. Runs in the background: GET /api/import says how it goes.
+Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you already have is left alone, or given its PDF when it has none. One behind your proxy's sign-in is saved without its PDF, which is fetched by itself once you sign in again (proxy_status says whether you are). Pass lists to put each paper on those lists too, including papers already in your library (one already on a list is skipped). At most 200 at once. Runs in the background: GET /api/import says how it goes.
 
 |  |  |
 |---|---|
@@ -1943,6 +1944,21 @@ Pick figures in one view (a new pick goes last), or take picks back.
 | `pick` | boolean | no | default `true` | true picks them (default), false unpicks them. |
 | `view` | string | yes | one of `all`, `method` | "all" or "method": each view has its own picks. |
 
+## proxy_status
+
+Whether paywalled PDFs can be fetched through your library proxy (EZproxy) right now, checked with the proxy at most once a minute. An agent cannot sign in: when state is ended or none, pass message on to the person. Importing still works meanwhile; the PDFs follow after the sign-in. Never answers with the cookie.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/account/proxy/status`](api.md#get-apiaccountproxystatus) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
 ## recent_papers
 
 Papers in order of when they were added to Zotero, newest first (only the last days, if days is set), leaving out those already on the list not_on names: "what did I save lately that isn't on this list yet?". Page through with offset and next. Read from the live catalogue, so a paper saved seconds ago is there.
@@ -2014,7 +2030,7 @@ Put failed (and not-found) stages back in the queue at once: one paper's, one st
 
 ## retry_import
 
-Sends again the URLs whose rows ended as login (behind the proxy's sign-in) or failed: after you sign in to your library proxy again, say.
+Sends again the URLs whose rows ended as login (behind the proxy's sign-in) or failed. Papers waiting for a proxy sign-in are sent by themselves once you sign in; this does it now, those from before a restart too.
 
 |  |  |
 |---|---|

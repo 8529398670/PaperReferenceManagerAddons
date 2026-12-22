@@ -3390,7 +3390,7 @@
         "readOnlyHint": false,
         "title": "Import papers by URL or DOI"
       },
-      "description": "Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you already have is left alone. Pass lists to put each paper on those lists too, including papers already in your library (one already on a list is skipped). At most 200 at once. Runs in the background: GET /api/import says how it goes.",
+      "description": "Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you already have is left alone, or given its PDF when it has none. One behind your proxy's sign-in is saved without its PDF, which is fetched by itself once you sign in again (proxy_status says whether you are). Pass lists to put each paper on those lists too, including papers already in your library (one already on a list is skipped). At most 200 at once. Runs in the background: GET /api/import says how it goes.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -4225,6 +4225,24 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Whether your library proxy is signed in"
+      },
+      "description": "Whether paywalled PDFs can be fetched through your library proxy (EZproxy) right now, checked with the proxy at most once a minute. An agent cannot sign in: when state is ended or none, pass message on to the person. Importing still works meanwhile; the PDFs follow after the sign-in. Never answers with the cookie.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "proxy_status",
+      "route": "GET /api/account/proxy/status",
+      "title": "Whether your library proxy is signed in"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "Papers added lately"
       },
       "description": "Papers in order of when they were added to Zotero, newest first (only the last days, if days is set), leaving out those already on the list not_on names: \"what did I save lately that isn't on this list yet?\". Page through with offset and next. Read from the live catalogue, so a paper saved seconds ago is there.",
@@ -4356,7 +4374,7 @@
         "readOnlyHint": false,
         "title": "Retry the URLs that did not make it"
       },
-      "description": "Sends again the URLs whose rows ended as login (behind the proxy's sign-in) or failed: after you sign in to your library proxy again, say.",
+      "description": "Sends again the URLs whose rows ended as login (behind the proxy's sign-in) or failed. Papers waiting for a proxy sign-in are sent by themselves once you sign in; this does it now, those from before a restart too.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

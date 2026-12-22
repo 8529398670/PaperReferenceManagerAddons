@@ -33,6 +33,7 @@ from app.routes.imports import (
     ImportStatus,
     importer_factory,
     refused,
+    remembering,
     split_urls,
     status_of,
 )
@@ -43,7 +44,7 @@ from app import worlds
 
 TAG = "Lists"
 # A row in these states has a paper to put on the list.
-LANDED = (resolve.ADDED, resolve.METADATA, resolve.EXISTS)
+LANDED = (resolve.ADDED, resolve.METADATA, resolve.EXISTS, resolve.LOGIN)
 
 
 class ScratchAdd(RequestType):
@@ -120,11 +121,11 @@ def _on_row(request: Request, scratch: Scratch, slug: str) -> Any:
     by = actor_name(request)
 
     def on_row(row: dict[str, Any]) -> None:
-        if row.get("state") not in LANDED:
+        if row.get("state") not in LANDED or not (row.get("key") or row.get("doi")):
             return
-        if row["state"] == resolve.EXISTS:
+        if row.get("had"):  # its key is a library paper's already
             key = str(row.get("key") or "")
-            if mine.get(key) is None and scratch.catalogue.get(key) is not None:
+            if row["state"] == resolve.EXISTS and mine.get(key) is None and scratch.catalogue.get(key) is not None:
                 row["message"] = "already on the scratch pad"
         else:
             scratch.sync()
@@ -144,6 +145,14 @@ def _on_row(request: Request, scratch: Scratch, slug: str) -> Any:
             service.mirror(slug, applied.before or {}, applied.doc, by)
 
     return on_row
+
+
+def scratch_job(request: Request, slug: str) -> tuple[jobs.Imports, Any, Any]:
+    """What a job onto this scratch list runs with: (imports, make, on_row)."""
+    scratch = get_scratch(request)
+    imports = get_scratch_imports(request)
+    make = importer_factory(request, target=scratch.target(), match=_match(request, scratch), imports=imports, catalogue=scratch.catalogue)
+    return imports, make, remembering(request, _on_row(request, scratch, slug), slug)
 
 
 @route(
@@ -167,12 +176,10 @@ def scratch_add(request: Request, body: ScratchAdd) -> ImportStatus:
         raise Refused(400, f"at most {MAX_URLS} at once")
     if any(len(u) > MAX_URL_LENGTH for u in wanted):
         raise Refused(400, f"a URL may be at most {MAX_URL_LENGTH} characters")
-    scratch = get_scratch(request)
-    imports = get_scratch_imports(request)
     slug = record["slug"]
-    make = importer_factory(request, target=scratch.target(), match=_match(request, scratch), imports=imports)
+    imports, make, on_row = scratch_job(request, slug)
     try:
-        job = imports.add(job_key(request, slug), make, [("url", u) for u in wanted], _on_row(request, scratch, slug))
+        job = imports.add(job_key(request, slug), make, [("url", u) for u in wanted], on_row)
     except jobs.ImportRefused as error:
         raise refused(error) from None
     return status_of(request, job)
@@ -198,11 +205,9 @@ def scratch_status(request: Request, body: SlugPath) -> ImportStatus:
 )
 def scratch_retry(request: Request, body: SlugPath) -> ImportStatus:
     record = scratch_list(request, body.slug)
-    scratch = get_scratch(request)
-    imports = get_scratch_imports(request)
     slug = record["slug"]
-    make = importer_factory(request, target=scratch.target(), match=_match(request, scratch), imports=imports)
-    job = imports.retry(job_key(request, slug), make, RETRY_STATES, _on_row(request, scratch, slug))
+    imports, make, on_row = scratch_job(request, slug)
+    job = imports.retry(job_key(request, slug), make, RETRY_STATES, on_row)
     return status_of(request, job)
 
 

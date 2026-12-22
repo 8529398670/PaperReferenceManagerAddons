@@ -25,9 +25,14 @@ const AccountProxy = {
     if ( !proxy.suffix ) Dom.text( status , I18n.get( "account.proxy_none" ) );
     else if ( !proxy.cookie_set ) Dom.text( status , I18n.get( "account.proxy_no_cookie" ).replace( "{proxy}" , () => proxy.suffix ) );
     else {
-      Dom.text( status , I18n.get( "account.proxy_ready" ).replace( "{proxy}" , () => proxy.suffix )
-        .replace( "{when}" , () => Dom.ago( new Date( proxy.cookie_set_at ) ) ) );
+      const ended = proxy.state === "ended";
+      Dom.text( status , I18n.get( ended ? "account.proxy_ended" : "account.proxy_ready" ).replace( "{proxy}" , () => proxy.suffix )
+        .replace( "{when}" , () => Dom.ago( new Date( proxy.cookie_set_at ) ) ) + " " );
+      if ( ended && proxy.sign_in_url ) {
+        status.appendChild( Dom.el( "a" , { text: I18n.get( "account.proxy_sign_in" ) , attrs: { href: proxy.sign_in_url , target: "_blank" , rel: "noopener" } } ) );
+      }
     }
+    status.classList.toggle( "text-warning-emphasis" , proxy.state === "ended" );
     Dom.get( "account-proxy-test" ).disabled = !proxy.cookie_set;
     Dom.text( Dom.get( "account-proxy-result" ) , "" );
   },

@@ -11,7 +11,9 @@ session from going idle (app/imports/keepalive.py).
 
 Only cookies for the proxy's own domain are kept. EZproxy signs in through
 the university's single sign-on, so a password would be no use here; when
-the session ends the person signs in again in their browser.
+the session ends the person signs in again in their browser. What they, or an
+agent of theirs, import meanwhile is remembered (wait_for), and its PDFs are
+fetched once they have signed in (app/routes/import_resume.py).
 """
 from __future__ import annotations
 
@@ -19,6 +21,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlparse
 
 from app.core import encryption
 from app.core.db import BUCKET_USERS, Record, Store
@@ -29,6 +32,7 @@ from app.models.users import User
 MAX_LOGIN = 300
 MAX_COOKIE = 4096
 MAX_COOKIES = 12
+MAX_WAITING = 400
 COOKIE_NAME_RE = re.compile(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]{1,128}$")
 COOKIE_VALUE_RE = re.compile(r"^[\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]*$")
 
@@ -143,7 +147,43 @@ def set_cookie(store: Store, user_id: int, cookie: str, secret_key: str) -> bool
 
 def clear(store: Store, user_id: int) -> bool:
     def mutate(record: Record) -> None:
-        for field in ("proxy_login", "proxy_cookie", "proxy_cookie_set_at"):
+        for field in ("proxy_login", "proxy_cookie", "proxy_cookie_set_at", "proxy_waiting"):
             record.pop(field, None)
 
     return store.update_value(BUCKET_USERS, user_id, mutate) is not None
+
+
+def sign_in_url(found: Proxy) -> str:
+    """Where the person signs in to their proxy, or ""."""
+    host = urlparse(found.login).hostname if found.suffix else ""
+    return f"https://{host}/login" if host else ""
+
+
+def names_of(cookie: str) -> set[str]:
+    return {part.partition("=")[0].strip() for part in cookie.split(";") if part.strip()}
+
+
+# -- papers waiting for a sign-in ------------------------------------------------
+
+
+def _same(entry: dict[str, Any], source: str, slug: str) -> bool:
+    return entry.get("input") == source and (entry.get("slug") or "") == slug
+
+
+def wait_for(store: Store, user_id: int, source: str, lists: list[str], slug: str = "") -> None:
+    """Remembers an imported URL, DOI or arXiv id whose PDF is behind the
+    proxy's sign-in: the lists it joins, or the scratch list (slug) it was
+    sent to. Past MAX_WAITING the oldest are forgotten."""
+    def mutate(record: Record) -> None:
+        kept = [e for e in record.get("proxy_waiting") or [] if not _same(e, source, slug)]
+        kept.append({"input": source, "lists": list(lists), "slug": slug})
+        record["proxy_waiting"] = kept[-MAX_WAITING:]
+
+    store.update_value(BUCKET_USERS, user_id, mutate)
+
+
+def stop_waiting(store: Store, user_id: int, source: str, slug: str = "") -> None:
+    def mutate(record: Record) -> None:
+        record["proxy_waiting"] = [e for e in record.get("proxy_waiting") or [] if not _same(e, source, slug)]
+
+    store.update_value(BUCKET_USERS, user_id, mutate)

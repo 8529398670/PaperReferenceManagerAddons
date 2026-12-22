@@ -8,6 +8,7 @@ import json
 import tempfile
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -17,6 +18,8 @@ from app.core import db
 from app.imports import fetch, jobs, keepalive, pdfmeta, proxy, resolve
 from app.library import ingest, native
 from app.models import user_proxy, users
+from app.routes import account_proxy, import_resume
+from app.routes import imports as imports_routes
 
 SUFFIX = "ezproxy.example.edu"
 LOGIN = f"https://login.{SUFFIX}/login?url="
@@ -225,11 +228,36 @@ class ResolveTest(ImportCase):
         self.assertEqual((row["state"], row["via"]), (resolve.ADDED, "proxy"))
         self.assertTrue(all(cookie == "ezproxy=abc" for url, cookie in web.asked if SUFFIX in url))
 
-    def test_expired_proxy_is_not_stored(self) -> None:
+    def test_expired_proxy_is_stored_without_its_pdf(self) -> None:
         landing = f"https://doi-org.{SUFFIX}/{DOI}"
         web = Web({landing: Response(302, b"", {"Location": f"https://login.{SUFFIX}/login?qurl=x"})})
         row = self.importer(web, {DOI: oa_work()}, cookie="ezproxy=old").url(DOI)
         self.assertEqual(row["state"], resolve.LOGIN)
+        self.assertTrue(row["key"])
+        self.assertEqual([i["itemType"] for i in self.items()], ["journalArticle"])
+
+    def test_a_paper_without_a_pdf_is_given_it(self) -> None:
+        first = self.importer(Web({}), {DOI: oa_work()}).url(DOI)
+        self.have[DOI] = "PAPER1"
+        web = Web({"https://oa.example/paper.pdf": pdf_response()})
+        importer = self.importer(web, {DOI: oa_work(oa_pdf="https://oa.example/paper.pdf")})
+        importer.attach_to = lambda paper: first["key"]
+        row = importer.url(DOI)
+        self.assertEqual((row["state"], row["key"], row["had"]), (resolve.ADDED, "PAPER1", True))
+        self.assertEqual(sorted(i["itemType"] for i in self.items()), ["attachment", "journalArticle"])
+        attachment = next(i for i in self.items() if i["itemType"] == "attachment")
+        self.assertEqual(attachment["parentItem"], first["key"])
+        # One that has its PDF is left alone, and the sites are not asked.
+        web.asked.clear()
+        importer.attach_to = lambda paper: ""
+        self.assertEqual(importer.url(DOI)["state"], resolve.EXISTS)
+        self.assertEqual(web.asked, [])
+
+    def test_a_title_match_is_never_given_a_pdf(self) -> None:
+        self.have["a study of things"] = "PAPER1"
+        importer = self.importer(Web({"https://oa.example/paper.pdf": pdf_response()}), {DOI: oa_work(oa_pdf="https://oa.example/paper.pdf")})
+        importer.attach_to = lambda paper: "ABCD2345"
+        self.assertEqual(importer.url(DOI)["state"], resolve.EXISTS)
         self.assertEqual(self.items(), [])
 
     def test_a_page_that_sends_the_browser_on(self) -> None:
@@ -312,6 +340,33 @@ class JobsTest(ImportCase):
             imports.piece(1, "ab" * 8, 10, 0, b"not a pdf!", 1 << 20)
 
 
+    def test_waiting_papers_get_their_pdf_after_a_sign_in(self) -> None:
+        imports = jobs.Imports(self.root / "staging")
+        landing = f"https://doi-org.{SUFFIX}/{DOI}"
+        signed_out = Web({landing: Response(302, b"", {"Location": f"https://login.{SUFFIX}/login?qurl=x"})})
+        signed_in = Web({landing: pdf_response()})
+        stored: dict[str, str] = {}
+
+        def make(web: Web, cookie: str) -> resolve.Importer:
+            importer = self.importer(web, {DOI: oa_work()}, cookie=cookie)
+            importer.attach_to = lambda paper: stored["key"]
+            return importer
+
+        def finish() -> list[dict[str, Any]]:
+            job = imports.job(1)
+            assert job is not None and job.thread is not None
+            job.thread.join(10)
+            return job.status()["rows"]
+
+        imports.add(1, lambda: make(signed_out, "ezproxy=old"), [("url", DOI)])
+        rows = finish()
+        self.assertEqual([r["state"] for r in rows], [resolve.LOGIN])
+        stored["key"] = self.have[DOI] = rows[0]["key"]
+        self.assertEqual(imports.resume(1, lambda: make(signed_in, "ezproxy=new"), [("url", DOI, [])]), 1)
+        self.assertEqual([(r["state"], r["via"]) for r in finish()], [(resolve.ADDED, "proxy")])
+        self.assertEqual(sorted(i["itemType"] for i in self.items()), ["attachment", "journalArticle"])
+
+
 class UserProxyTest(unittest.TestCase):
     def test_cookie_checks(self) -> None:
         self.assertEqual(user_proxy.check_cookie("Cookie: ezproxy=abc; other=1"), "ezproxy=abc; other=1")
@@ -392,6 +447,84 @@ class KeepAliveTest(unittest.TestCase):
 
 
 class ProxyRoutesTest(__import__("app.tests.route_support", fromlist=["RoutesTestCase"]).RoutesTestCase):
+    HOME = f"https://doi-org.{SUFFIX}/"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.good = {"ezproxy=first", "ezproxy=second"}
+        self.asked: list[str] = []
+        self.world.proxy_keepalive.fetcher = self.fetcher
+        user_proxy.set_login(self.store, self.owner.id, LOGIN)
+
+    def fetcher(self, cookie: str, suffix: str) -> fetch.Fetcher:
+        """A proxy that lets in the cookies in self.good, and signs out the rest."""
+        self.asked.append(cookie)
+        page = Response(200, b"<html></html>", {"Content-Type": "text/html"})
+        if cookie not in self.good:
+            page = Response(302, b"", {"Location": f"https://login.{SUFFIX}/login?qurl=x"})
+        return fetch.Fetcher(cookie=cookie, suffix=suffix, host_ok=lambda url: True, open=Web({self.HOME: page}).open)
+
+    def sync(self, **cookies: str) -> dict[str, Any]:
+        account_proxy._last_sync.clear()
+        status, reply = self.call("POST", "/api/account/proxy/cookie", key=self.admin_key, body={
+            "cookies": [{"name": name, "value": value, "domain": f".{SUFFIX}"} for name, value in cookies.items()], "login": LOGIN})
+        self.assertEqual(status, 200, reply)
+        return reply
+
+    def stored(self) -> str:
+        user = users.get_user(self.store, self.owner.id)
+        assert user is not None
+        return user_proxy.of(user, self.store.root, LOGIN).cookie
+
+    def test_leftover_cookies_do_not_replace_a_session(self) -> None:
+        self.assertTrue(self.sync(ezproxy="first")["changed"])
+        self.assertFalse(self.sync(nim_wp="leftover")["changed"])
+        self.assertEqual(self.stored(), "ezproxy=first")
+        # Sent again and again, it is not tried again each time.
+        before = len(self.asked)
+        self.sync(nim_wp="leftover")
+        self.assertEqual(len(self.asked), before)
+        # A new sign-in is taken.
+        self.assertTrue(self.sync(ezproxy="second")["changed"])
+        self.assertEqual(self.stored(), "ezproxy=second")
+
+    def test_an_unreachable_proxy_keeps_a_fuller_cookie(self) -> None:
+        self.sync(ezproxy="first")
+        self.world.proxy_keepalive.fetcher = lambda cookie, suffix: fetch.Fetcher(
+            cookie=cookie, suffix=suffix, host_ok=lambda url: True, open=Web({self.HOME: Response(503)}).open)
+        self.assertFalse(self.sync(nim_wp="leftover")["changed"])
+        self.assertTrue(self.sync(ezproxy="unseen", nim_wp="x")["changed"])
+
+    def test_status_says_when_it_ended(self) -> None:
+        self.sync(ezproxy="first")
+        status, reply = self.call("GET", "/api/account/proxy/status", key=self.admin_key)
+        self.assertEqual((status, reply["state"], reply["message"]), (200, "ok", ""))
+        self.good.clear()
+        user = users.get_user(self.store, self.owner.id)
+        self.world.proxy_keepalive.look(user)
+        status, reply = self.call("GET", "/api/account/proxy/status", key=self.admin_key)
+        self.assertEqual((reply["state"], reply["sign_in_url"]), ("ended", f"https://login.{SUFFIX}/login"))
+        self.assertIn(reply["sign_in_url"], reply["message"])
+        self.assertNotIn("first", json.dumps(reply))
+        _, imports = self.call("GET", "/api/import", key=self.admin_key)
+        self.assertEqual((imports["proxy"], imports["proxy_state"]), (True, "ended"))
+        self.assertEqual(self.call("GET", "/api/me", cookie=self.owner_cookie)[1]["proxy"]["state"], "ended")
+
+    def test_signing_in_again_sends_the_waiting_papers(self) -> None:
+        self.sync(ezproxy="first")
+        user_proxy.wait_for(self.store, self.owner.id, DOI, [])
+        user_proxy.wait_for(self.store, self.owner.id, DOI, [])
+        user_proxy.wait_for(self.store, self.owner.id, "10.1/on-a-gone-list", [], "gone")
+        sent: list[Any] = []
+        self.world.imports.resume = lambda user_id, make, entries, on_row: sent.extend(entries) or len(entries)
+        with unittest.mock.patch.object(imports_routes, "importer_factory", lambda request: None), \
+                unittest.mock.patch.object(import_resume, "importer_factory", lambda request: None), \
+                unittest.mock.patch.object(import_resume, "lists_on_row", lambda request: lambda row: None):
+            self.sync(nim_wp="leftover")
+            self.assertEqual(sent, [])
+            self.sync(ezproxy="second")
+        self.assertEqual(sent, [("url", DOI, [])])
+
     def test_set_sync_and_never_echo(self) -> None:
         csrf = self.csrf(self.owner_cookie)
         status, reply = self.call("POST", "/api/account/proxy", cookie=self.owner_cookie,

@@ -90,6 +90,7 @@ An error reply is a JSON object whose `error` says what went wrong.
 | POST | [`/api/account/proxy`](#post-apiaccountproxy) | Set your library proxy | browser session only, anyone signed in |
 | POST | [`/api/account/proxy/clear`](#post-apiaccountproxyclear) | Forget your library proxy | browser session only, anyone signed in |
 | POST | [`/api/account/proxy/cookie`](#post-apiaccountproxycookie) | Keep your proxy cookie fresh | browser session or API key, anyone signed in |
+| GET | [`/api/account/proxy/status`](#get-apiaccountproxystatus) | Whether your library proxy is signed in | browser session or API key, anyone signed in |
 | POST | [`/api/account/proxy/test`](#post-apiaccountproxytest) | Try your library proxy | browser session only, anyone signed in |
 | POST | [`/api/account/rename`](#post-apiaccountrename) | Rename your account | browser session or API key, anyone signed in |
 | GET | [`/api/account/sessions`](#get-apiaccountsessions) | Your signed-in devices | browser session or API key, anyone signed in |
@@ -694,7 +695,7 @@ Forget your proxy login prefix and its cookie. The Import screen then fetches op
 
 Keep your proxy cookie fresh
 
-For the PRMA browser connector: the browser's cookies for your library proxy's domain, sent whenever they change, so the Import screen keeps fetching as you. Replaces only your own stored cookie; cookies of any other domain are refused.
+For the PRMA browser connector: the browser's cookies for your library proxy's domain, sent whenever they change, so the Import screen keeps fetching as you. Replaces only your own stored cookie, and only when the proxy lets the new one in; cookies of any other domain are refused. A new session also fetches the PDFs that waited for it.
 
 |  |  |
 |---|---|
@@ -716,6 +717,22 @@ For the PRMA browser connector: the browser's cookies for your library proxy's d
 **Reply 200**: Success
 
 [`ProxyCookieSync`](#proxycookiesync).
+
+### GET /api/account/proxy/status
+
+Whether your library proxy is signed in
+
+Whether paywalled PDFs can be fetched through your library proxy (EZproxy) right now, checked with the proxy at most once a minute. An agent cannot sign in: when state is ended or none, pass message on to the person. Importing still works meanwhile; the PDFs follow after the sign-in. Never answers with the cookie.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`proxy_status`](mcp.md#proxy_status) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+[`ProxyStatus`](#proxystatus).
 
 ### POST /api/account/proxy/test
 
@@ -4781,7 +4798,7 @@ Raw bytes, as `application/octet-stream`.
 
 Retry the URLs that did not make it
 
-Sends again the URLs whose rows ended as login (behind the proxy's sign-in) or failed: after you sign in to your library proxy again, say.
+Sends again the URLs whose rows ended as login (behind the proxy's sign-in) or failed. Papers waiting for a proxy sign-in are sent by themselves once you sign in; this does it now, those from before a restart too.
 
 |  |  |
 |---|---|
@@ -4804,7 +4821,7 @@ Sends again the URLs whose rows ended as login (behind the proxy's sign-in) or f
 
 Import papers by URL or DOI
 
-Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you already have is left alone. Pass lists to put each paper on those lists too, including papers already in your library (one already on a list is skipped). At most 200 at once. Runs in the background: GET /api/import says how it goes.
+Adds each paper a URL, DOI or arXiv id names to your library, with its PDF where one can be had: arXiv, an open-access copy, or the publisher through your library proxy when you have set one. A paper you already have is left alone, or given its PDF when it has none. One behind your proxy's sign-in is saved without its PDF, which is fetched by itself once you sign in again (proxy_status says whether you are). Pass lists to put each paper on those lists too, including papers already in your library (one already on a list is skipped). At most 200 at once. Runs in the background: GET /api/import says how it goes.
 
 |  |  |
 |---|---|
@@ -7913,7 +7930,7 @@ The shapes the routes above refer to by name.
 | `key` | string | yes |  | The library paper's key: the one added, or the one already there. |
 | `kind` | string | yes |  | "url" or "pdf". |
 | `message` | string | yes |  |  |
-| `state` | string | yes |  | "queued", "working", "added" (with its PDF), "metadata" (stored, no PDF found), "exists" (already in the library), "login" (the PDF is behind your proxy's sign-in: not stored), "failed" or "cancelled". |
+| `state` | string | yes |  | "queued", "working", "added" (with its PDF), "metadata" (stored, no PDF found), "exists" (already in the library), "login" (stored, but its PDF is behind your proxy's sign-in: it is fetched by itself after you sign in again), "failed" or "cancelled". |
 | `title` | string | yes |  |  |
 | `via` | string | yes |  | Where the PDF came from: "IEEE", "IEEE (proxy)", "arXiv", "open access", "proxy", "publisher", "browser (...)" or "upload". Empty when none. |
 
@@ -7925,10 +7942,13 @@ The shapes the routes above refer to by name.
 | `counts` | map of integer | yes |  | Rows by state. |
 | `finished_at` | number | yes |  | Unix seconds. 0 while it runs. |
 | `id` | string | yes |  | The job's id. Empty when you have none. |
-| `proxy` | boolean | yes |  | Whether your library proxy has a cookie to fetch with (POST /api/account/proxy). |
+| `proxy` | boolean | yes |  | Whether your library proxy has a cookie to fetch with (POST /api/account/proxy). It may have run out: see proxy_state. |
+| `proxy_message` | string | yes |  | What to do about the proxy session. Empty when nothing is needed. |
+| `proxy_state` | string | yes |  | Your library proxy session: "ok", "ended" (a person must sign in again), "unknown" (not checked yet) or "none" (no cookie saved). |
 | `rows` | array of [`ImportRow`](#importrow) | yes |  |  |
 | `running` | boolean | yes |  |  |
 | `started_at` | number | yes |  |  |
+| `waiting` | integer | yes |  | Papers whose PDF is fetched once you sign in to your proxy again. |
 
 ### IngestFileReply
 
@@ -8335,7 +8355,10 @@ One of these:
 | `cookie_set_at` | string | yes |  | When the cookie was stored (ISO 8601). Empty when none is. |
 | `login` | string | yes |  | The login prefix: your own, else one made from the server's proxy link. Empty: none. |
 | `own_login` | boolean | yes |  | Whether login is one you set, rather than the server's. |
+| `sign_in_url` | string | yes |  | Where to sign in to the proxy. Empty with no proxy. |
+| `state` | string | yes |  | The session, when last checked: "ok", "ended" (sign in again), "unknown" (not checked yet) or "none" (no cookie). |
 | `suffix` | string | yes |  | The proxy's domain, from the login prefix. |
+| `waiting` | integer | yes |  | Papers whose PDF is fetched once you sign in again. |
 
 ### NewAPIKey
 
@@ -8396,8 +8419,19 @@ One of these:
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `changed` | boolean | yes |  | false when the stored cookie was already exactly this. |
+| `changed` | boolean | yes |  | false when the stored cookie was already exactly this, or when the proxy did not let this one in, so the stored one was kept. |
 | `ok` | boolean | yes |  |  |
+
+### ProxyStatus
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `checked_at` | number | yes |  | When the proxy was last asked, in Unix seconds. 0: never. |
+| `message` | string | yes |  | What to tell the account's owner. Empty when nothing is needed. |
+| `proxy` | string | yes |  | The proxy's domain. Empty when none is set. |
+| `sign_in_url` | string | yes |  | Where the account's owner signs in. Empty with no proxy. |
+| `state` | string | yes | one of `ok`, `ended`, `unknown`, `none` | "ok": signed in, so paywalled PDFs are fetched. "ended": a person must sign in again. "unknown": the proxy could not be reached. "none": no session is saved. |
+| `waiting` | integer | yes |  | Papers saved without their PDF, which is fetched after the next sign-in. |
 
 ### ProxyTest
 

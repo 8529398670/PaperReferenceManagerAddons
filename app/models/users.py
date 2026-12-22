@@ -186,6 +186,9 @@ class User:
     proxy_login: str = ""
     proxy_cookie: str = ""
     proxy_cookie_set_at: datetime | None = None
+    # Papers whose PDF waits for this person's next sign-in to that proxy.
+    # See app/models/user_proxy.py wait_for.
+    proxy_waiting: list[ dict[ str , Any ] ] = field( default_factory=list )
 
     @property
     def expired( self ) -> bool:
@@ -248,6 +251,7 @@ class User:
             "proxy_login": self.proxy_login,
             "proxy_cookie": self.proxy_cookie,
             "proxy_cookie_set_at": to_iso(self.proxy_cookie_set_at),
+            "proxy_waiting": self.proxy_waiting,
         }
 
     @classmethod
@@ -281,6 +285,7 @@ class User:
             proxy_login=record.get("proxy_login", ""),
             proxy_cookie=record.get("proxy_cookie", ""),
             proxy_cookie_set_at=from_iso(record.get("proxy_cookie_set_at")),
+            proxy_waiting=record.get("proxy_waiting") or [],
         )
 
 
