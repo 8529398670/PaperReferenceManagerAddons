@@ -125,8 +125,9 @@ def _on_row(request: Request, scratch: Scratch, slug: str) -> Any:
             return
         if row.get("had"):  # its key is a library paper's already
             key = str(row.get("key") or "")
-            if row["state"] == resolve.EXISTS and mine.get(key) is None and scratch.catalogue.get(key) is not None:
-                row["message"] = "already on the scratch pad"
+            if mine.get(key) is None and scratch.catalogue.get(key) is not None:
+                # The importer speaks of a library; what it was given to look in is the scratch pad.
+                row["message"] = str(row.get("message") or "").replace("in your library", "on the scratch pad")
         else:
             scratch.sync()
             paper = scratch.paper_for_zkey(str(row.get("key") or ""))
