@@ -220,6 +220,36 @@ def redirect(catalogue: Any, library_id: str, aliases: Aliases, items: list[Any]
     return kept, results, into
 
 
+def onto(catalogue: Any, library_id: str, aliases: Aliases, items: list[Any], allowed: set[str]) -> tuple[list[Any], list[dict[str, Any]]]:
+    """redirect for a scratch list's papers (allowed, their keys), which adds
+    no paper: each paper sent must be one of them, and only what hangs off it
+    is stored, under the copy already there. -> (items to store, results for
+    the papers). MergeError 409 for anything else, before any is stored."""
+    kept: list[Any] = []
+    results: list[dict[str, Any]] = []
+    sent: dict[str, str] = {}
+    for raw in items:
+        if not isinstance(raw, dict) or not isinstance(raw.get("data"), dict):
+            raise MergeError(400, "each item must be {key, data}")
+        key, data = str(raw.get("key") or ""), raw["data"]
+        parent = str(data.get("parentItem") or "")
+        if parent or str(data.get("itemType") or "") in CHILD_TYPES:
+            to = sent.get(parent) or (aliases.get(library_id, parent) if parent else "")
+            if not to:
+                raise MergeError(409, "that file belongs to no paper on this list")
+            kept.append({"key": key, "data": dict(data, parentItem=to)})
+            continue
+        found = same_as(catalogue, data)
+        zkey = str(found.record.get("zkey") or "") if found is not None and found.key in allowed else ""
+        if not zkey:
+            raise MergeError(409, "that paper is not on this list")
+        sent[key] = zkey
+        results.append({"kind": "item", "key": key, "ok": True, "changed": False, "error": ""})
+    for key, zkey in sent.items():
+        aliases.put(library_id, key, zkey)
+    return kept, results
+
+
 # -- folding papers together -------------------------------------------------
 
 

@@ -148,10 +148,10 @@ index dd291db..3328ef7 100644
  	}
  }
 diff --git a/src/common/api.js b/src/common/api.js
-index a2deb7e..6fb6a3c 100644
+index a2deb7e..95d363b 100644
 --- a/src/common/api.js
 +++ b/src/common/api.js
-@@ -1,406 +1,209 @@
+@@ -1,406 +1,227 @@
  /*
      ***** BEGIN LICENSE BLOCK *****
 -    
@@ -216,19 +216,21 @@ index a2deb7e..6fb6a3c 100644
 -				decodeURIComponent(variable.substr(splitIndex+1).replace(/\+/g, "%20"));
 -		}
 -		return decodedData;
+-	}
+-	
 +	const CHUNK = 4 * 1024 * 1024; // PRMA's chunk_bytes; GET /api/ingest/target says it too
 +	const KEY_CHARS = "23456789ABCDEFGHIJKLMNPQRSTUVWXYZ"; // Zotero's key alphabet
 +
-+	async function settings() {
-+		let prefs = await Zotero.Prefs.getAsync(["prma.url", "prma.key"]);
-+		let url = String(prefs["prma.url"] || "").trim().replace(/\/+$/, "");
-+		let key = String(prefs["prma.key"] || "").trim();
-+		return { url, key };
- 	}
--	
--	/**
++	// The save going onto a scratch list (saveOnto), and the list each thing so
++	// saved went to: a slow file can arrive after the next save has begun.
++	let onto = { tabId: null, list: "" };
++	const padKeys = new Map();
++
+ 	/**
 -	 * Performs OAuth authorization
--	 */
++	 * What tab tabId saves next goes to the scratch list's copy of the paper,
++	 * not to the library. An empty list ends that. One tab at a time.
+ 	 */
 -	this.authorize = async function() {
 -		if (this._deferred) {
 -			if (this._authWindow) {
@@ -280,7 +282,9 @@ index a2deb7e..6fb6a3c 100644
 -			this._deferred.reject(new Error("An invalid response was received from the Zotero server"));
 -		}
 -		return this._deferred.promise;
--	};
++	this.saveOnto = function(tabId, list) {
++		onto = { tabId: list ? tabId : null, list };
+ 	};
 -	
 -	/**
 -	 * Called when OAuth is complete
@@ -317,6 +321,13 @@ index a2deb7e..6fb6a3c 100644
 -		catch(e) {
 -			Zotero.logError(`OAuth access failed with ${e.status}; response was ${e.responseText}`);
 -			return deferred.reject(new Error("An invalid response was received from the Zotero server"));
++	async function settings() {
++		let prefs = await Zotero.Prefs.getAsync(["prma.url", "prma.key"]);
++		let url = String(prefs["prma.url"] || "").trim().replace(/\/+$/, "");
++		let key = String(prefs["prma.key"] || "").trim();
++		return { url, key };
++	}
++
 +	function newKey() {
 +		let out = "";
 +		let bytes = new Uint8Array(8);
@@ -522,7 +533,7 @@ index a2deb7e..6fb6a3c 100644
 -		if(!userInfo) {
 -			if(askForAuth === false) {
 -				throw new Error("Not authorized");
-+	this.createItem = async function(payload) {
++	this.createItem = async function(payload, tab) {
 +		let items = Array.isArray(payload) ? payload : [payload];
 +		let records = items.map((item) => {
 +			let data = Object.assign({}, item);
@@ -553,7 +564,11 @@ index a2deb7e..6fb6a3c 100644
 +			delete data.version;
 +			return { key: data.key, data };
 +		});
-+		let reply = await request("POST", "/api/ingest/items", JSON.stringify({ items: records }), "application/json");
++		// A paper is known by its tab, its attachments and notes by their parent.
++		let scratch = records.map(r => padKeys.get(r.data.parentItem)).find(Boolean)
++			|| (onto.list && tab && tab.id === onto.tabId ? onto.list : "");
++		if (scratch) records.forEach(r => padKeys.set(r.key, scratch));
++		let reply = await request("POST", "/api/ingest/items", JSON.stringify(scratch ? { items: records, scratch } : { items: records }), "application/json");
 +		let byKey = {};
 +		for (let r of (reply && reply.results) || []) {
 +			if (r.kind === "item") byKey[r.key] = r;
@@ -647,9 +662,10 @@ index a2deb7e..6fb6a3c 100644
 +		if (!size) return attachment;
 +		let filename = String(attachment.filename || "attachment").replace(/[\/\\]/g, "_");
 +		let mtime = Date.now();
++		let scratch = padKeys.has(attachment.key) ? { scratch: padKeys.get(attachment.key) } : {};
 +		for (let offset = 0; offset < size; offset += CHUNK) {
 +			let piece = bytes.slice(offset, Math.min(offset + CHUNK, size));
-+			let query = new URLSearchParams({ key: attachment.key, filename, size: String(size), offset: String(offset), mtime: String(mtime) });
++			let query = new URLSearchParams({ key: attachment.key, filename, size: String(size), offset: String(offset), mtime: String(mtime), ...scratch });
 +			let reply = await request("POST", "/api/ingest/file?" + query, piece, "application/octet-stream");
 +			if (offset + CHUNK >= size && !(reply && reply.done)) {
 +				throw new Error(`PRMA did not finish the file ${filename}.`);

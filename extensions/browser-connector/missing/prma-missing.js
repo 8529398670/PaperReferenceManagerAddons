@@ -1,6 +1,8 @@
 // PRMA References: Get missing PDFs. Goes through the PRMA papers that have no
 // PDF, opening each in a tab of this browser and saving it with the same call
 // the toolbar button makes; PRMA puts the PDF under the paper already there.
+// With ?list=<slug>, only that scratch list's papers: the PDF of one that is
+// not in the library goes to its copy on the scratch pad.
 //
 // One paper at a time, with a pause between them. It answers no sign-in and no
 // browser check: on either it stops and leaves the tab for the person.
@@ -18,6 +20,7 @@ const SETTLE = 3000;          // an address unchanged this long is the last redi
 const MAX_FAILED = 3;         // in a row, then stop
 const SHOWN = 200;
 const TRIED = "prmaMissingTried";
+const LIST = new URLSearchParams(location.search).get("list") || "";
 
 const el = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -48,7 +51,28 @@ async function prma(path) {
 	return JSON.parse(reply.responseText);
 }
 
-const background = (op, tabId) => browser.runtime.sendMessage({ prmaMissing: true, op, tabId });
+const background = (op, tabId, scratch = "") => browser.runtime.sendMessage({ prmaMissing: true, op, tabId, scratch });
+
+// The scratch list's papers with a DOI and no PDF. scratch: the list's slug,
+// for a paper only the scratch pad has.
+async function readList() {
+	const { list } = await prma("/api/lists/" + encodeURIComponent(LIST));
+	document.title = `Get missing PDFs: ${list.name}`;
+	document.querySelector("h1").textContent = document.title;
+	const out = [];
+	for (const row of list.doc.items) {
+		const known = list.papers[row.key] || {};
+		if (known.has_pdf || !row.doi || !(known.in_library || known.scratch)) continue;
+		out.push({ key: row.key, title: row.title, journal: row.journal, doi: row.doi, scratch: known.scratch ? list.slug : "" });
+	}
+	return out;
+}
+
+async function hasPdf(paper) {
+	if (!paper.scratch) return (await prma("/api/paper?key=" + encodeURIComponent(paper.key))).paper.has_pdf;
+	const { list } = await prma("/api/lists/" + encodeURIComponent(paper.scratch));
+	return !!(list.papers[paper.key] || {}).has_pdf;
+}
 
 async function readLibrary() {
 	const out = [];
@@ -150,13 +174,12 @@ async function fetchOne(paper) {
 	try {
 		await settle(tab.id, paper);
 		mark(paper, "", "Saving…");
-		await background("save", tab.id);
+		await background("save", tab.id, paper.scratch);
 		const until = Date.now() + SAVE_LIMIT;
 		let finished = 0;
 		while (Date.now() < until) {
 			await sleep(3000);
-			const now = await prma("/api/paper?key=" + encodeURIComponent(paper.key));
-			if (now.paper.has_pdf) return;
+			if (await hasPdf(paper)) return;
 			const state = await background("state", tab.id);
 			if (state.error) throw new Error(state.error);
 			// PRMA lists a new PDF a few seconds after the save ends.
@@ -223,15 +246,16 @@ async function start() {
 		return;
 	}
 	tried = (await browser.storage.local.get(TRIED))[TRIED] || {};
-	try { papers = await readLibrary(); }
+	try { papers = await (LIST ? readList() : readLibrary()); }
 	catch (e) {
 		say(e.message);
 		return;
 	}
 	const left = render();
-	say(`${papers.length} papers with a DOI have no PDF, ${left} still to try.`);
+	say(`${papers.length} ${papers.length === 1 ? "paper" : "papers"} with a DOI and no PDF, ${left} still to try.`);
 }
 
+if (LIST) say("Reading the list\u2026");
 el("start").addEventListener("click", run);
 el("stop").addEventListener("click", () => {
 	stopping = true;

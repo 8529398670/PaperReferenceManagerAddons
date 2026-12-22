@@ -775,6 +775,10 @@ lists:
   # {count} papers.
   scratch_imported: "Imported {count} to your library."
   scratch_skipped: "{count} were already there."
+  # The button for the papers here with no PDF; {count} is how many.
+  scratch_missing: "Get missing PDFs ({count})"
+  scratch_missing_help: "Opens each paper that has no PDF in a tab of your own browser, through the PRMA browser extension, and saves its PDF to this scratch pad"
+  scratch_missing_need: "This needs the PRMA browser extension, version 5.0.218.15 or newer, set to this PRMA's address. Reload this page after installing or updating it."
   # Someone else changed the list; {by} is who.
   changed_by: "Updated by {by}."
   # A row's options menu (static/js/paper_menu.js): its "..." button after

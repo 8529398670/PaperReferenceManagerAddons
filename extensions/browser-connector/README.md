@@ -36,6 +36,8 @@ Which library it goes to is decided by PRMA, the same way as for the Zotero plug
 
 Some publishers (ScienceDirect, for one) give their PDFs only to a person's own browser, so PRMA's server cannot fetch them. Press **Get missing PDFs** on PRMA's Import screen, or right-click the toolbar button and pick it there. The page that opens lists the papers in your library that have a DOI but no PDF. Choose how many to do and press **Start**.
 
+A scratch list has its own **Get missing PDFs** button, shown while any of its papers has a DOI but no PDF. The page then lists only that list's papers. Their PDFs go to the scratch pad's copies and nothing joins your library; a paper that is already in your library gets its PDF there.
+
 It opens each paper in a background tab, through your **Library proxy** if one is set, and saves it as the toolbar button would: PRMA puts the PDF under the paper it already has. It does one paper at a time with a 20-second pause, at most 25 per run, and only while the page stays open. ScienceDirect may show a small window while its PDF is prepared; it closes by itself.
 
 It never answers a sign-in or a browser check. On either it stops and leaves that tab open for you. It also stops after three failures in a row. Papers that failed are skipped next time unless you tick **Include papers that failed before**.

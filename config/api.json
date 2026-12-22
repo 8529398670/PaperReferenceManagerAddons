@@ -15659,6 +15659,15 @@
             }
           },
           {
+            "description": "The scratch list the attachment's item was sent to, if it was.",
+            "in": "query",
+            "name": "scratch",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
             "description": "From GET /api/me. Browser sessions only.",
             "in": "header",
             "name": "X-CSRF-Token",
@@ -15734,7 +15743,7 @@
     },
     "/api/ingest/items": {
       "post": {
-        "description": "Stores items and collections, as Zotero's JSON and with their Zotero keys, in the library GET /api/ingest/target names. Collections go first, then each item after its parent. Sending the same again changes nothing. A paper the library already has (the same DOI, or the same title once a site's name is cut off it) is not stored again: its attachments and notes, sent now or later, go under the paper already there, and a web page saved earlier for the paper is merged into it. At most 200 items and 200 collections. Then send each attachment's file to POST /api/ingest/file. The paper shows up in the library seconds later.",
+        "description": "Stores items and collections, as Zotero's JSON and with their Zotero keys, in the library GET /api/ingest/target names (or, with scratch, on the scratch pad). Collections go first, then each item after its parent. Sending the same again changes nothing. A paper the library already has (the same DOI, or the same title once a site's name is cut off it) is not stored again: its attachments and notes, sent now or later, go under the paper already there, and a web page saved earlier for the paper is merged into it. At most 200 items and 200 collections. Then send each attachment's file to POST /api/ingest/file. The paper shows up in the library seconds later.",
         "operationId": "post_api_ingest_items",
         "requestBody": {
           "content": {
@@ -15759,6 +15768,11 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "scratch": {
+                    "description": "A scratch list's slug: the items go to the copies of its papers on the scratch pad, not to your library. Every paper sent must be on that list already (409 otherwise); collections are ignored.",
+                    "maxLength": 200,
+                    "type": "string"
                   }
                 },
                 "type": "object"

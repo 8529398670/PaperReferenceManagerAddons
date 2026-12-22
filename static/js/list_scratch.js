@@ -23,6 +23,7 @@ const ListScratch = {
       if ( keys.length ) this.promote( { keys: keys } );
     } );
     Dom.onPress( Dom.get( "list-scratch-retry" ) , () => this.retry() );
+    Dom.onPress( Dom.get( "list-scratch-missing" ) , () => this.getMissing() );
   },
 
   url( tail ) {
@@ -34,6 +35,24 @@ const ListScratch = {
     return Boolean( view && view.kind === "scratch" );
   },
 
+  // The papers here with a DOI and no PDF, which the browser extension can try.
+  missing( view ) {
+    return view.doc.items.filter( ( row ) => {
+      const known = view.papers[ row.key ] || {};
+      return row.doi && !known.has_pdf && ( known.in_library || known.scratch );
+    } ).length;
+  },
+
+  // The work is the browser extension's (see missing_pdfs.js): it opens its
+  // Get missing PDFs page for this list. An older one, or none, would not.
+  getMissing() {
+    if ( !document.documentElement.dataset.prmaConnectorLists ) {
+      Dom.toast( I18n.get( "lists.scratch_missing_need" ) , "error" );
+      return;
+    }
+    document.dispatchEvent( new CustomEvent( "prma-open-missing" , { detail: this.lists.slug } ) );
+  },
+
   // Called from Lists.draw: the panel shows on scratch lists only.
   draw( view ) {
     const on = view.kind === "scratch";
@@ -43,6 +62,9 @@ const ListScratch = {
       Dom.show( Dom.get( "list-promote" ) , false );
       return;
     }
+    const missing = this.missing( view );
+    Dom.text( Dom.get( "list-scratch-missing-text" ) , I18n.get( "lists.scratch_missing" ).replace( "{count}" , missing ) );
+    Dom.show( Dom.get( "list-scratch-missing" ) , missing > 0 );
     if ( this.shownFor !== view.slug ) {
       this.shownFor = view.slug;
       Dom.text( Dom.get( "list-scratch-status" ) , "" );

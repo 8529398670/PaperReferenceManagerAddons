@@ -19,7 +19,7 @@ from app.apidocs import QUERY, Reply, route
 from app.apidocs import Request as RequestType
 from app.core.security import actor_from
 from app.library import ingest, merge
-from app.routes.boards import actor_name
+from app.routes.boards import actor_name, get_service
 from app.routes.helpers import Refused, get_config, get_store
 from app import worlds
 
@@ -36,6 +36,46 @@ def _target(request: Request) -> ingest.Target:
         return ingest.target_for(libraries, actor.user, actor.is_admin, get_store(request).root, cfg.library.source)
     except ingest.IngestError as refused:
         raise Refused(refused.status, str(refused)) from None
+
+
+class _Pad:
+    """A scratch list papers' files are being sent to, for the browser
+    extension's Get missing PDFs: they go to the copies the scratch store
+    holds, so nothing joins the sender's library."""
+
+    def __init__(self, request: Request, slug: str) -> None:
+        from app.routes.scratch import get_scratch, scratch_list  # it imports this module
+
+        self.request = request
+        self.record = scratch_list(request, slug)
+        if self.record.get("locked"):
+            raise Refused(403, "this list is view-only: unlock it first")
+        self.scratch = get_scratch(request)
+        self.target = self.scratch.target()
+        self.keys = {str(row.get("key") or "") for row in (self.record.get("doc") or {}).get("items") or []}
+
+    def items(self, items: list[Any]) -> IngestItemsReply:
+        self.scratch.sync()
+        try:
+            kept, papers = merge.onto(self.scratch.catalogue, self.scratch.service.source_id,
+                                      merge.aliases_on(worlds.of(self.request)), items, self.keys)
+            stored = ingest.store(self.target, kept, []) if kept else {"results": [], "stored": 0, "failed": 0}
+        except (merge.MergeError, ingest.IngestError) as refused:
+            raise Refused(refused.status, str(refused)) from None
+        results = [IngestResult(**r) for r in papers + stored["results"]]
+        return IngestItemsReply(results=results, stored=stored["stored"] + len(papers), failed=stored["failed"])
+
+    def owns(self, attachment: str) -> None:
+        """Refused unless the attachment is one of this list's papers'."""
+        data = self.scratch.library.item_data(attachment) or {}
+        paper = self.scratch.paper_for_zkey(str(data.get("parentItem") or ""))
+        if paper is None or paper.key not in self.keys:
+            raise Refused(404, "no paper on this list has that attachment: send its item first")
+
+    def arrived(self) -> None:
+        """A whole file is in: read it now, and tell whoever has the list open."""
+        self.scratch.sync()
+        get_service(self.request).changed(self.record["slug"], int(self.record.get("rev") or 0), actor_name(self.request))
 
 
 class IngestTarget(Reply, kw_only=True):
@@ -73,6 +113,10 @@ class IngestItems(RequestType):
     collections: Annotated[list[dict[str, Any]], Meta(description=(
         "Each {key, data}: Zotero's JSON for a collection the items are filed in, and its parents. Optional."
     ))] = []
+    scratch: Annotated[str, Meta(max_length=200, description=(
+        "A scratch list's slug: the items go to the copies of its papers on the scratch pad, not to your library. "
+        "Every paper sent must be on that list already (409 otherwise); collections are ignored."
+    ))] = ""
 
 
 class IngestResult(Reply, kw_only=True):
@@ -95,13 +139,15 @@ class IngestItemsReply(Reply, kw_only=True):
     "POST /api/ingest/items", summary="Add papers to your library",
     tag=TAG, mcp_http=WHY_NO_TOOL, errors=(400, 403, 409, 424),
     description="Stores items and collections, as Zotero's JSON and with their Zotero keys, in the library GET "
-    "/api/ingest/target names. Collections go first, then each item after its parent. Sending the same again "
+    "/api/ingest/target names (or, with scratch, on the scratch pad). Collections go first, then each item after its parent. Sending the same again "
     "changes nothing. A paper the library already has (the same DOI, or the same title once a site's name is cut "
     "off it) is not stored again: its attachments and notes, sent now or later, go under the paper already "
     "there, and a web page saved earlier for the paper is merged into it. At most 200 items and 200 collections. Then send each attachment's file to POST "
     "/api/ingest/file. The paper shows up in the library seconds later.",
 )
 def ingest_items(request: Request, body: IngestItems) -> IngestItemsReply:
+    if body.scratch:
+        return _Pad(request, body.scratch).items(list(body.items or []))
     target = _target(request)
     items: list[Any] = list(body.items or [])
     folded: list[dict[str, Any]] = []
@@ -136,6 +182,7 @@ class IngestFile(RequestType):
     size: Annotated[int, QUERY, Meta(ge=1, description="The whole file's size in bytes.")] = 1
     offset: Annotated[int, QUERY, Meta(ge=0, description="Where this piece starts: a multiple of chunk_bytes (GET /api/ingest/target). 0 starts the file over.")] = 0
     mtime: Annotated[int, QUERY, Meta(ge=0, description="The file's modification time, in milliseconds since 1970. Default: now.")] = 0
+    scratch: Annotated[str, QUERY, Meta(max_length=200, description="The scratch list the attachment's item was sent to, if it was.")] = ""
 
 
 class IngestFileReply(Reply, kw_only=True):
@@ -158,9 +205,14 @@ async def ingest_file(request: Request, body: IngestFile) -> IngestFileReply:
     data = await request.body()
     if len(data) > ingest.UPLOAD_PIECE:
         raise Refused(413, f"a piece is at most {ingest.UPLOAD_PIECE} bytes")
-    target = await run_in_threadpool(_target, request)
+    pad = await run_in_threadpool(_Pad, request, body.scratch) if body.scratch else None
+    if pad is not None:
+        await run_in_threadpool(pad.owns, body.key)
+    target = pad.target if pad is not None else await run_in_threadpool(_target, request)
     try:
         reply = await run_in_threadpool(ingest.store_piece, target, body.key, body.filename, body.size, body.offset, body.mtime, data)
     except ingest.IngestError as refused:
         raise Refused(refused.status, str(refused)) from None
+    if pad is not None and reply["done"]:
+        await run_in_threadpool(pad.arrived)
     return IngestFileReply(received=reply["received"], done=reply["done"])

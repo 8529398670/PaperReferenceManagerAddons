@@ -161,6 +161,58 @@ class ScratchTest(ScratchCase):
         self.assertEqual(self.keys(other), [DOI_A])
         self.assertTrue(self.view(other)["papers"][DOI_A]["in_library"])
 
+    def bare(self) -> str:
+        """Takes DOI_A's PDF away from its scratch copy. -> the copy's Zotero key."""
+        self.send(DOI_A, DOI_B)
+        zkey = str(self.scratch.catalogue.get(DOI_A).record["zkey"])
+        files = [key for key, data in self.scratch.library.records_of(zkey) if data.get("itemType") == "attachment"]
+        self.scratch.library.drop_files(files)
+        self.scratch.library.mark_deleted(files)
+        self.scratch.sync()
+        self.assertFalse(self.view()["papers"][DOI_A]["has_pdf"])
+        return zkey
+
+    def browser_save(self, doi: str, status: int = 200, slug: str = "") -> dict:
+        """What the extension sends first: the paper, under a key of its own."""
+        item = {"key": "BRWSPAP1", "data": {"key": "BRWSPAP1", "itemType": "journalArticle", "title": "From the page", "DOI": doi}}
+        return self.post("/api/ingest/items", {"items": [item], "scratch": slug or self.slug}, status=status)
+
+    def browser_pdf(self, key: str = "BRWSATT1", slug: str = "") -> tuple[int, dict]:
+        answer = self.client.post(f"/api/ingest/file?key={key}&filename=a.pdf&size={len(PDF)}&offset=0&scratch={slug or self.slug}",
+                                  content=PDF, headers={"authorization": "Bearer " + self.mine, "content-type": "application/octet-stream"})
+        return answer.status_code, answer.json()
+
+    def attachment(self, parent: str = "BRWSPAP1") -> list[dict]:
+        return [{"key": "BRWSATT1", "data": {"key": "BRWSATT1", "itemType": "attachment", "parentItem": parent, "linkMode": "imported_url",
+                                             "contentType": "application/pdf", "filename": "a.pdf"}}]
+
+    def test_a_pdf_from_the_browser_goes_to_the_scratch_copy(self) -> None:
+        zkey = self.bare()
+        self.assertTrue(self.browser_save(DOI_A)["results"][0]["ok"])
+        self.post("/api/ingest/items", {"items": self.attachment(), "scratch": self.slug})
+        code, answer = self.browser_pdf()
+        self.assertEqual((code, answer["done"]), (200, True), answer)
+        self.assertEqual(self.view()["papers"][DOI_A], {**self.view()["papers"][DOI_A], "has_pdf": True, "scratch": True, "in_library": False})
+        self.assertEqual(self.scratch.catalogue.get(DOI_A).record["zkey"], zkey)
+        self.assertIsNone(self.mine_catalogue().get(DOI_A))
+        self.assertEqual(len(self.scratch.catalogue.all()), 2)
+
+    def test_a_browser_save_for_a_list_adds_no_paper(self) -> None:
+        self.bare()
+        self.browser_save("10.1000/not.on.it", status=409)
+        self.post("/api/ingest/items", {"items": self.attachment("NOSUCHPP"), "scratch": self.slug}, status=409)
+        # On the pad, but on another list.
+        other = self.post("/api/lists", {"name": "Pad two", "kind": "scratch"})["list"]["slug"]
+        self.browser_save(DOI_A, status=409, slug=other)
+        plain = self.post("/api/lists", {"name": "Plain"})["list"]["slug"]
+        self.browser_save(DOI_A, status=409, slug=plain)
+        # An attachment of a paper on one list cannot be written through another.
+        self.browser_save(DOI_A)
+        self.post("/api/ingest/items", {"items": self.attachment(), "scratch": self.slug})
+        self.assertEqual(self.browser_pdf(slug=other)[0], 404)
+        self.assertEqual(len(self.scratch.catalogue.all()), 2)
+        self.assertEqual(self.mine_catalogue().all(), [])
+
     def test_refusals(self) -> None:
         plain = self.post("/api/lists", {"name": "Plain"})["list"]["slug"]
         self.post(f"/api/lists/{plain}/scratch", {"urls": [DOI_A]}, status=409)

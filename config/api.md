@@ -4871,6 +4871,7 @@ The body is one piece of the file, starting at offset: chunk_bytes long, but the
 | `size` | query | integer | no | at least 1; default `1` | The whole file's size in bytes. |
 | `offset` | query | integer | no | at least 0 | Where this piece starts: a multiple of chunk_bytes (GET /api/ingest/target). 0 starts the file over. |
 | `mtime` | query | integer | no | at least 0 | The file's modification time, in milliseconds since 1970. Default: now. |
+| `scratch` | query | string | no | at most 200 characters | The scratch list the attachment's item was sent to, if it was. |
 | `X-CSRF-Token` | header | string | no |  | From GET /api/me. Browser sessions only. |
 
 **Request body**
@@ -4885,7 +4886,7 @@ Raw bytes, as `application/octet-stream`.
 
 Add papers to your library
 
-Stores items and collections, as Zotero's JSON and with their Zotero keys, in the library GET /api/ingest/target names. Collections go first, then each item after its parent. Sending the same again changes nothing. A paper the library already has (the same DOI, or the same title once a site's name is cut off it) is not stored again: its attachments and notes, sent now or later, go under the paper already there, and a web page saved earlier for the paper is merged into it. At most 200 items and 200 collections. Then send each attachment's file to POST /api/ingest/file. The paper shows up in the library seconds later.
+Stores items and collections, as Zotero's JSON and with their Zotero keys, in the library GET /api/ingest/target names (or, with scratch, on the scratch pad). Collections go first, then each item after its parent. Sending the same again changes nothing. A paper the library already has (the same DOI, or the same title once a site's name is cut off it) is not stored again: its attachments and notes, sent now or later, go under the paper already there, and a web page saved earlier for the paper is merged into it. At most 200 items and 200 collections. Then send each attachment's file to POST /api/ingest/file. The paper shows up in the library seconds later.
 
 |  |  |
 |---|---|
@@ -4900,6 +4901,7 @@ Stores items and collections, as Zotero's JSON and with their Zotero keys, in th
 | `collections` | array of object | no |  | Each {key, data}: Zotero's JSON for a collection the items are filed in, and its parents. Optional. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `items` | array of object | no |  | Each {key, data}: data is Zotero's JSON for the item (Zotero.Item.toJSON(), the web API's data object), key its 8-character Zotero key. The paper, then its attachments and notes (parentItem names the paper). |
+| `scratch` | string | no | at most 200 characters | A scratch list's slug: the items go to the copies of its papers on the scratch pad, not to your library. Every paper sent must be on that list already (409 otherwise); collections are ignored. |
 
 **Reply 200**: Success
 
