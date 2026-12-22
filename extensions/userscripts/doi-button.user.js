@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PRMA DOI Button
 // @namespace    prma
-// @version      1.1.5
+// @version      1.1.6
 // @description  Sci-Hub and library-proxy buttons for every DOI on paper and search pages, and green/orange highlighting for papers already in your PRMA library. Set your PRMA address and API key from the userscript menu: "PRMA settings".
 // @match        *://*/*
 // @grant        GM.xmlHttpRequest
@@ -1009,13 +1009,17 @@
   /* ======================================================================
    * RIGHT-CLICK MENU (inside PRMA References only)
    *
-   * The extension's background adds Copy DOI / Copy cite / Copy ref to the
-   * right-click menu and sends the click here, because this is where the page,
-   * the DOI detection and the PRMA request code are.
+   * The extension's background adds the copy items to the right-click menus of
+   * the page and of the toolbar button and sends the click here, because this is
+   * where the page, the DOI detection and the PRMA request code are.
    *   Copy DOI   the DOI of the selected text, else the link under the pointer,
    *              else the page's own paper.
-   *   Copy cite  the in-text citation, e.g. (Smith et al., 2020), in the
-   *   Copy ref   or the full reference, in PRMA's citation style. Both need the
+   *   Copy DOI Link    the same as a https://doi.org/ address.
+   *   Copy Proxy Link  that address through the library proxy; with no DOI, the
+   *              link's or the page's own address through it.
+   *   Copy Title the title of the page's paper.
+   *   Copy Cit   the in-text citation, e.g. (Smith et al., 2020), in the
+   *   Copy Ref   or the full reference, in PRMA's citation style. Both need the
    *              paper to be in the library: PRMA formats from what it holds.
    * ==================================================================== */
 
@@ -1067,19 +1071,50 @@
       const ref = refFromHref( msg.linkUrl );
       return ref && ref.doi ? ref.doi : null;
     }
-    return findDoi();
+    // A PDF open in the browser has no text here: its address may name the DOI.
+    const own = findDoi() || ( refFromHref( location.href ) || {} ).doi;
+    return own || null;
+  }
+
+  async function copyAndSay ( what , text ) {
+    const copied = await copyText( text );
+    toast( copied ? "Copied " + what + ": " + text.slice( 0 , 160 ) : "Couldn't copy: the browser refused." , !copied );
+  }
+
+  function menuProxyLink ( msg , doi ) {
+    if ( doi ) return proxyUrlFor( { doi } );
+    const url = msg.linkUrl || location.href;
+    const proxy = proxyHost();
+    let host = "";
+    try { host = new URL( url ).hostname.toLowerCase(); } catch ( e ) {}
+    // Already through the proxy: it is the link.
+    return host === proxy || host.endsWith( "." + proxy ) ? url : settings.proxyBase + url;
   }
 
   async function menuAction ( msg ) {
     await loadSettings();
+    if ( msg.prmaMenu === "title" ) {
+      const title = detectTitle().replace( /\s+/g , " " );
+      if ( title ) await copyAndSay( "title" , title );
+      else toast( "No title found here." , true );
+      return;
+    }
     const doi = menuDoi( msg );
+    if ( msg.prmaMenu === "proxylink" ) {
+      if ( !settings.proxyBase ) toast( "Set your library proxy in the extension's settings first." , true );
+      else await copyAndSay( "proxy link" , menuProxyLink( msg , doi ) );
+      return;
+    }
     if ( !doi ) {
       toast( msg.linkUrl && !msg.selectionText ? "No DOI in that link." : "No DOI found here." , true );
       return;
     }
     if ( msg.prmaMenu === "doi" ) {
-      const copied = await copyText( doi );
-      toast( copied ? "Copied DOI " + doi : "Couldn't copy: the browser refused." , !copied );
+      await copyAndSay( "DOI" , doi );
+      return;
+    }
+    if ( msg.prmaMenu === "doilink" ) {
+      await copyAndSay( "DOI link" , "https://doi.org/" + doi );
       return;
     }
     if ( !prmaConfigured() ) { toast( "Set your PRMA address and API key first (click the PRMA badge)." , true ); return; }
@@ -1091,8 +1126,7 @@
       const cite = ( reply.cites || {} )[ paper.key ] || {};
       const text = msg.prmaMenu === "cite" ? cite.intext : cite.full;
       if ( !text ) { toast( "PRMA couldn't format a citation for this paper." , true ); return; }
-      if ( await copyText( text ) ) toast( ( msg.prmaMenu === "cite" ? "Copied cite: " : "Copied ref: " ) + text.slice( 0 , 160 ) );
-      else toast( "Couldn't copy: the browser refused." , true );
+      await copyAndSay( msg.prmaMenu === "cite" ? "cit" : "ref" , text );
     } catch ( e ) {
       toast( e && e.kind === "key" ? "PRMA rejected the API key." : "Couldn't reach PRMA." , true );
     }
@@ -1102,9 +1136,10 @@
     if ( !IN_EXTENSION ) return;
     const api = globalThis.browser || globalThis.chrome;
     if ( !api || !api.runtime || !api.runtime.onMessage ) return;
-    api.runtime.onMessage.addListener( msg => {
+    api.runtime.onMessage.addListener( ( msg , sender , answer ) => {
       // Zotero's own messages are arrays; ours carry prmaMenu.
-      if ( !msg || Array.isArray( msg ) || !/^(doi|cite|ref)$/.test( msg.prmaMenu || "" ) ) return;
+      if ( !msg || Array.isArray( msg ) || !/^(doi|doilink|proxylink|title|cite|ref)$/.test( msg.prmaMenu || "" ) ) return;
+      answer( true );   // heard; the background asks for a page reload otherwise
       menuAction( msg );
     } );
   }

@@ -82,30 +82,68 @@
     return {};
   }
 
-  // Right-click menu: Copy DOI / Copy cite / Copy ref, three flat items (no
-  // submenu of ours; Chrome itself groups an extension's items under its name). The click is handed to
+  // Right-click menus. On a page, link or selection the copy items are flat
+  // (Chrome itself groups an extension's items under its name). On the toolbar
+  // button they are in a Copy submenu, since browsers show at most six items of
+  // an extension there and Zotero's are among them. The click is handed to
   // the page's content script (doi-button.user.js), which has the DOI
   // detection and makes the PRMA requests. Zotero's own menu items are not
   // touched, but its background clears every menu (contextMenus.removeAll)
   // each time a tab changes and then makes its own, so ours are made again
   // after each clearing. A duplicate-id error is ignored.
+  const COPY = [
+    { op: "cite" , title: "Copy Cit" } ,
+    { op: "ref" , title: "Copy Ref" } ,
+    { op: "doi" , title: "Copy DOI" } ,
+    { op: "doilink" , title: "Copy DOI Link" } ,
+    { op: "proxylink" , title: "Copy Proxy Link" } ,
+    { op: "title" , title: "Copy Title" , contexts: [ "page" ] } ,
+  ];
+  const BUTTON = [ browser.runtime.getManifest().manifest_version === 3 ? "action" : "browser_action" ];
   const MENU = [
-    { id: "prma-menu-doi" , title: "Copy DOI" , op: "doi" } ,
-    { id: "prma-menu-cite" , title: "Copy cite" , op: "cite" } ,
-    { id: "prma-menu-ref" , title: "Copy ref" , op: "ref" } ,
-    // On the toolbar button's own menu; prma-missing-background.js opens it.
-    { id: "prma-menu-missing" , title: "Get missing PDFs" , contexts: [ browser.runtime.getManifest().manifest_version === 3 ? "action" : "browser_action" ] } ,
+    ...COPY.map( ( c ) => ( { id: "prma-menu-" + c.op , title: c.title , contexts: c.contexts || [ "page" , "link" , "selection" ] } ) ) ,
+    { id: "prma-button-copy" , title: "Copy" , contexts: BUTTON } ,
+    ...COPY.map( ( c ) => ( { id: "prma-button-" + c.op , parentId: "prma-button-copy" , title: c.title , contexts: BUTTON } ) ) ,
+    // prma-missing-background.js opens it.
+    { id: "prma-menu-missing" , title: "Get missing PDFs" , contexts: BUTTON } ,
   ];
   const OPS = {};
-  for ( const item of MENU ) if ( item.op ) OPS[ item.id ] = item.op;
+  for ( const c of COPY ) OPS[ "prma-menu-" + c.op ] = OPS[ "prma-button-" + c.op ] = c.op;
   const menus = ( globalThis.browser || globalThis.chrome || {} ).contextMenus;
   const extApi = globalThis.browser || globalThis.chrome;
 
   function makeMenus () {
     for ( const item of MENU ) {
-      const props = { id: item.id , title: item.title , contexts: item.contexts || [ "page" , "link" , "selection" ] };
-      try { menus.create( props , () => void extApi.runtime.lastError ); } catch ( e ) {}
+      try { menus.create( item , () => void extApi.runtime.lastError ); } catch ( e ) {}
     }
+  }
+
+  // For a tab opened before the extension was last loaded: its content script is gone.
+  function askForReload () {
+    const box = document.createElement( "div" );
+    box.textContent = "Reload this page first, then copy again.";
+    box.style.cssText = "position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483647;" +
+      "font:600 14px/1.35 system-ui,sans-serif;color:#fff;background:#b91c1c;padding:9px 16px;border-radius:8px;";
+    document.documentElement.appendChild( box );
+    setTimeout( () => box.remove() , 5000 );
+  }
+
+  async function menuCopy ( info , tab ) {
+    // From the toolbar button the page may not have the focus, and then only
+    // this permission lets it copy. Asked first, while the click still counts;
+    // the browser asks the person once. Refused, the page tries anyway.
+    if ( String( info.menuItemId ).startsWith( "prma-button-" ) ) {
+      try { await extApi.permissions.request( { permissions: [ "clipboardWrite" ] } ); } catch ( e ) {}
+    }
+    // A click inside Chrome's PDF viewer names no tab.
+    if ( !tab || tab.id == null || tab.id < 0 ) [ tab ] = await extApi.tabs.query( { active: true , lastFocusedWindow: true } );
+    if ( !tab ) return;
+    const msg = { prmaMenu: OPS[ info.menuItemId ] , linkUrl: info.linkUrl || "" , selectionText: info.selectionText || "" };
+    let heard = false;
+    // The content script runs in the top frame only.
+    try { heard = await extApi.tabs.sendMessage( tab.id , msg , { frameId: 0 } ); } catch ( e ) {}
+    // Refused on the browser's own pages, where there is nothing to copy.
+    if ( heard !== true ) await extApi.scripting.executeScript( { target: { tabId: tab.id } , func: askForReload } ).catch( () => {} );
   }
 
   if ( menus ) {
@@ -119,11 +157,7 @@
     } catch ( e ) {}
     makeMenus();
     menus.onClicked.addListener( ( info , tab ) => {
-      const op = OPS[ info.menuItemId ];
-      if ( !op || !tab || tab.id == null ) return;
-      const msg = { prmaMenu: op , linkUrl: info.linkUrl || "" , selectionText: info.selectionText || "" };
-      // The content script runs in the top frame only.
-      try { Promise.resolve( extApi.tabs.sendMessage( tab.id , msg , { frameId: 0 } ) ).catch( () => {} ); } catch ( e ) {}
+      if ( OPS[ info.menuItemId ] ) menuCopy( info , tab );
     } );
   }
 

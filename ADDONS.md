@@ -8,13 +8,13 @@ Last checked: 2026-12-22.
 
 | Add-on | Works in | Version in this repository | Version people get | Status |
 |---|---|---|---|---|
-| [Browser extension](extensions/browser-connector/README.md) | Firefox | 5.0.218.15 | [5.0.218.15](https://github.com/8529398670/PaperReferenceManagerAddons/releases/tag/prma-connector-5.0.218.15) | Released, signed by Mozilla (unlisted), updates itself |
-| [Browser extension](extensions/browser-connector/README.md) | Chrome, Edge, Brave | 5.0.218.15 | [5.0.218.15](https://github.com/8529398670/PaperReferenceManagerAddons/releases/tag/prma-connector-5.0.218.15) | Released as a zip, loaded by hand. The Chrome Web Store copy (unlisted, 5.0.218.14) is in Google's review since 2026-12-21 |
+| [Browser extension](extensions/browser-connector/README.md) | Firefox | 5.0.218.16 | [5.0.218.16](https://github.com/8529398670/PaperReferenceManagerAddons/releases/tag/prma-connector-5.0.218.16) | Released, signed by Mozilla (unlisted), updates itself |
+| [Browser extension](extensions/browser-connector/README.md) | Chrome, Edge, Brave | 5.0.218.16 | [5.0.218.16](https://github.com/8529398670/PaperReferenceManagerAddons/releases/tag/prma-connector-5.0.218.16) | Released as a zip, loaded by hand. The Chrome Web Store copy (unlisted, 5.0.218.14) is in Google's review since 2026-12-21 |
 | [Google add-on](extensions/gdocs-addon/README.md) | Google Docs, Slides, Sheets | 10 | [10](https://workspace.google.com/marketplace/app/prma_references/1062862108013) | Published (unlisted), all three approved. Version 10 released 2026-12-21 |
 | [Microsoft Office add-in](extensions/microsoft-office/README.md) | Word, PowerPoint, Excel | 1.0.4.0 | 1.0.4.0, from your own PRMA | Works through the install script. The Microsoft store listing is in certification since 2026-12-16 |
 | [LibreOffice extension](extensions/libre-office/README.md) | Writer, Calc, Impress | 1.0.1 | [1.0.0](https://github.com/8529398670/PaperReferenceManagerAddons/releases/tag/prma-libreoffice-1.0.0) | Released on GitHub. Version 1.0.1 is not released |
 | [Zotero plugin](extensions/zotero/README.md) | Zotero 7 to 10 | 1.0.7 | None | Never released. Build it from this repository |
-| [DOI buttons userscript](extensions/userscripts/doi-button.user.js) | Tampermonkey and similar | 1.1.5 | 1.1.5 | Updates itself from this repository. Included in the browser extension. The Chrome Web Store copy has no Sci-Hub buttons; this script adds them beside it |
+| [DOI buttons userscript](extensions/userscripts/doi-button.user.js) | Tampermonkey and similar | 1.1.6 | 1.1.6 | Updates itself from this repository. Included in the browser extension. The Chrome Web Store copy has no Sci-Hub buttons; this script adds them beside it |
 | [Google Docs button userscript](extensions/userscripts/prma-docs.user.js) | Tampermonkey and similar | 1.5.3 | 1.5.3 | Updates itself from this repository. Included in the browser extension |
 
 ## Waiting
@@ -24,7 +24,7 @@ Last checked: 2026-12-22.
 | Microsoft Office add-in | Store listing for 1.0.4.0 | Microsoft's certification |
 | Microsoft Office add-in | PowerPoint fix for number-only references, already in the copy PRMA serves | The store copy gets it at the next website deploy, after certification |
 | Browser extension | Unlisted Chrome Web Store listing | Google's review, submitted 2026-12-21. It publishes itself when approved |
-| Browser extension | Version 5.0.218.15 (Get missing PDFs for a scratch list) in the Chrome Web Store | The review of 5.0.218.14, then an upload |
+| Browser extension | Version 5.0.218.16 (Get missing PDFs for a scratch list, more copy items) in the Chrome Web Store | The review of 5.0.218.14, then an upload |
 | LibreOffice extension | Version 1.0.1: reads the settings the install script saves | A GitHub release |
 
 ## Where each version is set

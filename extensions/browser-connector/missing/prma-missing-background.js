@@ -39,6 +39,18 @@
     return {};
   }
 
+  function openPage ( list ) {
+    return browser.tabs.create( { url: PAGE + ( typeof list === "string" && list ? "?list=" + encodeURIComponent( list ) : "" ) } );
+  }
+
+  // The page's Reload button reloads the whole extension, which closes the
+  // page: open it again. Always false or absent otherwise.
+  browser.storage.local.get( "prmaMissingReopen" ).then( async ( { prmaMissingReopen } ) => {
+    if ( !prmaMissingReopen ) return;
+    await browser.storage.local.remove( "prmaMissingReopen" );
+    await openPage( prmaMissingReopen );
+  } ).catch( () => {} );
+
   async function fromPrma ( op , sender , list ) {
     let mine = false;
     try {
@@ -47,9 +59,7 @@
       const root = base.pathname.replace( /\/+$/ , "" ) + "/";
       mine = page.origin === base.origin && page.pathname.startsWith( root );
     } catch ( e ) {}
-    if ( mine && op === "open" ) {
-      await browser.tabs.create( { url: PAGE + ( typeof list === "string" && list ? "?list=" + encodeURIComponent( list ) : "" ) } );
-    }
+    if ( mine && op === "open" ) await openPage( list );
     return mine;
   }
 
@@ -64,6 +74,6 @@
   // "Get missing PDFs" on the toolbar button's right-click menu. The menu
   // itself is made in prma-gm-background.js, with the other items.
   browser.contextMenus.onClicked.addListener( ( info ) => {
-    if ( info.menuItemId === "prma-menu-missing" ) browser.tabs.create( { url: PAGE } );
+    if ( info.menuItemId === "prma-menu-missing" ) openPage();
   } );
 } )();

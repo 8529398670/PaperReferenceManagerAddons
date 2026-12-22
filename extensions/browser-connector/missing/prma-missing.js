@@ -51,7 +51,23 @@ async function prma(path) {
 	return JSON.parse(reply.responseText);
 }
 
-const background = (op, tabId, scratch = "") => browser.runtime.sendMessage({ prmaMissing: true, op, tabId, scratch });
+async function background(op, tabId, scratch = "") {
+	const reply = await browser.runtime.sendMessage({ prmaMissing: true, op, tabId, scratch });
+	if (!reply) throw new Error("the extension did not answer: reload it");
+	return reply;
+}
+
+// Chrome reads this page from the extension's folder each time, but keeps
+// running the background it loaded before. After an update in place the two
+// differ until the extension is reloaded, and the old background cannot save.
+async function outdated() {
+	const loaded = browser.runtime.getManifest().version;
+	try {
+		const onDisk = await (await fetch(browser.runtime.getURL("manifest.json"), { cache: "no-store" })).json();
+		return onDisk.version === loaded ? "" : `The browser is still running version ${loaded} of this extension. Reload it to use ${onDisk.version}; this page opens again by itself.`;
+	}
+	catch (e) { return ""; }
+}
 
 // The scratch list's papers with a DOI and no PDF. scratch: the list's slug,
 // for a paper only the scratch pad has.
@@ -239,6 +255,12 @@ async function run() {
 }
 
 async function start() {
+	const old = await outdated();
+	if (old) {
+		say(old);
+		el("reload").hidden = false;
+		return;
+	}
 	[base, key, proxy] = await Promise.all([pref("prmaBase"), pref("prmaKey"), pref("proxyBase")]);
 	base = base.replace(/\/+$/, "");
 	if (!base || !key) {
@@ -257,6 +279,11 @@ async function start() {
 
 if (LIST) say("Reading the list\u2026");
 el("start").addEventListener("click", run);
+el("reload").addEventListener("click", async () => {
+	// prma-missing-background.js opens the page again once the extension is back.
+	await browser.storage.local.set({ prmaMissingReopen: LIST || true });
+	browser.runtime.reload();
+});
 el("stop").addEventListener("click", () => {
 	stopping = true;
 	say("Stopping after this paper…");

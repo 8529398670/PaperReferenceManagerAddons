@@ -42,16 +42,25 @@ It opens each paper in a background tab, through your **Library proxy** if one i
 
 It never answers a sign-in or a browser check. On either it stops and leaves that tab open for you. It also stops after three failures in a row. Papers that failed are skipped next time unless you tick **Include papers that failed before**.
 
+After the extension's folder is updated, Chrome keeps running the old version until the extension is reloaded. The page notices that and shows **Reload the extension**, which does it and opens the page again.
+
 The code is in `missing/`. PRMA's button only asks the extension to open the page (`prma-missing-bridge.js`), and only the PRMA address in the extension's settings may ask.
 
 ## Right-click menu
 
-Right-click a page, a link, or selected text. These items are in the menu (Chrome groups all of an extension's items under its name):
+Right-click a page, a link, or selected text. These items are in the menu (Chrome groups all of an extension's items under its name). They are also under **Copy** when you right-click the toolbar button, where they act on the page you have open:
+- **Copy Cit**: the in-text citation, for example `(Bodien et al., 2024)`, in PRMA's citation style.
+- **Copy Ref**: the full reference in the same style.
 - **Copy DOI**: the DOI in the selected text, else in the link under the pointer, else the page's own paper.
-- **Copy cite**: the in-text citation, for example `(Bodien et al., 2024)`, in PRMA's citation style.
-- **Copy ref**: the full reference in the same style.
+- **Copy DOI Link**: the same as a `https://doi.org/` address.
+- **Copy Proxy Link**: that address through your **Library proxy**. With no DOI, it uses the link's or the page's own address.
+- **Copy Title**: the title of the page's paper.
 
-Cite and ref are made by PRMA from the paper in your library, so the paper must already be saved; if not, a small message says so. The result is copied to the clipboard and shown briefly at the bottom of the page.
+The first copy from the toolbar button makes the browser ask whether the extension may write to the clipboard.
+
+A PDF open in the browser gives the extension no text, so its DOI is found only when the PDF's address has it.
+
+Cit and Ref are made by PRMA from the paper in your library, so the paper must already be saved; if not, a small message says so. The result is copied to the clipboard and shown briefly at the bottom of the page.
 
 ## Google Docs button
 
