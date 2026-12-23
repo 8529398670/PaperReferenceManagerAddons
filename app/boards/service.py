@@ -436,7 +436,8 @@ class BoardService:
         rows = (doc.get("items") or []) + (doc.get("staging") or [])
         badges = self.content.badges([row.get("key", "") for row in rows]) if self.content is not None else {}
         for row in rows:
-            paper = catalogue.get(row.get("key", ""))
+            # By DOI too: a row's may be written in another case than the library's.
+            paper = catalogue.get(row.get("key", "")) or catalogue.match(row.get("key", ""), "")[0]
             here = paper is not None
             if paper is None and pad is not None:
                 paper = pad.get(row.get("key", ""))

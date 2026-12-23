@@ -775,6 +775,9 @@ lists:
   # {count} papers.
   scratch_imported: "Imported {count} to your library."
   scratch_skipped: "{count} were already there."
+  # Rows with no copy on the scratch pad: fetched by DOI, or not at all.
+  scratch_fetching: "Fetching {count} into your library..."
+  scratch_no_doi: "No DOI to fetch this by. Add it from the Import screen: {titles}"
   # The button for the papers here with no PDF; {count} is how many.
   scratch_missing: "Get missing PDFs ({count})"
   scratch_missing_help: "Opens each paper that has no PDF in a tab of your own browser, through the PRMA browser extension, and saves its PDF to this scratch pad"
@@ -790,6 +793,7 @@ lists:
   # On a scratch list, for papers not in the library yet.
   menu_add_library: "Add to Library"
   menu_add_library_many: "Add {count} to Library"
+  menu_in_library: "Already in your library"
   # One press onto a list added to lately.
   menu_add_recent: "Add to {list}"
   menu_add_to: "Add to list…"

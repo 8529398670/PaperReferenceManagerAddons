@@ -20,7 +20,7 @@ const ListScratch = {
     } );
     Dom.onPress( Dom.get( "list-promote" ) , () => {
       const keys = ListTools.selectedKeys();
-      if ( keys.length ) this.promote( { keys: keys } );
+      if ( keys.length ) this.add( keys );
     } );
     Dom.onPress( Dom.get( "list-scratch-retry" ) , () => this.retry() );
     Dom.onPress( Dom.get( "list-scratch-missing" ) , () => this.getMissing() );
@@ -129,6 +129,49 @@ const ListScratch = {
     }
     Dom.text( Dom.get( "list-scratch-status" ) , text );
     Dom.show( Dom.get( "list-scratch-retry" ) , !status.running && missed > 0 );
+  },
+
+  // Adds rows to the library. One with a copy on the scratch pad is imported
+  // from it; one put on the list by reference only has none, so it is fetched
+  // by its DOI, as on the Import screen.
+  async add( keys ) {
+    const view = this.lists.view;
+    const bare = keys.filter( ( key ) => {
+      const known = view.papers[ key ] || {};
+      return !known.in_library && !known.scratch;
+    } );
+    const rows = bare.map( ( key ) => this.lists.items.get( key ) ).filter( Boolean );
+    const dois = rows.filter( ( row ) => row.doi ).map( ( row ) => row.doi );
+    const lost = rows.filter( ( row ) => !row.doi );
+    const copies = keys.filter( ( key ) => !bare.includes( key ) );
+    if ( lost.length ) {
+      Dom.toast( I18n.get( "lists.scratch_no_doi" ).replace( "{titles}" , () => lost.map( ( row ) => row.title || row.key ).join( "\n" ) ) , "error" );
+    }
+    if ( copies.length ) await this.promote( { keys: copies } );
+    if ( dois.length ) await this.fetchIn( dois );
+  },
+
+  // The server takes 200 at once.
+  async fetchIn( dois ) {
+    const slug = this.lists.slug;
+    try {
+      for ( let at = 0; at < dois.length; at += 200 ) await Api.post( "/api/import/urls" , { urls: dois.slice( at , at + 200 ) } );
+      Dom.toast( I18n.get( "lists.scratch_fetching" ).replace( "{count}" , dois.length ) , "ok" );
+      let status;
+      do {
+        await new Promise( ( resolve ) => setTimeout( resolve , 2000 ) );
+        status = await Api.request( "/api/import" );
+      } while ( status.running );
+      const latest = new Map( status.rows.map( ( row ) => [ row.input , row ] ) );
+      const ended = dois.map( ( doi ) => latest.get( doi ) ).filter( Boolean );
+      const failed = ended.filter( ( row ) => row.state === "failed" || row.state === "cancelled" );
+      const landed = ended.length - failed.length;
+      if ( landed ) Dom.toast( I18n.get( "lists.scratch_imported" ).replace( "{count}" , landed ) , "ok" );
+      if ( failed.length ) Dom.toast( failed.map( ( row ) => ( row.title || row.input ) + ": " + ( row.message || row.state ) ).join( "\n" ) , "error" );
+      if ( this.lists.slug === slug ) await this.lists.open( slug );
+    } catch ( error ) {
+      Dom.toast( error.message , "error" );
+    }
   },
 
   async promote( pick ) {

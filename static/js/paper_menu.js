@@ -60,7 +60,11 @@ const PaperMenu = {
     if ( writable && waiting.length ) {
       parts.push( menu.item( "bi-box-arrow-in-down" ,
         I18n.get( waiting.length > 1 ? "lists.menu_add_library_many" : "lists.menu_add_library" ).replace( "{count}" , waiting.length.toLocaleString() ) ,
-        () => ListScratch.promote( { keys: waiting } ) ) );
+        () => ListScratch.add( waiting ) ) );
+    } else if ( writable && view.kind === "scratch" ) {
+      const have = menu.item( "bi-check-lg" , I18n.get( "lists.menu_in_library" ) , () => {} );
+      have.disabled = true;
+      parts.push( have );
     }
 
     // One press onto a list added to lately; the Library's papers only, as
