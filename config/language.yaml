@@ -787,6 +787,9 @@ lists:
   menu_button_label: "More for {title}"
   # Its header with several rows selected.
   menu_selected: "{count} selected papers"
+  # On a scratch list, for papers not in the library yet.
+  menu_add_library: "Add to Library"
+  menu_add_library_many: "Add {count} to Library"
   # One press onto a list added to lately.
   menu_add_recent: "Add to {list}"
   menu_add_to: "Add to list…"

@@ -3,7 +3,8 @@
 // clicking a tag still opens the tag menu (tag_menu.js), and a link or a
 // text box keeps the browser's own menu.
 //
-// What it offers: add the paper to one of the lists last added to, or to any
+// What it offers: on a scratch list, add the paper to the library
+// (list_scratch.js); add it to one of the lists last added to, or to any
 // list (the Copy to list dialog); copy its reference or its DOI; take it off this list;
 // move it to the trash (trash.js); upload its PDF, or merge selected rows that
 // are one paper saved twice (pdf_upload.js). Adding, merging and trashing act
@@ -53,6 +54,15 @@ const PaperMenu = {
       text: many ? count( I18n.get( "lists.menu_selected" ) ) : ( item.title || item.key ),
     } ) ];
 
+    const writable = !document.documentElement.hasAttribute( "data-view-only" );
+    // A scratch list's papers that are not in the library yet.
+    const waiting = view.kind === "scratch" ? keys.filter( ( one ) => !this.inLibrary( one ) ) : [];
+    if ( writable && waiting.length ) {
+      parts.push( menu.item( "bi-box-arrow-in-down" ,
+        I18n.get( waiting.length > 1 ? "lists.menu_add_library_many" : "lists.menu_add_library" ).replace( "{count}" , waiting.length.toLocaleString() ) ,
+        () => ListScratch.promote( { keys: waiting } ) ) );
+    }
+
     // One press onto a list added to lately; the Library's papers only, as
     // the quick add copies from the Library.
     // A viewer (a viewer account, or a view link) adds to no list.
@@ -75,7 +85,6 @@ const PaperMenu = {
     if ( !lists.builtin() && !view.locked ) {
       parts.push( menu.item( "bi-x-lg" , I18n.get( "lists.menu_remove" ) , () => lists.remove( key ) ) );
     }
-    const writable = !document.documentElement.hasAttribute( "data-view-only" );
     const held = keys.filter( ( one ) => this.inLibrary( one ) );
     if ( writable && !many && held.length ) {
       parts.push( menu.item( "bi-file-earmark-arrow-up" , I18n.get( "lists.menu_upload_pdf" ) , () => PdfUpload.pick( key ) ) );
