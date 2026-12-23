@@ -5,7 +5,12 @@
 //   "translator" -> { type }          what Zotero recognized in the tab
 //   "save"       -> {}                starts saving it, as the toolbar button does;
 //                                    with scratch (a list's slug), onto that list's copy
-//   "state"      -> { done, error }   how that save is going
+//   "state"      -> { done, error }   how that save is going: done once the
+//                                    page says so, error why no PDF came
+//
+// this one from the page being saved (PageSaving._reportFinished):
+//
+//   "finished"   { error }           the save has ended
 //
 // and these from any page (prma-missing-bridge.js), answered only for the PRMA
 // address in the settings:
@@ -31,7 +36,8 @@
       Zotero.API.saveOnto( tabId , String( msg.scratch || "" ) );
       browser.tabs.get( tabId )
         .then( ( tab ) => Zotero.Connector_Browser.saveWithTranslator( tab , 0 , {} ) )
-        .then( () => { state.done = true; } , ( e ) => { state.error = String( ( e && e.message ) || e ); } );
+        // Not done yet when this answers: any frame of the page may answer first.
+        .catch( ( e ) => { state.done = true; state.error = String( ( e && e.message ) || e ); } );
       return {};
     }
     if ( msg.op === "state" ) return saves.get( tabId ) || { done: true , error: "" };
@@ -72,6 +78,14 @@
     if ( !msg || msg.prmaMissing !== true ) return;
     if ( !sender || sender.id !== browser.runtime.id ) return;
     if ( msg.op === "mine" || msg.op === "open" ) return Zotero.initDeferred.promise.then( () => fromPrma( msg.op , sender , msg.list ) );
+    if ( msg.op === "finished" ) {
+      const state = sender.tab && saves.get( sender.tab.id );
+      if ( state ) {
+        state.done = true;
+        state.error = String( msg.error || "" ).slice( 0 , 300 );
+      }
+      return;
+    }
     if ( String( sender.url || "" ).split( /[?#]/ )[ 0 ] !== PAGE ) return;
     return Zotero.initDeferred.promise.then( () => handle( msg ) );
   } );

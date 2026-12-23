@@ -20,11 +20,13 @@ const TABS = 4;               // open at once
 const PAUSE = 20000;          // between opening two papers of one publisher
 const LOAD_LIMIT = 60000;     // for a page to settle and be recognized
 const SAVE_LIMIT = 180000;    // for the PDF to reach PRMA
+const MAX_UNANSWERED = 5;     // checks in a row on one save, 3 s apart
 const SETTLE = 3000;          // an address unchanged this long is the last redirect
 const MAX_FAILED = 3;         // in a row from one publisher, then its others are left
 const MAX_FAILED_ALL = 6;     // in a row from anyone, then stop
 const SHOWN = 200;
-const TRIED = "prmaMissingTried";
+// 2: before 5.0.218.18 papers were also marked failed when nothing was wrong with them.
+const TRIED = "prmaMissingTried2";
 const LIST = new URLSearchParams(location.search).get("list") || "";
 
 const el = (id) => document.getElementById(id);
@@ -207,16 +209,27 @@ async function fetchOne(paper) {
 		await background("save", tab.id, paper.scratch);
 		const until = Date.now() + SAVE_LIMIT;
 		let finished = 0;
+		let unanswered = 0;
 		while (Date.now() < until) {
 			await sleep(3000);
-			if (await hasPdf(paper)) return;
-			const state = await background("state", tab.id);
-			if (state.error) throw new Error(state.error);
+			let state;
+			try {
+				if (await hasPdf(paper)) return;
+				state = await background("state", tab.id);
+				unanswered = 0;
+			}
+			catch (e) {
+				// The save goes on without these checks, and closing the tab would end it.
+				if (++unanswered >= MAX_UNANSWERED) throw e;
+				continue;
+			}
 			// PRMA lists a new PDF a few seconds after the save ends.
 			if (state.done && !finished) finished = Date.now();
-			if (finished && Date.now() - finished > 30000) break;
+			if (finished && Date.now() - finished > (state.error ? 6000 : 30000)) {
+				throw new Error(state.error ? `no PDF: ${state.error}` : "saved, but the page offered no PDF");
+			}
 		}
-		throw new Error("saved, but no PDF came with it");
+		throw new Error("the PDF took too long");
 	}
 	catch (e) {
 		keep = e instanceof NeedsPerson;

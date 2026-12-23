@@ -20,6 +20,19 @@ index 5529e08..94703c2 100644
  	['inject/remoteTranslate.js'],
  	injectIncludeLast);
  
+diff --git a/src/browserExt/browserAttachmentMonitor/browserAttachmentMonitor_inject.js b/src/browserExt/browserAttachmentMonitor/browserAttachmentMonitor_inject.js
+index 0065efc..8d184d7 100644
+--- a/src/browserExt/browserAttachmentMonitor/browserAttachmentMonitor_inject.js
++++ b/src/browserExt/browserAttachmentMonitor/browserAttachmentMonitor_inject.js
+@@ -1,4 +1,7 @@
+-browser.runtime.onMessage.addListener(async (message) => {
++// PRMA References: not async. This page also hears what other pages of the extension
++// ask the background, and an async listener answers all of it with undefined
++// before the background does (see the warning in botBypass.js).
++browser.runtime.onMessage.addListener((message) => {
+ 	if (message?.type === 'redirect-attachment-monitor' && message.url) {
+ 		window.location.href = message.url;
+ 	}
 diff --git a/src/browserExt/manifest-v3.json b/src/browserExt/manifest-v3.json
 index a86bcf5..6f58b1b 100644
 --- a/src/browserExt/manifest-v3.json
@@ -754,6 +767,52 @@ index 84f1ddb..4d1b112 100644
  		if (typeof options == 'string') {
  			options = {method: options};
  		}
+diff --git a/src/common/inject/pageSaving.js b/src/common/inject/pageSaving.js
+index 5264d7a..af06d0f 100644
+--- a/src/common/inject/pageSaving.js
++++ b/src/common/inject/pageSaving.js
+@@ -169,7 +169,10 @@ let PageSaving = {
+ 		return items;
+ 	},
+ 	
+-	_onAttachmentProgress(attachment, progress) {
++	_onAttachmentProgress(attachment, progress, error) {
++		if (progress === false && attachment.mimeType === 'application/pdf') {
++			PageSaving._pdfError = String((error && error.message) || error || 'the PDF could not be downloaded');
++		}
+ 		const sessionID = PageSaving.sessionDetails.id;
+ 		Zotero.Messaging.sendMessage(
+ 			"progressWindow.itemProgress",
+@@ -185,6 +188,15 @@ let PageSaving = {
+ 		);
+ 	},
+ 
++	/**
++	 * PRMA References: tells prma-missing-background.js that this save has ended, and why
++	 * it brought no PDF. The reply to "translate" cannot: every frame of the
++	 * page answers it, and the first answer counts.
++	 */
++	_reportFinished(error) {
++		browser.runtime.sendMessage({ prmaMissing: true, op: "finished", error }).catch(() => {});
++	},
++
+ 	/**
+ 	 * Runs translation and attempts to save items to Zotero or Zotero account
+ 	 * @param translators {Array}
+@@ -589,10 +601,13 @@ let PageSaving = {
+ 			if (!options.fallbackOnFailure) {
+ 				translators = translators.slice(0, 1)
+ 			}
++			this._pdfError = '';
+ 			let items = await this.translateAndSave(translators, options.fallbackOnFailure);
++			this._reportFinished(this._pdfError);
+ 			Zotero.Messaging.sendMessage("progressWindow.done", [true]);
+ 			return items;
+ 		} catch (e) {
++			this._reportFinished(String((e && e.message) || e));
+ 			Zotero.logError(e);
+ 			// Clear session details on failure, so another save click tries again
+ 			this._clearSession();
 diff --git a/src/common/itemSaver.js b/src/common/itemSaver.js
 index f20b72d..1db4e93 100644
 --- a/src/common/itemSaver.js

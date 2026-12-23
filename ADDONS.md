@@ -8,8 +8,8 @@ Last checked: 2026-12-22.
 
 | Add-on | Works in | Version in this repository | Version people get | Status |
 |---|---|---|---|---|
-| [Browser extension](extensions/browser-connector/README.md) | Firefox | 5.0.218.17 | [5.0.218.17](https://github.com/8529398670/PaperReferenceManagerAddons/releases/tag/prma-connector-5.0.218.17) | Released, signed by Mozilla (unlisted), updates itself |
-| [Browser extension](extensions/browser-connector/README.md) | Chrome, Edge, Brave | 5.0.218.17 | [5.0.218.17](https://github.com/8529398670/PaperReferenceManagerAddons/releases/tag/prma-connector-5.0.218.17) | Released as a zip, loaded by hand. The Chrome Web Store copy (unlisted, 5.0.218.14) is in Google's review since 2026-12-21 |
+| [Browser extension](extensions/browser-connector/README.md) | Firefox | 5.0.218.18 | [5.0.218.18](https://github.com/8529398670/PaperReferenceManagerAddons/releases/tag/prma-connector-5.0.218.18) | Released, signed by Mozilla (unlisted), updates itself |
+| [Browser extension](extensions/browser-connector/README.md) | Chrome, Edge, Brave | 5.0.218.18 | [5.0.218.18](https://github.com/8529398670/PaperReferenceManagerAddons/releases/tag/prma-connector-5.0.218.18) | Released as a zip, loaded by hand. The Chrome Web Store copy (unlisted, 5.0.218.14) is in Google's review since 2026-12-21 |
 | [Google add-on](extensions/gdocs-addon/README.md) | Google Docs, Slides, Sheets | 11 | [11](https://workspace.google.com/marketplace/app/prma_references/1062862108013) | Published (unlisted), all three approved. Version 11 released 2026-12-22 |
 | [Microsoft Office add-in](extensions/microsoft-office/README.md) | Word, PowerPoint, Excel | 1.0.4.0 | 1.0.4.0, from your own PRMA | Works through the install script. The Microsoft store listing is in certification since 2026-12-16 |
 | [LibreOffice extension](extensions/libre-office/README.md) | Writer, Calc, Impress | 1.0.2 | [1.0.2](https://github.com/8529398670/PaperReferenceManagerAddons/releases/tag/prma-libreoffice-1.0.2) | Released on GitHub 2026-12-22 |
@@ -24,7 +24,7 @@ Last checked: 2026-12-22.
 | Microsoft Office add-in | Store listing for 1.0.4.0 | Microsoft's certification |
 | Microsoft Office add-in | PowerPoint fix for number-only references, already in the copy PRMA serves | The store copy gets it at the next website deploy, after certification |
 | Browser extension | Unlisted Chrome Web Store listing | Google's review, submitted 2026-12-21. It publishes itself when approved |
-| Browser extension | Version 5.0.218.17 (Get missing PDFs for a scratch list and from several publishers at once, more copy items, the button in Google Slides and Sheets) in the Chrome Web Store | The review of 5.0.218.14, then an upload |
+| Browser extension | Version 5.0.218.18 (Get missing PDFs for a scratch list and from several publishers at once, more copy items, the button in Google Slides and Sheets) in the Chrome Web Store | The review of 5.0.218.14, then an upload |
 | Microsoft Office add-in | Choosing which list to search, already in the copy PRMA serves | The store copy gets it at the next website deploy, after certification |
 
 ## Where each version is set
