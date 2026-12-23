@@ -12,7 +12,7 @@ Last checked: 2026-12-22.
 | [Browser extension](extensions/browser-connector/README.md) | Chrome, Edge, Brave | 5.0.218.17 | [5.0.218.17](https://github.com/8529398670/PaperReferenceManagerAddons/releases/tag/prma-connector-5.0.218.17) | Released as a zip, loaded by hand. The Chrome Web Store copy (unlisted, 5.0.218.14) is in Google's review since 2026-12-21 |
 | [Google add-on](extensions/gdocs-addon/README.md) | Google Docs, Slides, Sheets | 10 | [10](https://workspace.google.com/marketplace/app/prma_references/1062862108013) | Published (unlisted), all three approved. Version 10 released 2026-12-21 |
 | [Microsoft Office add-in](extensions/microsoft-office/README.md) | Word, PowerPoint, Excel | 1.0.4.0 | 1.0.4.0, from your own PRMA | Works through the install script. The Microsoft store listing is in certification since 2026-12-16 |
-| [LibreOffice extension](extensions/libre-office/README.md) | Writer, Calc, Impress | 1.0.1 | [1.0.0](https://github.com/8529398670/PaperReferenceManagerAddons/releases/tag/prma-libreoffice-1.0.0) | Released on GitHub. Version 1.0.1 is not released |
+| [LibreOffice extension](extensions/libre-office/README.md) | Writer, Calc, Impress | 1.0.2 | [1.0.0](https://github.com/8529398670/PaperReferenceManagerAddons/releases/tag/prma-libreoffice-1.0.0) | Released on GitHub. Version 1.0.2 is not released |
 | [Zotero plugin](extensions/zotero/README.md) | Zotero 7 to 10 | 1.0.7 | None | Never released. Build it from this repository |
 | [DOI buttons userscript](extensions/userscripts/doi-button.user.js) | Tampermonkey and similar | 1.1.6 | 1.1.6 | Updates itself from this repository. Included in the browser extension. The Chrome Web Store copy has no Sci-Hub buttons; this script adds them beside it |
 | [Google Docs, Slides and Sheets button userscript](extensions/userscripts/prma-docs.user.js) | Tampermonkey and similar | 1.6.0 | 1.6.0 | Updates itself from this repository. Included in the browser extension since 5.0.218.17 |
@@ -25,7 +25,9 @@ Last checked: 2026-12-22.
 | Microsoft Office add-in | PowerPoint fix for number-only references, already in the copy PRMA serves | The store copy gets it at the next website deploy, after certification |
 | Browser extension | Unlisted Chrome Web Store listing | Google's review, submitted 2026-12-21. It publishes itself when approved |
 | Browser extension | Version 5.0.218.17 (Get missing PDFs for a scratch list and from several publishers at once, more copy items, the button in Google Slides and Sheets) in the Chrome Web Store | The review of 5.0.218.14, then an upload |
-| LibreOffice extension | Version 1.0.1: reads the settings the install script saves | A GitHub release |
+| LibreOffice extension | Version 1.0.2: chooses which list to search, reads the settings the install script saves | A GitHub release |
+| Google add-on | Version 11: chooses which list to search | Publishing |
+| Microsoft Office add-in | Choosing which list to search, already in the copy PRMA serves | The store copy gets it at the next website deploy, after certification |
 
 ## Where each version is set
 

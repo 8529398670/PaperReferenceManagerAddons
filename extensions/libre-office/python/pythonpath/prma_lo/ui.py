@@ -24,6 +24,11 @@ UI = {
     "picker_edit": "Edit reference",
     "style_step": "Reference style for this document",
     "style_none": "Choose a style…",
+    "search_in": "Search in",
+    "whole_library": "Whole library",
+    "list_count": "{name} ({count})",
+    "scratch_count": "Scratch: {name} ({count})",
+    "no_results_list": "No papers match on this list.",
     "search": "Search your library (title, author or DOI)",
     "recent": "Added most recently",
     "results": "Results",
@@ -186,15 +191,23 @@ class Picker:
         self.timer = None
         self.closed = False
         self.style_ids = []
+        self.list_ids = [""]
+        # The list searched, "" for the whole library: the last one used.
+        self.list = core.load_settings(ctx)["list"]
         self.result = None
 
     def build(self):
         w = self.W
         top = 40 if self.need_style else 0
-        d = self.d = _Dialog(self.ctx, UI["picker_edit" if self.editing else "picker_add"], w, 256 + top)
+        d = self.d = _Dialog(self.ctx, UI["picker_edit" if self.editing else "picker_add"], w, 284 + top)
         if self.need_style:
             d.add("FixedText", "style_label", 6, 6, w - 12, 10, Label=UI["style_step"])
             d.add("ListBox", "style", 6, 18, w - 12, 14, Dropdown=True, LineCount=15)
+        # Off until PRMA has said which lists there are (load_lists).
+        d.add("FixedText", "lists_label", 6, 6 + top, w - 12, 10, Label=UI["search_in"])
+        d.add("ListBox", "lists", 6, 18 + top, w - 12, 14, Dropdown=True, LineCount=15, Enabled=False)
+        d.set_items("lists", [UI["whole_library"]], 0)
+        top += 28
         d.add("FixedText", "search_label", 6, 6 + top, w - 12, 10, Label=UI["search"])
         d.add("Edit", "search", 6, 18 + top, w - 12, 14)
         d.add("FixedText", "list_label", 6, 37 + top, w - 12, 10, Label=UI["loading"])
@@ -208,6 +221,7 @@ class Picker:
         d.add("Button", "cancel", w - 68, 238 + top, 62, 14, Label=UI["cancel"])
 
         d.get("search").addTextListener(_Listener(on_text=lambda e: self.typed()))
+        d.get("lists").addItemListener(_Listener(on_item=lambda e: self.list_picked()))
         d.get("papers").addActionListener(_Listener(on_action=lambda e: self.add_selected()))
         d.get("add").addActionListener(_Listener(on_action=lambda e: self.add_selected()))
         d.get("remove").addActionListener(_Listener(on_action=lambda e: self.remove_selected()))
@@ -222,7 +236,7 @@ class Picker:
             self.load_styles()
         self.load_chosen()
         self.draw_chosen()
-        self.load("")
+        self.start_lists()
         self.d.get("search").setFocus()
         try:
             self.d.run(parent)
@@ -242,6 +256,49 @@ class Picker:
         self.style_ids = [""] + [sid for sid, _ in found]
         titles = [UI["style_none"]] + [title for _, title in found]
         self.d.set_items("style", titles, self.style_ids.index(default) if default in self.style_ids else 0)
+
+    def start_lists(self):
+        """Asks for the lists on a worker thread. The first search goes out
+        now, unless a list is to be searched: then once it is known to exist."""
+        saved = self.list
+        if not saved:
+            self.load("")
+
+        def work():
+            try:
+                lists = core.search_lists(self.ctx)
+            except PrmaError:
+                # Too old to search a list, or not reached: the search says so.
+                lists = []
+            _on_main_thread(self.ctx, lambda: self.draw_lists(lists, bool(saved)))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def draw_lists(self, lists, search):
+        if self.closed:
+            return
+        self.list_ids = [""] + [slug for slug, _, _, _ in lists]
+        names = [UI["scratch_count" if kind == "scratch" else "list_count"].format(name=name, count=count) for _, name, kind, count in lists]
+        if self.list not in self.list_ids:
+            self.list = ""
+        self.d.set_items("lists", [UI["whole_library"]] + names, self.list_ids.index(self.list))
+        self.d.model.getByName("lists").Enabled = bool(lists)
+        if search:
+            self.load(self.d.get("search").getText().strip())
+
+    def list_picked(self):
+        pos = self.d.get("lists").getSelectedItemPos()
+        slug = self.list_ids[pos] if 0 <= pos < len(self.list_ids) else ""
+        if slug == self.list:
+            return
+        self.list = slug
+        try:
+            core.save_search_list(self.ctx, slug)
+        except OSError:
+            pass  # Not remembered; this search still uses it.
+        if self.timer:
+            self.timer.cancel()
+        self.load(self.d.get("search").getText().strip())
 
     def chosen_style(self):
         if not self.need_style:
@@ -277,7 +334,7 @@ class Picker:
         self.shown = papers
         for p in papers:
             self.known[core.paper_id(p)] = p
-        self.d.get("list_label").getModel().Label = label if papers else UI["no_results"]
+        self.d.get("list_label").getModel().Label = label if papers else UI["no_results_list" if self.list else "no_results"]
         marks = ["✓ " if core.paper_id(p) in self.chosen else "" for p in papers]
         self.d.set_items("papers", [m + core.paper_line(p) for m, p in zip(marks, papers)])
 
@@ -293,12 +350,12 @@ class Picker:
 
     def load(self, query):
         self.ticket += 1
-        ticket = self.ticket
+        ticket, on = self.ticket, self.list
         _on_main_thread(self.ctx, lambda: self._label_if(ticket, UI["loading"]))
 
         def work():
             try:
-                papers = core.search_papers(self.ctx, query) if query else core.recent_papers(self.ctx)
+                papers = core.search_papers(self.ctx, query, on) if query else core.recent_papers(self.ctx, on)
                 outcome = (papers, UI["results" if query else "recent"])
             except PrmaError as error:
                 outcome = (None, str(error))

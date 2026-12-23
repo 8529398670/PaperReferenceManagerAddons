@@ -88,6 +88,10 @@ class RenderDocumentTest(unittest.TestCase):
 
 
 class CiteDocumentRouteTest(LibraryCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.read_server()
+
     def test_cites_by_key_zkey_or_doi(self) -> None:
         self.assertEqual(self.call("POST", "/api/cite/document", body={"clusters": []})[0], 401)
         status, recent = self.call("GET", "/api/papers/recent", key=self.user_key)
@@ -179,6 +183,9 @@ class AddinCorsTest(LibraryCase):
         for origin in ("http://n-abc-script.googleusercontent.com", "null", "https://x.example/path", "file://"):
             self.assertNotIn("access-control-allow-origin", self.preflight("/api/cite/document", origin=origin).headers)
         self.assertNotIn("access-control-allow-origin", self.preflight("/api/account").headers)
+        # The add-ins' "Search in" menu; the lists themselves stay closed.
+        self.assertEqual(self.preflight("/api/papers/lists", method="GET").headers["access-control-allow-origin"], GDOCS)
+        self.assertNotIn("access-control-allow-origin", self.preflight("/api/lists").headers)
 
     def test_replies_readable_only_with_a_key(self) -> None:
         with_key = self.client.get("/api/cite/styles", headers={"origin": GDOCS, "authorization": f"Bearer {self.user_key}"})

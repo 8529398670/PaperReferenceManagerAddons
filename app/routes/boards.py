@@ -25,7 +25,7 @@ from app.apidocs import Request as RequestType
 from app.boards import adopt, board, cite, gsheet, ops, refparse
 from app.boards import store as boards
 from app.boards.service import LIBRARY, BoardService
-from app.routes.library import get_catalogue
+from app.routes.library import get_catalogue, scratch_catalogue
 from app.core import sse
 from app.core.logs import KIND_ADMIN
 from app.core.security import actor_from
@@ -797,13 +797,15 @@ class CiteDocumentReply(Reply):
         "style's italics and superscripts; missing lists the cluster's keys that could not be cited."
     ))]
     bibliography: Annotated[list[dict[str, Any]], Meta(description="Every cited paper once, in the style's order: {key, html, text}, plus runs when format is \"runs\".")]
-    missing: Annotated[list[str], Meta(description="Keys that could not be cited: not in your library, or no author and no editor.")]
+    missing: Annotated[list[str], Meta(description="Keys that could not be cited: not in your library or on a scratch list, or no author and no editor.")]
 
 
-def _name_papers(catalogue: Any, clusters: list[list[str]]) -> tuple[dict[str, str], dict[str, str], dict[str, Any]]:
+def _name_papers(catalogue: Any, clusters: list[list[str]], pad: Any = None) -> tuple[dict[str, str], dict[str, str], dict[str, Any]]:
     """Each name a document used for a paper (key, Zotero key or DOI) -> the
     paper's own key, so one paper named two ways is still one reference; back,
-    for the reply; and each key's record (None: not in the library)."""
+    for the reply; and each key's record (None: not in the library). pad: the
+    scratch lists' papers, for names the library lacks; one the library has
+    a copy of is cited from that copy, so it is one reference."""
     by_zkey: dict[str, Any] | None = None
     canonical: dict[str, str] = {}
     named_as: dict[str, str] = {}
@@ -819,6 +821,11 @@ def _name_papers(catalogue: Any, clusters: list[list[str]]) -> tuple[dict[str, s
                 if by_zkey is None:
                     by_zkey = {p.record.get("zkey"): p for p in catalogue.all() if p.record.get("zkey")}
                 paper = by_zkey.get(name) or (catalogue.find(name) if "/" in name else None)
+            if paper is None and pad is not None:
+                paper = pad.find(name)
+                if paper is not None:
+                    doi = str(paper.record.get("doi") or "")
+                    paper = catalogue.match(doi, "" if doi else str(paper.record.get("title") or ""))[0] or paper
             key = paper.key if paper is not None else name
             canonical[name] = key
             named_as.setdefault(key, name)
@@ -833,7 +840,7 @@ def _name_papers(catalogue: Any, clusters: list[list[str]]) -> tuple[dict[str, s
         "A document's citations rendered together, as a word processor needs them: numeric styles number papers by "
         "first appearance and reuse the number, several papers cited at one place make one citation, papers that "
         "would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. "
-        "Papers come from your library (the same one GET /api/papers searches). The Word add-in (/word/) and the "
+        "Papers come from your library (the same one GET /api/papers searches), or from a scratch list. The Word add-in (/word/) and the "
         "Google Docs add-on call this."
     ),
     mcp="cite_document", read_only=True,
@@ -846,7 +853,7 @@ def post_cite_document(request: Request, body: CiteDocumentBody) -> CiteDocument
     if body.format not in ("", "html", "runs"):
         raise Refused(400, 'format must be "html" or "runs"')
     clusters = [[str(k).strip() for k in cluster if str(k).strip()] for cluster in body.clusters]
-    canonical, named_as, records = _name_papers(get_catalogue(request), clusters)
+    canonical, named_as, records = _name_papers(get_catalogue(request), clusters, scratch_catalogue(request))
     resolved = cite.resolve_style(body.style, get_config(request).library.cite_style)
     out = cite.render_document(resolved, [[canonical[name] for name in cluster] for cluster in clusters], records)
     back = lambda keys: [named_as.get(key, key) for key in keys]  # noqa: E731
@@ -941,7 +948,7 @@ def post_cite_adopt(request: Request, body: CiteAdoptBody) -> CiteAdoptReply:
         raise Refused(400, f"at most {MAX_DOC_CLUSTERS} clusters of {MAX_CLUSTER_KEYS} keys")
     catalogue = get_catalogue(request)
     clusters = [[str(k).strip() for k in cluster if str(k).strip()] for cluster in body.clusters]
-    canonical, _, records = _name_papers(catalogue, clusters)
+    canonical, _, records = _name_papers(catalogue, clusters, scratch_catalogue(request))
 
     def match(doi: str, title: str) -> dict[str, Any] | None:
         paper, _ = catalogue.match(doi, title)

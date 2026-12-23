@@ -104,6 +104,10 @@
       "route": "GET /api/paper/text"
     },
     {
+      "reason": "For the add-ins' menu; list_lists has the lists.",
+      "route": "GET /api/papers/lists"
+    },
+    {
       "reason": "A file to download; get_screener_setup gives the same rules as JSON.",
       "route": "GET /api/review/setups/{setup}/export"
     },
@@ -2555,7 +2559,7 @@
         "readOnlyHint": true,
         "title": "Cite a whole document"
       },
-      "description": "A document's citations rendered together, as a word processor needs them: numeric styles number papers by first appearance and reuse the number, several papers cited at one place make one citation, papers that would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. Papers come from your library (the same one GET /api/papers searches). The Word add-in (/word/) and the Google Docs add-on call this.",
+      "description": "A document's citations rendered together, as a word processor needs them: numeric styles number papers by first appearance and reuse the number, several papers cited at one place make one citation, papers that would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. Papers come from your library (the same one GET /api/papers searches), or from a scratch list. The Word add-in (/word/) and the Google Docs add-on call this.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3245,7 +3249,7 @@
         "readOnlyHint": true,
         "title": "One paper"
       },
-      "description": "One paper in full: everything the library knows of it.",
+      "description": "One paper in full: everything the library knows of it. A paper only on a scratch list is found too.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -4270,6 +4274,10 @@
             "description": "Papers to skip: the next value of the previous page.",
             "minimum": 0,
             "type": "integer"
+          },
+          "on": {
+            "description": "A list's slug: only the papers on it (not its staging shelf). A scratch list's papers are found too, marked scratch, though they are not in your library. Empty: the whole library.",
+            "type": "string"
           }
         },
         "type": "object"
@@ -4776,7 +4784,7 @@
         "readOnlyHint": true,
         "title": "Search the library"
       },
-      "description": "Search the papers in the Zotero library, a page at a time. mode \"text\" (default) is boolean full-text search over title, authors, abstract and the PDF's text: words are ANDed, OR between alternatives, -word or NOT word excludes, \"a phrase\" is literal. mode \"title\" finds a half-remembered title, typos and all, or a pasted DOI. Each paper's key is what list_ops' add takes.",
+      "description": "Search the papers in the Zotero library, a page at a time. mode \"text\" (default) is boolean full-text search over title, authors, abstract and the PDF's text: words are ANDed, OR between alternatives, -word or NOT word excludes, \"a phrase\" is literal. mode \"title\" finds a half-remembered title, typos and all, or a pasted DOI. on searches one list instead. Each paper's key is what list_ops' add takes.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -4813,6 +4821,10 @@
             "description": "Papers to skip: the next value of the previous page.",
             "minimum": 0,
             "type": "integer"
+          },
+          "on": {
+            "description": "A list's slug: only the papers on it (not its staging shelf). A scratch list's papers are found too, marked scratch, though they are not in your library. Empty: the whole library.",
+            "type": "string"
           },
           "q": {
             "description": "The search. Empty lists every paper. Read up to 500 characters.",

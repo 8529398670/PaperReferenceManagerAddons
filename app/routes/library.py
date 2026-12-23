@@ -8,6 +8,7 @@ worker thread: a full-text query reads the index file.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -19,7 +20,9 @@ from starlette.responses import FileResponse, Response
 from app.apidocs import QUERY, Reply, route
 from app.apidocs import Request as RequestType
 from app.core import sse
-from app.library.catalogue import Catalogue, Paper, public, sort_papers
+from app.boards import store as boards
+from app.library.catalogue import Catalogue, Paper, SearchResult, public, sort_papers
+from app.library.scratch import is_scratch
 from app.routes.helpers import PAGE_LIMIT_MESSAGE, PAGE_MAX, PAGE_OFFSET_MESSAGE, Paged, Refused, error, get_config, get_store
 from app import worlds
 
@@ -64,6 +67,84 @@ def find_paper(request: Request, spec: str) -> tuple[Paper | None, Any]:
     return None, None
 
 
+def scratch_catalogue(request: Request) -> Catalogue | None:
+    """The scratch lists' papers (app/library/scratch.py), if the server has a store of them."""
+    scratch = worlds.of(request).scratch
+    return scratch.catalogue if scratch is not None else None
+
+
+def _by_name(catalogue: Catalogue) -> dict[str, str]:
+    """Each paper's key by its key and its DOI, in lowercase: a list's row may
+    write either in another case."""
+    out: dict[str, str] = {}
+    for paper in catalogue.all():
+        doi = str(paper.record.get("doi") or "").lower()
+        if doi:
+            out.setdefault(doi, paper.key)
+        out[paper.key.lower()] = paper.key
+    return out
+
+
+@dataclass
+class OnList:
+    """A list's papers that can be read: mine, in the reader's library; pad,
+    only on the scratch pad (a scratch list's). Its staging shelf is left out."""
+
+    mine: set[str] = field(default_factory=set)
+    pad: set[str] = field(default_factory=set)
+
+
+def _on_list(record: dict[str, Any], mine: dict[str, str], pad: dict[str, str]) -> OnList:
+    out = OnList()
+    for row in (record.get("doc") or {}).get("items") or []:
+        names = [name for name in (str(row.get("key") or "").lower(), str(row.get("doi") or "").lower()) if name]
+        found = next((mine[name] for name in names if name in mine), None)
+        if found is not None:
+            out.mine.add(found)
+        elif is_scratch(record):
+            found = next((pad[name] for name in names if name in pad), None)
+            if found is not None:
+                out.pad.add(found)
+    return out
+
+
+def papers_on(request: Request, slug: str) -> OnList | None:
+    """The papers of the list `on` names, or None for the whole library.
+    Refused: 404 for no such list, 410 for a deleted one."""
+    if slug in ("", "library"):
+        return None
+    try:
+        record = boards.find_board(get_store(request), slug)
+    except boards.BoardError as refusal:
+        raise Refused(refusal.status, str(refusal), **refusal.extra) from None
+    pad = scratch_catalogue(request) if is_scratch(record) else None
+    return _on_list(record, _by_name(get_catalogue(request)), _by_name(pad) if pad is not None else {})
+
+
+def _search(request: Request, text: str, mode: str, on: OnList | None) -> SearchResult:
+    """The library, or one list's papers, searched. A scratch list's come from
+    two catalogues: near matches from one are dropped when the other has
+    exact ones, as they would be in one."""
+    result = get_catalogue(request).search(text, mode=mode, within=on.mine if on is not None else None)
+    pad = scratch_catalogue(request) if on is not None and on.pad else None
+    if on is None or pad is None:
+        return result
+    other = pad.search(text, mode=mode, within=on.pad)
+    if not other.rows or (result.rows and other.fuzzy and not result.fuzzy):
+        return result
+    if not result.rows or (result.fuzzy and not other.fuzzy):
+        return other
+    return SearchResult(rows=result.rows + other.rows, fuzzy=result.fuzzy, scores={**other.scores, **result.scores})
+
+
+def _marked(paper: Paper, on: OnList | None) -> dict[str, Any]:
+    return {**public(paper), **({"scratch": True} if on is not None and paper.key in on.pad else {})}
+
+
+On = Annotated[str, QUERY, Meta(description=(
+    "A list's slug: only the papers on it (not its staging shelf). A scratch list's papers are found too, marked "
+    "scratch, though they are not in your library. Empty: the whole library."
+))]
 Limit = Annotated[int, QUERY, Meta(ge=1, le=PAGE_MAX, description="Papers to return. Default 50.", extra={"error": PAGE_LIMIT_MESSAGE})]
 Offset = Annotated[int, QUERY, Meta(ge=0, description="Papers to skip: the next value of the previous page.", extra={"error": PAGE_OFFSET_MESSAGE})]
 
@@ -106,6 +187,7 @@ class SearchPapers(RequestType):
         'Only papers with: "code" (code links found), "data" (dataset links or names), "no_text" (no PDF text), '
         '"no_openalex" (OpenAlex has no record, or the lookup failed). Several, comma-separated, must all hold.'
     ))] = ""
+    on: On = ""
     limit: Limit = PAGE_DEFAULT
     offset: Offset = 0
 
@@ -124,19 +206,20 @@ class SearchReply(Paged):
 
 @route(
     "GET /api/papers", summary="Search the library",
-    tag=TAG,
+    tag=TAG, errors=(404, 410),
     description=(
         "Search the papers in the Zotero library, a page at a time. mode \"text\" (default) is boolean full-text "
         "search over title, authors, abstract and the PDF's text: words are ANDed, OR between alternatives, -word or "
         "NOT word excludes, \"a phrase\" is literal. mode \"title\" finds a half-remembered title, typos and all, or a "
-        "pasted DOI."
+        "pasted DOI. on searches one list instead."
     ),
     mcp_note="Each paper's key is what list_ops' add takes.",
     mcp="search_library", read_only=True,
 )
 def list_papers(request: Request, body: SearchPapers) -> SearchReply:
     catalogue = get_catalogue(request)
-    result = catalogue.search(body.q[:500], mode=body.mode)
+    on = papers_on(request, body.on)
+    result = _search(request, body.q[:500], body.mode, on)
     rows = result.rows
     content = worlds.of(request).content
     for want in [w.strip() for w in body.has.split(",") if w.strip()]:
@@ -153,7 +236,7 @@ def list_papers(request: Request, body: SearchPapers) -> SearchReply:
     end = body.offset + len(page)
     found = content.badges([paper.key for paper in page])
     return SearchReply(
-        papers=[{**public(paper), "score": result.scores.get(paper.key), "content": found.get(paper.key)} for paper in page],
+        papers=[{**_marked(paper, on), "score": result.scores.get(paper.key), "content": found.get(paper.key)} for paper in page],
         next=end if end < total else None,
         total=total,
         fuzzy=result.fuzzy,
@@ -164,6 +247,7 @@ def list_papers(request: Request, body: SearchPapers) -> SearchReply:
 class RecentPapers(RequestType):
     days: Annotated[int, QUERY, Meta(ge=0, le=3650, description="How far back, in days. 0 (default): every paper, newest first.", extra={"error": "days must be 0-3650"})] = 0
     not_on: Annotated[str, QUERY, Meta(description="A list's slug: leave out the papers already on it.")] = ""
+    on: On = ""
     limit: Limit = PAGE_DEFAULT
     offset: Offset = 0
 
@@ -178,7 +262,7 @@ class PapersReply(Paged):
 
 @route(
     "GET /api/papers/recent", summary="Papers added lately",
-    tag=TAG, errors=(404,),
+    tag=TAG, errors=(404, 410),
     description=(
         "Papers in order of when they were added to Zotero, newest first (only the last days, if days is set), leaving "
         "out those already on the list not_on names: \"what did I save lately that isn't on this list yet?\". Page "
@@ -187,8 +271,6 @@ class PapersReply(Paged):
     mcp="recent_papers", read_only=True,
 )
 def recent_papers(request: Request, body: RecentPapers) -> PapersReply:
-    from app.boards import store as boards
-
     have: set[str] = set()
     if body.not_on:
         record = boards.get_board(get_store(request), body.not_on)
@@ -196,15 +278,52 @@ def recent_papers(request: Request, body: RecentPapers) -> PapersReply:
             raise Refused(404, "no such list")
         have = {row["key"] for row in (record["doc"].get("items") or [])}
     since = (datetime.now(timezone.utc) - timedelta(days=body.days)).strftime("%Y-%m-%d %H:%M:%S") if body.days else ""
-    rows = [p for p in get_catalogue(request).all() if (p.record.get("date_added") or "") >= since and p.key not in have]
+    on = papers_on(request, body.on)
+    papers = _search(request, "", "text", on).rows
+    rows = [p for p in papers if (p.record.get("date_added") or "") >= since and p.key not in have]
     rows.sort(key=lambda p: p.record.get("date_added") or "", reverse=True)
     page = rows[body.offset : body.offset + body.limit]
     end = body.offset + len(page)
     found = worlds.of(request).content.badges([p.key for p in page])
     return PapersReply(
-        papers=[{**public(p), "content": found.get(p.key)} for p in page],
+        papers=[{**_marked(p, on), "content": found.get(p.key)} for p in page],
         next=end if end < len(rows) else None, total=len(rows), on_list=len(have),
     )
+
+
+class SearchLists(RequestType):
+    pass
+
+
+class SearchListsReply(Reply):
+    lists: Annotated[list[dict[str, Any]], Meta(description=(
+        'Each list as {slug, name, kind, count}: kind is "list" or "scratch", count the papers a search of it covers. '
+        "The main list first, the scratch lists last."
+    ))]
+
+
+@route(
+    "GET /api/papers/lists", summary="The lists a search can cover",
+    tag=TAG,
+    description=(
+        "Every list GET /api/papers and GET /api/papers/recent take as on, with how many of its papers you can find "
+        "and cite there. The citation add-ins fill their \"Search in\" menu from it."
+    ),
+    mcp_http="For the add-ins' menu; list_lists has the lists.",
+)
+def search_lists(request: Request, body: SearchLists) -> SearchListsReply:
+    pad = scratch_catalogue(request)
+    mine_by, pad_by = _by_name(get_catalogue(request)), _by_name(pad) if pad is not None else {}
+    out = []
+    store = get_store(request)
+    for row in boards.list_boards(store):
+        record = boards.get_board(store, row["slug"])
+        if record is None:
+            continue
+        on = _on_list(record, mine_by, pad_by)
+        out.append({"slug": row["slug"], "name": row["name"], "kind": row["kind"], "count": len(on.mine) + len(on.pad)})
+    out.sort(key=lambda row: row["kind"] == "scratch")
+    return SearchListsReply(lists=out)
 
 
 @route(
@@ -228,11 +347,15 @@ class PaperReply(Reply):
 @route(
     "GET /api/paper", summary="One paper",
     tag=TAG, errors=(404,),
-    description="One paper in full: everything the library knows of it.",
+    description="One paper in full: everything the library knows of it. A paper only on a scratch list is found too.",
     mcp="get_paper", read_only=True,
 )
 def get_paper(request: Request, body: PaperKey) -> PaperReply:
     paper, _ = find_paper(request, body.key)
+    if paper is None:
+        # A paper cited from a scratch list, when its citation is edited.
+        pad = scratch_catalogue(request)
+        paper = pad.find(body.key) if pad is not None else None
     if paper is None:
         raise Refused(404, "no such paper in the library")
     return PaperReply(paper=public(paper, full=True))

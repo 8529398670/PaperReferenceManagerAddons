@@ -22,7 +22,7 @@ import urllib.request
 
 import uno
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 STYLE_PROPERTY = "prma.style"
 CITE_TAG = "PRMA:CITE:"
 BIB_TAG = "PRMA:BIB"
@@ -99,6 +99,7 @@ def _read_settings(path):
         "server": str(data.get("server") or ""),
         "key": str(data.get("key") or ""),
         "style": str(data.get("style") or ""),
+        "list": str(data.get("list") or ""),
     }
 
 
@@ -108,7 +109,7 @@ def load_settings(ctx):
             return _read_settings(path)
         except (OSError, ValueError, AttributeError):
             continue
-    return {"server": "", "key": "", "style": ""}
+    return {"server": "", "key": "", "style": "", "list": ""}
 
 
 def _write_settings(data):
@@ -122,6 +123,13 @@ def _write_settings(data):
     except OSError:
         pass
     return data
+
+
+def save_search_list(ctx, slug):
+    """The list the picker searches, "" for the whole library."""
+    data = load_settings(ctx)
+    data["list"] = str(slug or "")
+    return _write_settings(data)
 
 
 def save_default_style(ctx, style):
@@ -196,12 +204,23 @@ def styles(ctx):
     return [(s["id"], s["title"]) for s in reply.get("styles", []) if s.get("ok")], reply.get("default", "")
 
 
-def recent_papers(ctx):
-    return api(ctx, "/api/papers/recent?limit=30").get("papers", [])
+def search_lists(ctx):
+    """[(slug, name, kind, count)]: the lists a search can cover, scratch lists
+    last. An older PRMA answers 404 (PrmaError)."""
+    return [(str(r["slug"]), str(r["name"]), str(r.get("kind") or "list"), int(r.get("count") or 0)) for r in api(ctx, "/api/papers/lists").get("lists", [])]
 
 
-def search_papers(ctx, query):
-    q = urllib.parse.quote(query[:300])
+def _on(slug):
+    return "&on=" + urllib.parse.quote(slug, safe="") if slug else ""
+
+
+def recent_papers(ctx, on=""):
+    return api(ctx, "/api/papers/recent?limit=30" + _on(on)).get("papers", [])
+
+
+def search_papers(ctx, query, on=""):
+    """The library's papers matching query, or only the list's `on` names."""
+    q = urllib.parse.quote(query[:300]) + _on(on)
     papers = api(ctx, "/api/papers?limit=25&q=" + q).get("papers", [])
     if not papers:
         # A half-remembered title, typos and all, or a DOI.

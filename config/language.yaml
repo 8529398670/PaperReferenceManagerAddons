@@ -3091,6 +3091,11 @@ gdocs:
     recent: Recently added
     results: Results
     no_results: No papers match.
+    search_in: Search in
+    whole_library: Whole library
+    lists: Lists
+    scratch_lists: Scratch lists
+    no_results_list: No papers match on this list.
     loading: Loading…
     selected: Citing
     insert: Insert
@@ -3239,6 +3244,11 @@ word:
     recent: Recently added
     results: Results
     no_results: No papers match.
+    search_in: Search in
+    whole_library: Whole library
+    lists: Lists
+    scratch_lists: Scratch lists
+    no_results_list: No papers match on this list.
     loading: Loading…
     selected: Citing
     insert: Insert

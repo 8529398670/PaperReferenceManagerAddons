@@ -12,6 +12,10 @@
       <select id="style"></select>
     </div>
     <div id="no-key" class="note warn small" data-t="picker.no_key" hidden></div>
+    <div id="lists-box" class="bar" hidden>
+      <label for="lists" class="small muted" data-t="picker.search_in"></label>
+      <select id="lists" class="grow"></select>
+    </div>
     <input id="search" type="search" autocomplete="off" spellcheck="false" data-t-placeholder="picker.search_placeholder" />
     <div id="chosen-box" class="chips" hidden>
       <span class="small muted" data-t="picker.selected"></span>
@@ -29,8 +33,8 @@
   <?!= include_( "Client" ) ?>
   <script>
   // The Add/Edit reference dialog. Empty search: the papers added to the
-  // library most recently. Typing searches the library. Clicking a paper
-  // adds it to the citation; Enter (or Insert) places it and renders the
+  // library most recently. Typing searches the library. "Search in" narrows
+  // both to one list, remembered for next time. Clicking a paper adds it to the citation; Enter (or Insert) places it and renders the
   // document. When the document has no style yet, the style is picked here.
   "use strict";
 
@@ -41,6 +45,7 @@
     editing: false,
     busy: false,
     placed: false,
+    list: "",            // the slug searched, "" for the whole library
     timer: 0,
     asked: 0,
 
@@ -84,7 +89,7 @@
       const list = document.getElementById( "papers" );
       list.replaceChildren();
       if ( !papers.length ) {
-        list.appendChild( Prma.el( "li" , "small muted" , Prma.t( "picker.no_results" ) ) );
+        list.appendChild( Prma.el( "li" , "small muted" , Prma.t( Picker.list ? "picker.no_results_list" : "picker.no_results" ) ) );
         return;
       }
       papers.forEach( function ( paper ) {
@@ -120,18 +125,45 @@
       } );
     },
 
+    // Fills "Search in" with the library and the lists. It stays hidden, and the
+    // whole library is searched, when PRMA has no lists or is too old to search
+    // one (404). A saved list that is gone falls back to the library.
+    async loadLists() {
+      let lists = [];
+      try {
+        lists = ( await Prma.api( "/api/papers/lists" ) ).lists || [];
+      } catch ( error ) {
+        // load() shows the error, if it is one.
+      }
+      const select = document.getElementById( "lists" );
+      select.replaceChildren( new Option( Prma.t( "picker.whole_library" ) , "" ) );
+      [ "list" , "scratch" ].forEach( function ( kind ) {
+        const some = lists.filter( function ( list ) { return ( list.kind === "scratch" ) === ( kind === "scratch" ); } );
+        if ( !some.length ) return;
+        const group = document.createElement( "optgroup" );
+        group.label = Prma.t( kind === "scratch" ? "picker.scratch_lists" : "picker.lists" );
+        some.forEach( function ( list ) { group.appendChild( new Option( list.name + " (" + list.count + ")" , list.slug ) ); } );
+        select.appendChild( group );
+      } );
+      const known = lists.some( function ( list ) { return list.slug === Picker.list; } );
+      if ( !known ) Picker.list = "";
+      select.value = Picker.list;
+      document.getElementById( "lists-box" ).hidden = !lists.length;
+    },
+
     async load( query ) {
       const ticket = ++Picker.asked;
       document.getElementById( "list-label" ).textContent = Prma.t( "picker.loading" );
+      const on = Picker.list ? "&on=" + encodeURIComponent( Picker.list ) : "";
       try {
         let papers;
         if ( !query ) {
-          papers = ( await Prma.api( "/api/papers/recent?limit=30" ) ).papers;
+          papers = ( await Prma.api( "/api/papers/recent?limit=30" + on ) ).papers;
         } else {
           const q = encodeURIComponent( query.slice( 0 , 300 ) );
-          papers = ( await Prma.api( "/api/papers?limit=25&q=" + q ) ).papers;
+          papers = ( await Prma.api( "/api/papers?limit=25&q=" + q + on ) ).papers;
           // A half-remembered title, typos and all, or a DOI.
-          if ( !papers.length ) papers = ( await Prma.api( "/api/papers?limit=25&mode=title&q=" + q ) ).papers;
+          if ( !papers.length ) papers = ( await Prma.api( "/api/papers?limit=25&mode=title&q=" + q + on ) ).papers;
         }
         if ( ticket !== Picker.asked ) return;
         Picker.drawPapers( papers || [] , Prma.t( query ? "picker.results" : "picker.recent" ) );
@@ -190,9 +222,16 @@
       document.getElementById( "style-step" ).hidden = !Picker.needStyle;
       document.getElementById( "no-key" ).hidden = Boolean( BOOT.connected );
       const search = document.getElementById( "search" );
+      Picker.list = BOOT.searchList || "";
+      // Searches wait for the lists only when one of them is to be searched.
+      const listed = BOOT.connected ? Picker.loadLists() : Promise.resolve();
+      const ready = Picker.list ? listed : Promise.resolve();
       search.addEventListener( "input" , function () {
         window.clearTimeout( Picker.timer );
-        Picker.timer = window.setTimeout( function () { Picker.load( search.value.trim() ); } , 300 );
+        Picker.timer = window.setTimeout( async function () {
+          await ready;
+          Picker.load( search.value.trim() );
+        } , 300 );
       } );
       document.addEventListener( "keydown" , function ( event ) {
         if ( event.key === "Enter" && !event.isComposing ) {
@@ -203,6 +242,14 @@
         }
       } );
       document.getElementById( "style" ).addEventListener( "change" , Picker.drawChosen );
+      document.getElementById( "lists" ).addEventListener( "change" , function ( event ) {
+        Picker.list = event.target.value;
+        // Remembered with the person's Google account; a failure only means it is not.
+        Prma.call( "saveSearchList" , Picker.list ).catch( function () {} );
+        window.clearTimeout( Picker.timer );
+        Picker.load( search.value.trim() );
+        search.focus();
+      } );
       document.getElementById( "insert" ).addEventListener( "click" , Picker.submit );
       document.getElementById( "cancel" ).addEventListener( "click" , function () { google.script.host.close(); } );
       Picker.drawChosen();
@@ -210,7 +257,7 @@
       if ( Picker.needStyle ) Picker.loadStyles();
       if ( !BOOT.connected ) return;
       if ( Picker.editing ) Picker.loadChosen();
-      Picker.load( "" );
+      ready.then( function () { if ( !search.value.trim() ) Picker.load( "" ); } );
     },
   };
 

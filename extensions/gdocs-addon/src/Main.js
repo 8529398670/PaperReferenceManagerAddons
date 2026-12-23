@@ -83,6 +83,7 @@ function menuAddCitation() {
       place: current && current.place || null ,
       needStyle: !docStyle_() ,
       connected: connected_() ,
+      searchList: searchList_() ,
     } );
     const page = template.evaluate().setWidth( 640 ).setHeight( 560 );
     ui_().showModalDialog( page , t_( editing ? "picker.title_edit" : "picker.title" ) );

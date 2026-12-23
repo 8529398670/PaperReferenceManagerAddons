@@ -13177,7 +13177,7 @@
     },
     "/api/cite/document": {
       "post": {
-        "description": "A document's citations rendered together, as a word processor needs them: numeric styles number papers by first appearance and reuse the number, several papers cited at one place make one citation, papers that would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. Papers come from your library (the same one GET /api/papers searches). The Word add-in (/word/) and the Google Docs add-on call this.",
+        "description": "A document's citations rendered together, as a word processor needs them: numeric styles number papers by first appearance and reuse the number, several papers cited at one place make one citation, papers that would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. Papers come from your library (the same one GET /api/papers searches), or from a scratch list. The Word add-in (/word/) and the Google Docs add-on call this.",
         "operationId": "post_api_cite_document",
         "requestBody": {
           "content": {
@@ -13242,7 +13242,7 @@
                       "type": "boolean"
                     },
                     "missing": {
-                      "description": "Keys that could not be cited: not in your library, or no author and no editor.",
+                      "description": "Keys that could not be cited: not in your library or on a scratch list, or no author and no editor.",
                       "items": {
                         "type": "string"
                       },
@@ -24367,7 +24367,7 @@
     },
     "/api/paper": {
       "get": {
-        "description": "One paper in full: everything the library knows of it.",
+        "description": "One paper in full: everything the library knows of it. A paper only on a scratch list is found too.",
         "operationId": "get_api_paper",
         "parameters": [
           {
@@ -24644,7 +24644,7 @@
     },
     "/api/papers": {
       "get": {
-        "description": "Search the papers in the Zotero library, a page at a time. mode \"text\" (default) is boolean full-text search over title, authors, abstract and the PDF's text: words are ANDed, OR between alternatives, -word or NOT word excludes, \"a phrase\" is literal. mode \"title\" finds a half-remembered title, typos and all, or a pasted DOI.",
+        "description": "Search the papers in the Zotero library, a page at a time. mode \"text\" (default) is boolean full-text search over title, authors, abstract and the PDF's text: words are ANDed, OR between alternatives, -word or NOT word excludes, \"a phrase\" is literal. mode \"title\" finds a half-remembered title, typos and all, or a pasted DOI. on searches one list instead.",
         "operationId": "get_api_papers",
         "parameters": [
           {
@@ -24702,6 +24702,14 @@
             "description": "Only papers with: \"code\" (code links found), \"data\" (dataset links or names), \"no_text\" (no PDF text), \"no_openalex\" (OpenAlex has no record, or the lookup failed). Several, comma-separated, must all hold.",
             "in": "query",
             "name": "has",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A list's slug: only the papers on it (not its staging shelf). A scratch list's papers are found too, marked scratch, though they are not in your library. Empty: the whole library.",
+            "in": "query",
+            "name": "on",
             "schema": {
               "type": "string"
             }
@@ -24804,6 +24812,12 @@
           },
           "401": {
             "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "410": {
+            "$ref": "#/components/responses/E410"
           },
           "429": {
             "$ref": "#/components/responses/E429"
@@ -24913,6 +24927,58 @@
         ]
       }
     },
+    "/api/papers/lists": {
+      "get": {
+        "description": "Every list GET /api/papers and GET /api/papers/recent take as on, with how many of its papers you can find and cite there. The citation add-ins fill their \"Search in\" menu from it.",
+        "operationId": "get_api_papers_lists",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "lists": {
+                      "description": "Each list as {slug, name, kind, count}: kind is \"list\" or \"scratch\", count the papers a search of it covers. The main list first, the scratch lists last.",
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "lists"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "The lists a search can cover",
+        "tags": [
+          "Library"
+        ],
+        "x-mcp-http": "For the add-ins' menu; list_lists has the lists."
+      }
+    },
     "/api/papers/recent": {
       "get": {
         "description": "Papers in order of when they were added to Zotero, newest first (only the last days, if days is set), leaving out those already on the list not_on names: \"what did I save lately that isn't on this list yet?\". Page through with offset and next. Read from the live catalogue, so a paper saved seconds ago is there.",
@@ -24932,6 +24998,14 @@
             "description": "A list's slug: leave out the papers already on it.",
             "in": "query",
             "name": "not_on",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A list's slug: only the papers on it (not its staging shelf). A scratch list's papers are found too, marked scratch, though they are not in your library. Empty: the whole library.",
+            "in": "query",
+            "name": "on",
             "schema": {
               "type": "string"
             }
@@ -25004,6 +25078,9 @@
           },
           "404": {
             "$ref": "#/components/responses/E404"
+          },
+          "410": {
+            "$ref": "#/components/responses/E410"
           },
           "429": {
             "$ref": "#/components/responses/E429"

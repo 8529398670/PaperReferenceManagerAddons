@@ -1068,7 +1068,7 @@ Citations written into a document as plain text -- pasted from elsewhere, or man
 
 ## cite_document
 
-A document's citations rendered together, as a word processor needs them: numeric styles number papers by first appearance and reuse the number, several papers cited at one place make one citation, papers that would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. Papers come from your library (the same one GET /api/papers searches). The Word add-in (/word/) and the Google Docs add-on call this.
+A document's citations rendered together, as a word processor needs them: numeric styles number papers by first appearance and reuse the number, several papers cited at one place make one citation, papers that would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. Papers come from your library (the same one GET /api/papers searches), or from a scratch list. The Word add-in (/word/) and the Google Docs add-on call this.
 
 |  |  |
 |---|---|
@@ -1384,7 +1384,7 @@ Whether the list is mirrored to a Google Sheet, how, and how the last push and r
 
 ## get_paper
 
-One paper in full: everything the library knows of it.
+One paper in full: everything the library knows of it. A paper only on a scratch list is found too.
 
 |  |  |
 |---|---|
@@ -1979,6 +1979,7 @@ Papers in order of when they were added to Zotero, newest first (only the last d
 | `limit` | integer | no | 1 to 1000; default `50` | Papers to return. Default 50. |
 | `not_on` | string | no |  | A list's slug: leave out the papers already on it. |
 | `offset` | integer | no | at least 0 | Papers to skip: the next value of the previous page. |
+| `on` | string | no |  | A list's slug: only the papers on it (not its staging shelf). A scratch list's papers are found too, marked scratch, though they are not in your library. Empty: the whole library. |
 
 ## rename_account
 
@@ -2234,7 +2235,7 @@ What an agent needs to write a setup: how patterns, macros and templates work, t
 
 ## search_library
 
-Search the papers in the Zotero library, a page at a time. mode "text" (default) is boolean full-text search over title, authors, abstract and the PDF's text: words are ANDed, OR between alternatives, -word or NOT word excludes, "a phrase" is literal. mode "title" finds a half-remembered title, typos and all, or a pasted DOI. Each paper's key is what list_ops' add takes.
+Search the papers in the Zotero library, a page at a time. mode "text" (default) is boolean full-text search over title, authors, abstract and the PDF's text: words are ANDed, OR between alternatives, -word or NOT word excludes, "a phrase" is literal. mode "title" finds a half-remembered title, typos and all, or a pasted DOI. on searches one list instead. Each paper's key is what list_ops' add takes.
 
 |  |  |
 |---|---|
@@ -2251,6 +2252,7 @@ Search the papers in the Zotero library, a page at a time. mode "text" (default)
 | `limit` | integer | no | 1 to 1000; default `50` | Papers to return. Default 50. |
 | `mode` | string | no | one of `text`, `title`; default `text` | "text" (default): boolean full-text search. "title": a half-remembered title, typos and all, or a DOI. |
 | `offset` | integer | no | at least 0 | Papers to skip: the next value of the previous page. |
+| `on` | string | no |  | A list's slug: only the papers on it (not its staging shelf). A scratch list's papers are found too, marked scratch, though they are not in your library. Empty: the whole library. |
 | `q` | string | no |  | The search. Empty lists every paper. Read up to 500 characters. |
 | `sort` | string | no | one of `relevance`, `added`, `year`, `title`, `journal`, `authors`; default `relevance` | Default relevance. authors orders by the first author. |
 
@@ -2687,6 +2689,7 @@ Routes an API key may call that have no tool, and why.
 | [`GET /api/owner/instances`](api.md#get-apiownerinstances) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`GET /api/paper/pdf`](api.md#get-apipaperpdf) | The file itself, for a browser to show. |
 | [`GET /api/paper/text`](api.md#get-apipapertext) | Plain text, for a browser to show (HTML with format=html). |
+| [`GET /api/papers/lists`](api.md#get-apipaperslists) | For the add-ins' menu; list_lists has the lists. |
 | [`GET /api/review/setups/{setup}/export`](api.md#get-apireviewsetupssetupexport) | A file to download; get_screener_setup gives the same rules as JSON. |
 | [`GET /api/searches/{search}/export`](api.md#get-apisearchessearchexport) | A file to download. |
 | [`GET /api/summaries/rollup.xlsx`](api.md#get-apisummariesrollupxlsx) | A file to download. |

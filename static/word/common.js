@@ -44,6 +44,7 @@ const Prma = {
   KEY_STORE: "prma.word.apiKey",
   SERVER_STORE: "prma.word.server",
   STYLE_STORE: "prma.word.defaultStyle",
+  LIST_STORE: "prma.word.searchList",
   SETUP_STORE: "prma.word.setup",
   SETUP_PARAM: "prma_setup",
   SERVER_PATTERN: /^https:\/\/[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$/,
@@ -129,6 +130,24 @@ const Prma = {
     const style = String( value || "" ).trim();
     if ( style ) window.localStorage.setItem( this.STYLE_STORE , style );
     else window.localStorage.removeItem( this.STYLE_STORE );
+  },
+
+  // The list the picker searches (its slug), or "" for the whole library.
+  searchList() {
+    try {
+      return window.localStorage.getItem( this.LIST_STORE ) || "";
+    } catch ( error ) {
+      return "";
+    }
+  },
+
+  setSearchList( slug ) {
+    try {
+      if ( slug ) window.localStorage.setItem( this.LIST_STORE , slug );
+      else window.localStorage.removeItem( this.LIST_STORE );
+    } catch ( error ) {
+      // Not remembered; this search still uses it.
+    }
   },
 
   // The address typed in Style & Settings, or "" for the PRMA serving these pages.

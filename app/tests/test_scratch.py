@@ -138,6 +138,49 @@ class ScratchTest(ScratchCase):
 
         self.assertFalse(os.path.exists(pdf))
 
+    def search(self, query: str) -> list[dict]:
+        code, body = self.call("GET", f"/api/papers{query}", key=self.mine)
+        self.assertEqual(code, 200, body)
+        return body["papers"]
+
+    def cite(self, *names: str) -> dict:
+        return self.post("/api/cite/document", {"style": "apa", "clusters": [[name] for name in names]})
+
+    def test_searched_and_cited_from_its_list(self) -> None:
+        self.send(DOI_A, DOI_B)
+        self.assertEqual(self.search("?q=scratch"), [])
+        on = f"on={self.slug}"
+        self.assertEqual(sorted(p["key"] for p in self.search(f"/recent?{on}")), [DOI_A, DOI_B])
+        self.assertEqual(sorted(p["key"] for p in self.search(f"?q=about+scratch&{on}")), [DOI_A, DOI_B])
+        self.assertEqual(self.search(f"?mode=title&q={DOI_A}&{on}")[0]["key"], DOI_A)
+        with mock.patch.object(self.scratch.catalogue.index, "body_match", lambda phrase: [self.scratch.catalogue.get(DOI_A).doc_id]):
+            self.assertEqual([p["key"] for p in self.search(f"?q=onlyinthetext&{on}")], [DOI_A])
+        paper = next(p for p in self.search(f"/recent?{on}") if p["key"] == DOI_A)
+        self.assertTrue(paper["scratch"])
+        lists = self.call("GET", "/api/papers/lists", key=self.mine)[1]["lists"]
+        self.assertEqual(next(row for row in lists if row["slug"] == self.slug)["count"], 2)
+        code, one = self.call("GET", f"/api/paper?key={paper['zkey']}", key=self.mine)
+        self.assertEqual((code, one["paper"]["key"]), (200, DOI_A))
+        # By Zotero key and by DOI: one paper, one entry.
+        out = self.cite(paper["zkey"], DOI_A)
+        self.assertEqual((out["missing"], len(out["bibliography"])), ([], 1), out)
+        text = out["clusters"][0]["text"]
+        self.assertTrue(text)
+        # Imported: the same citation, now from the library, and found once.
+        self.post(f"/api/lists/{self.slug}/scratch/promote", {"keys": [DOI_A]})
+        self.assertEqual(self.cite(paper["zkey"])["clusters"][0]["text"], text)
+        found = self.search(f"/recent?{on}")
+        self.assertEqual(sorted(p["key"] for p in found), [DOI_A, DOI_B])
+        self.assertNotIn("scratch", next(p for p in found if p["key"] == DOI_A))
+
+    def test_cited_then_discarded_is_missing(self) -> None:
+        self.send(DOI_A)
+        zkey = self.search(f"/recent?on={self.slug}")[0]["zkey"]
+        self.assertEqual(self.cite(zkey)["missing"], [])
+        self.post(f"/api/lists/{self.slug}/ops", {"ops": [{"op": "remove", "rows": [DOI_A]}]})
+        self.scratch.sweep()
+        self.assertEqual(self.cite(zkey)["missing"], [zkey])
+
     def test_a_second_scratch_list_keeps_it(self) -> None:
         self.send(DOI_A)
         other = self.post("/api/lists", {"name": "Pad two", "kind": "scratch"})["list"]["slug"]

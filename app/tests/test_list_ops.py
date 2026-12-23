@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.boards import store as boards
+from app.core import db
 from app.tests.test_lists_routes import MINDALIGN, WOOLRICH, LibraryCase
 
 NODOI_TITLE = "A paper with no DOI about Ørsted and naïve café models"
@@ -18,6 +19,7 @@ NODOI_TITLE = "A paper with no DOI about Ørsted and naïve café models"
 class ListOpsTest(LibraryCase):
     def setUp(self) -> None:
         super().setUp()
+        self.read_server()
         boards.create_board(self.store, "Ops", "test")
         self.ops([
             {"op": "add", "paper": WOOLRICH},
@@ -299,6 +301,52 @@ class ListOpsTest(LibraryCase):
         self.assertGreaterEqual(body["total"], 2)
         self.assertEqual(self.call("GET", "/api/papers/recent?days=-1", key=self.user_key)[0], 400)
         self.assertEqual(self.call("GET", "/api/papers/recent?not_on=nope", key=self.user_key)[0], 404)
+
+    # -- searching one list (the add-ins' "Search in") -------------------------------
+
+    def found(self, query: str) -> list[str]:
+        status, body = self.call("GET", f"/api/papers{query}", key=self.user_key)
+        self.assertEqual(status, 200, body)
+        return [p["key"] for p in body["papers"]]
+
+    def test_search_on_a_list(self) -> None:
+        self.zotero.add("Decoding quokkas from the sky", doi="10.5555/quokka")
+        self.zotero.add("Decoding wombats underground", doi="10.5555/wombat")
+        self.world.library.catalogue.sync(force=True)
+        self.ops([{"op": "add", "paper": "10.5555/quokka"}])
+        self.assertEqual(sorted(self.found("?q=decoding&on=library")), sorted(self.found("?q=decoding")))
+        self.assertIn("10.5555/wombat", self.found("?q=decoding"))
+        self.assertIn("10.5555/quokka", self.found("?q=decoding&on=ops"))
+        self.assertNotIn("10.5555/wombat", self.found("?q=decoding&on=ops"))
+        self.assertEqual(self.found("?q=wombats+underground&on=ops"), [])
+        # Half-remembered titles and DOIs, among the list's papers only.
+        self.assertEqual(self.found("?mode=title&q=decodng+quokas+sky&on=ops")[:1], ["10.5555/quokka"])
+        self.assertEqual(self.found("?mode=title&q=10.5555/quokka&on=ops")[:1], ["10.5555/quokka"])
+        self.assertNotIn("10.5555/wombat", self.found("?mode=title&q=10.5555/wombat&on=ops"))
+        self.assertEqual(sorted(self.found("/recent?on=ops")), sorted(self.order()))
+        # A rename is followed; no list, or a deleted one, is refused.
+        self.assertEqual(self.call("POST", "/api/lists/ops/rename", key=self.user_key, body={"name": "Moved"})[0], 200)
+        self.assertEqual(self.found("?q=quokkas&on=ops"), ["10.5555/quokka"])
+        for path in ("/api/papers", "/api/papers/recent"):
+            self.assertEqual(self.call("GET", f"{path}?on=nope", key=self.user_key)[0], 404)
+        self.assertEqual(self.call("POST", "/api/lists/moved/delete", key=self.user_key, body={})[0], 200)
+        for path in ("/api/papers", "/api/papers/recent"):
+            self.assertEqual(self.call("GET", f"{path}?on=moved", key=self.user_key)[0], 410)
+
+    def test_lists_to_search(self) -> None:
+        boards.create_board(self.store, "Pad", "test", kind="scratch")
+        boards.create_board(self.store, "Later", "test")
+        record = boards.get_board(self.store, "ops")
+        # A row whose paper the library does not have is not counted, nor found.
+        record["doc"]["items"].append({**record["doc"]["items"][0], "key": "10.5555/elsewhere", "doi": "10.5555/elsewhere"})
+        self.store.put(db.BUCKET_BOARDS, "ops", record)
+        status, body = self.call("GET", "/api/papers/lists", key=self.user_key)
+        self.assertEqual(status, 200, body)
+        rows = {row["slug"]: row for row in body["lists"]}
+        self.assertEqual(rows["ops"], {"slug": "ops", "name": "Ops", "kind": "list", "count": 3})
+        self.assertEqual(body["lists"][-1], {"slug": "pad", "name": "Pad", "kind": "scratch", "count": 0})
+        self.assertNotIn("10.5555/elsewhere", self.found("/recent?on=ops"))
+        self.assertEqual(self.call("GET", "/api/papers/lists")[0], 401)
 
     def test_an_old_page_gets_no_stream(self) -> None:
         # Without ?v=2 (a tab still running older code): 204, which a browser

@@ -8,6 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from app.boards import legacy, store as boards
+from app.models import user_library
 from app.tests.route_support import RoutesTestCase
 from app.tests.zotero_fixture import sample
 
@@ -37,8 +38,18 @@ class LibraryCase(RoutesTestCase):
         self.world.library = library
         self.world.boards = BoardService(self.store, library.catalogue)
 
+    def read_server(self) -> None:
+        """The test accounts read the server's library: with no choice made, a
+        person reads an empty one of their own."""
+        self.set_config(library=replace(self.holder.get().library, users_read_server=True))
+        for account in (self.owner, self.admin, self.user):
+            user_library.clear_source(self.store, account.id)
+
 
 class LibraryRoutesTest(LibraryCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.read_server()
 
     def test_signed_in_only(self) -> None:
         for path in ("/api/papers", "/api/paper?key=x", "/api/lists", "/api/version", "/api/lists/schema"):

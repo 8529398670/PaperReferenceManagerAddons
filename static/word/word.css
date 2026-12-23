@@ -8,6 +8,11 @@ body {
   font-size: 0.9rem;
 }
 
+/* Bootstrap's .d-flex would otherwise show a hidden row. */
+.picker [hidden] {
+  display: none !important;
+}
+
 .picker .paper {
   cursor: pointer;
 }

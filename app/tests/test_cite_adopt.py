@@ -144,6 +144,10 @@ class AdoptTest(unittest.TestCase):
 
 
 class CiteAdoptRouteTest(LibraryCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.read_server()
+
     def test_route(self) -> None:
         self.assertEqual(self.call("POST", "/api/cite/adopt", body={"paragraphs": []})[0], 401)
         status, recent = self.call("GET", "/api/papers/recent", key=self.user_key)

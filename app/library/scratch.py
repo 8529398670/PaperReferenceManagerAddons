@@ -3,12 +3,16 @@ every library until someone imports them into theirs.
 
 One store for the server, a library kept here (app/library/native.py) with
 the id "scratch", in <cache>/libraries/scratch/. Lists are shared, so their
-scratch papers are too. Nothing a person reads -- search, the Library list,
-/api/exists, citations, the add-ins -- looks at it: a request reads its
-user's library (app/library/registry.py), and this is nobody's. Only the
-content queue does (registry.Union, last, so a paper someone already has is
-worked out from their copy), so every stage runs and a paper imported later
-has its results waiting under the same key.
+scratch papers are too. What a person reads -- search, the Library list,
+/api/exists -- does not look at it: a request reads its user's library
+(app/library/registry.py), and this is nobody's. The exceptions name the
+paper or its list: a search of one scratch list (GET /api/papers?on=), GET
+/api/paper, and a document's citations, so the citation add-ins can cite a
+scratch paper (from the reader's own copy when they have one).
+
+The content queue reads it too (registry.Union, last, so a paper someone
+already has is worked out from their copy), so every stage runs and a paper
+imported later has its results waiting under the same key.
 
 A paper leaves the store when no scratch list holds it any more (sweep): its
 records and files go, and so do its worked-out results, unless a library

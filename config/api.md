@@ -5410,6 +5410,7 @@ The disk, and each instance's share
 | GET | [`/api/paper`](#get-apipaper) | One paper | browser session or API key, anyone signed in |
 | GET | [`/api/paper/pdf`](#get-apipaperpdf) | A paper's PDF | browser session or API key, anyone signed in |
 | GET | [`/api/papers`](#get-apipapers) | Search the library | browser session or API key, anyone signed in |
+| GET | [`/api/papers/lists`](#get-apipaperslists) | The lists a search can cover | browser session or API key, anyone signed in |
 | GET | [`/api/papers/recent`](#get-apipapersrecent) | Papers added lately | browser session or API key, anyone signed in |
 | GET | [`/api/version`](#get-apiversion) | The library's version token | browser session or API key, anyone signed in |
 
@@ -5830,7 +5831,7 @@ Out of the trash and back in the library, as they were.
 
 One paper
 
-One paper in full: everything the library knows of it.
+One paper in full: everything the library knows of it. A paper only on a scratch list is found too.
 
 |  |  |
 |---|---|
@@ -5876,13 +5877,13 @@ Text, as `application/pdf`.
 
 Search the library
 
-Search the papers in the Zotero library, a page at a time. mode "text" (default) is boolean full-text search over title, authors, abstract and the PDF's text: words are ANDed, OR between alternatives, -word or NOT word excludes, "a phrase" is literal. mode "title" finds a half-remembered title, typos and all, or a pasted DOI.
+Search the papers in the Zotero library, a page at a time. mode "text" (default) is boolean full-text search over title, authors, abstract and the PDF's text: words are ANDed, OR between alternatives, -word or NOT word excludes, "a phrase" is literal. mode "title" finds a half-remembered title, typos and all, or a pasted DOI. on searches one list instead.
 
 |  |  |
 |---|---|
 | Who may call | browser session or API key, anyone signed in |
 | MCP tool | [`search_library`](mcp.md#search_library) |
-| Errors | 400, 401, 429, 503 |
+| Errors | 400, 401, 404, 410, 429, 503 |
 
 **Parameters**
 
@@ -5893,6 +5894,7 @@ Search the papers in the Zotero library, a page at a time. mode "text" (default)
 | `sort` | query | string | no | one of `relevance`, `added`, `year`, `title`, `journal`, `authors`; default `relevance` | Default relevance. authors orders by the first author. |
 | `dir` | query | string | no | one of `asc`, `desc`; default `desc` | Default desc. |
 | `has` | query | string | no |  | Only papers with: "code" (code links found), "data" (dataset links or names), "no_text" (no PDF text), "no_openalex" (OpenAlex has no record, or the lookup failed). Several, comma-separated, must all hold. |
+| `on` | query | string | no |  | A list's slug: only the papers on it (not its staging shelf). A scratch list's papers are found too, marked scratch, though they are not in your library. Empty: the whole library. |
 | `limit` | query | integer | no | 1 to 1000; default `50` | Papers to return. Default 50. |
 | `offset` | query | integer | no | at least 0 | Papers to skip: the next value of the previous page. |
 
@@ -5912,6 +5914,24 @@ Search the papers in the Zotero library, a page at a time. mode "text" (default)
 | `status.with_text` | integer | yes |  |  |
 | `total` | integer | yes |  |  |
 
+### GET /api/papers/lists
+
+The lists a search can cover
+
+Every list GET /api/papers and GET /api/papers/recent take as on, with how many of its papers you can find and cite there. The citation add-ins fill their "Search in" menu from it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: For the add-ins' menu; list_lists has the lists. |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `lists` | array of object | yes |  | Each list as {slug, name, kind, count}: kind is "list" or "scratch", count the papers a search of it covers. The main list first, the scratch lists last. |
+
 ### GET /api/papers/recent
 
 Papers added lately
@@ -5922,7 +5942,7 @@ Papers in order of when they were added to Zotero, newest first (only the last d
 |---|---|
 | Who may call | browser session or API key, anyone signed in |
 | MCP tool | [`recent_papers`](mcp.md#recent_papers) |
-| Errors | 400, 401, 404, 429, 503 |
+| Errors | 400, 401, 404, 410, 429, 503 |
 
 **Parameters**
 
@@ -5930,6 +5950,7 @@ Papers in order of when they were added to Zotero, newest first (only the last d
 |---|---|---|---|---|---|
 | `days` | query | integer | no | 0 to 3650 | How far back, in days. 0 (default): every paper, newest first. |
 | `not_on` | query | string | no |  | A list's slug: leave out the papers already on it. |
+| `on` | query | string | no |  | A list's slug: only the papers on it (not its staging shelf). A scratch list's papers are found too, marked scratch, though they are not in your library. Empty: the whole library. |
 | `limit` | query | integer | no | 1 to 1000; default `50` | Papers to return. Default 50. |
 | `offset` | query | integer | no | at least 0 | Papers to skip: the next value of the previous page. |
 
@@ -6063,7 +6084,7 @@ Citations written into a document as plain text -- pasted from elsewhere, or man
 
 Cite a whole document
 
-A document's citations rendered together, as a word processor needs them: numeric styles number papers by first appearance and reuse the number, several papers cited at one place make one citation, papers that would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. Papers come from your library (the same one GET /api/papers searches). The Word add-in (/word/) and the Google Docs add-on call this.
+A document's citations rendered together, as a word processor needs them: numeric styles number papers by first appearance and reuse the number, several papers cited at one place make one citation, papers that would read alike get 2020a / 2020b, and the bibliography holds each cited paper once in the style's order. Papers come from your library (the same one GET /api/papers searches), or from a scratch list. The Word add-in (/word/) and the Google Docs add-on call this.
 
 |  |  |
 |---|---|
@@ -6087,7 +6108,7 @@ A document's citations rendered together, as a word processor needs them: numeri
 | `bibliography` | array of object | yes |  | Every cited paper once, in the style's order: {key, html, text}, plus runs when format is "runs". |
 | `clusters` | array of object | yes |  | One per cluster sent, in order: {html, text, missing}, plus runs when format is "runs". html keeps the style's italics and superscripts; missing lists the cluster's keys that could not be cited. |
 | `hanging` | boolean | yes |  | The style indents each bibliography entry's later lines (a hanging indent). |
-| `missing` | array of string | yes |  | Keys that could not be cited: not in your library, or no author and no editor. |
+| `missing` | array of string | yes |  | Keys that could not be cited: not in your library or on a scratch list, or no author and no editor. |
 | `note` | boolean | yes |  | A note style (e.g. Chicago full note): each citation belongs in a footnote. |
 | `style` | string | yes |  | The style used: the one asked for when usable, else the default. |
 

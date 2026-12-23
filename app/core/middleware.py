@@ -146,6 +146,7 @@ ADDIN_PATHS = frozenset({
     "/api/cite/adopt",
     "/api/cite/styles",
     "/api/papers",
+    "/api/papers/lists",
     "/api/papers/recent",
     "/api/paper",
     "/api/library/status",

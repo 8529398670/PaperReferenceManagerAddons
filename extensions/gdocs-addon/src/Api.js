@@ -17,6 +17,7 @@
 
 const SERVER_PROP = "prma.server";
 const KEY_PROP = "prma.apiKey";
+const LIST_PROP = "prma.searchList";
 const SERVER_PATTERN = /^https:\/\/[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$/;
 const API_KEY_PATTERN = /^[\x21-\x7e]{8,500}$/;
 
@@ -76,6 +77,20 @@ function forgetConnection() {
   const props = PropertiesService.getUserProperties();
   props.deleteProperty( KEY_PROP );
   props.deleteProperty( SERVER_PROP );
+  props.deleteProperty( LIST_PROP );
+  return true;
+}
+
+// The list the picker searches (its slug), or "" for the whole library.
+function searchList_() {
+  return PropertiesService.getUserProperties().getProperty( LIST_PROP ) || "";
+}
+
+function saveSearchList( slug ) {
+  const props = PropertiesService.getUserProperties();
+  const list = String( slug || "" ).slice( 0 , 200 );
+  if ( list ) props.setProperty( LIST_PROP , list );
+  else props.deleteProperty( LIST_PROP );
   return true;
 }
 

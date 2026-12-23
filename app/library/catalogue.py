@@ -411,11 +411,12 @@ class Catalogue:
 
     # -- searching ---------------------------------------------------------------
 
-    def search(self, text: str, mode: str = "text") -> SearchResult:
+    def search(self, text: str, mode: str = "text", within: set[str] | None = None) -> SearchResult:
         """Every paper matching text, best first. mode "title" is the
         half-remembered-title lookup the boards use; "text" is the boolean
-        full-text search."""
-        papers = list(self._papers.values())
+        full-text search. within: only these papers' keys, narrowed before
+        matching, so near titles are the nearest among them."""
+        papers = [p for p in self._papers.values() if within is None or p.key in within]
         folded = q.fold(text)
         if not folded:
             return SearchResult(rows=papers)
