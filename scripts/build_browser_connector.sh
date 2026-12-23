@@ -122,11 +122,11 @@ for dir in build/manifestv3 build/firefox; do
     printf '\n' >> "$target"
     cat "$theme" >> "$target"
   done
-  # The Google Docs toolbar button and shortcut for PRMA's Docs add-on: the
+  # The Google Docs, Slides and Sheets button and shortcut for PRMA's add-on: the
   # same file as extensions/userscripts/prma-docs.user.js, so no userscript manager is
   # needed. Its userscript header is only comments here.
   cp "$root/extensions/userscripts/prma-docs.user.js" "$dir/prma-docs.js"
-  jq '.content_scripts += [{ "matches": ["https://docs.google.com/document/*"], "js": ["prma-docs.js"], "run_at": "document_idle" }]' \
+  jq '.content_scripts += [{ "matches": ["https://docs.google.com/document/*", "https://docs.google.com/presentation/*", "https://docs.google.com/spreadsheets/*"], "js": ["prma-docs.js"], "run_at": "document_idle" }]' \
     "$dir/manifest.json" > "$dir/manifest.json.new"
   mv "$dir/manifest.json.new" "$dir/manifest.json"
   # The Sci-Hub / library-proxy DOI buttons and the saved/not-saved highlighting:

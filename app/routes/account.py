@@ -102,6 +102,7 @@ class Me( Reply , kw_only=True ):
     themes_builtins: Annotated[int, Meta(description="Which built-in themes that list has seen (see builtins on POST /api/account/themes).", extra_json_schema={"x-feature": "appearance"})]
     theme_id: Annotated[str, Meta(description="The theme you use. Empty: the first.", extra_json_schema={"x-feature": "appearance"})]
     tag_colors: Annotated[str, Meta(description="Where your tag colours come from: wsu or theme (see POST /api/account/tag-colors).")]
+    sidebar_folds: Annotated[list[str], Meta(description="The screens that fold the sidebar away when you scroll down them (see POST /api/account/sidebar-folds).")]
     library: Annotated[MyLibrary, Meta(description="Which library you read: your own ZoteroWebDAV server or the server's (see POST /api/account/library).")]
     proxy: Annotated[MyProxy, Meta(description="Your library proxy, for fetching papers on the Import screen (see POST /api/account/proxy).")]
     has_pin: Annotated[bool, Meta(extra_json_schema={"x-feature": "invite_links"})]
@@ -176,6 +177,7 @@ def me( request: Request ) -> Me:
         themes_builtins=themes_builtins,
         theme_id=actor.user.theme_id,
         tag_colors=actor.user.tag_colors,
+        sidebar_folds=actor.user.sidebar_folds,
         library=my_library(request, actor.user),
         proxy=my_proxy(request, actor.user),
         has_pin=pins.has_pin(actor.user),

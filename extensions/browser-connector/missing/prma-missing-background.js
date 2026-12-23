@@ -27,7 +27,6 @@
     }
     if ( msg.op === "save" ) {
       const state = { done: false , error: "" };
-      saves.clear();
       saves.set( tabId , state );
       Zotero.API.saveOnto( tabId , String( msg.scratch || "" ) );
       browser.tabs.get( tabId )
@@ -38,6 +37,12 @@
     if ( msg.op === "state" ) return saves.get( tabId ) || { done: true , error: "" };
     return {};
   }
+
+  // Several tabs save at once, so what is kept for one goes when it closes.
+  browser.tabs.onRemoved.addListener( ( tabId ) => {
+    saves.delete( tabId );
+    Zotero.initDeferred.promise.then( () => Zotero.API.saveOnto( tabId , "" ) );
+  } );
 
   function openPage ( list ) {
     return browser.tabs.create( { url: PAGE + ( typeof list === "string" && list ? "?list=" + encodeURIComponent( list ) : "" ) } );

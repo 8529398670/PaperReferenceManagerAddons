@@ -212,6 +212,71 @@ def scratch_retry(request: Request, body: SlugPath) -> ImportStatus:
     return status_of(request, job)
 
 
+def bare_dois(record: dict[str, Any], mine: Any, pad: Any) -> list[str]:
+    """The DOIs of the list's papers that nobody holds here: not in the
+    reader's library, and with no copy on the scratch pad. Such a row was put
+    on the list by reference (ops add, an agent's edit), not sent to it. Only
+    rows known by their DOI: a copy goes by its DOI, so it is the row's."""
+    out: dict[str, str] = {}
+    for row in (record.get("doc") or {}).get("items") or []:
+        key = str(row.get("key") or "")
+        doi = normalize_doi(row.get("doi") or "") or ""
+        if not doi or doi.lower() != key.lower():
+            continue
+        if mine.match(doi, "")[0] is None and pad.match(doi, "")[0] is None:
+            out.setdefault(doi.lower(), doi)
+    return list(out.values())
+
+
+@route(
+    "POST /api/lists/{slug}/scratch/fill", summary="Fetch a scratch list's papers that have no copy here",
+    tag=TAG, status=202, errors=(403, 404, 409, 410, 429),
+    description="A paper put on a scratch list by reference (an edit, not POST /api/lists/<slug>/scratch) has no copy "
+    "on the scratch pad, so no PDF and nothing worked out. This imports each such paper by its DOI, with its PDF where "
+    "one can be had, onto the scratch pad. The rows stay as they are. Nothing happens when every paper has a copy. "
+    f"At most {MAX_URLS} at once: call it again for the rest. GET /api/lists/<slug>/scratch says how it goes.",
+    mcp="scratch_fill",
+)
+def scratch_fill(request: Request, body: SlugPath) -> ImportStatus:
+    record = scratch_list(request, body.slug)
+    if record.get("locked"):
+        raise Refused(403, "this list is view-only: unlock it first")
+    slug = record["slug"]
+    scratch = get_scratch(request)
+    imports = get_scratch_imports(request)
+    running = imports.job(job_key(request, slug))
+    if running is not None and running.running:
+        raise Refused(409, "papers are still being fetched for this list: try again when that ends")
+    scratch.sync()
+    mine = get_catalogue(request)
+    wanted = bare_dois(record, mine, scratch.catalogue)[:MAX_URLS]
+    if not wanted:
+        return status_of(request, running)
+    service = get_service(request)
+    by = actor_name(request)
+
+    def match(doi: str, title: str) -> tuple[Any, str]:
+        # By DOI only: a paper of the same title under another DOI (a
+        # preprint) is not the one on the list.
+        if not doi:
+            return None, ""
+        found, how = mine.match(doi, "")
+        return (found, how) if found is not None else scratch.catalogue.match(doi, "")
+
+    def on_row(row: dict[str, Any]) -> None:
+        if row.get("state") not in LANDED:
+            return
+        scratch.sync()
+        service.changed(slug, int(record.get("rev") or 0), by)
+
+    make = importer_factory(request, target=scratch.target(), match=match, imports=imports, catalogue=scratch.catalogue)
+    try:
+        job = imports.add(job_key(request, slug), make, [("url", doi) for doi in wanted], remembering(request, on_row, slug))
+    except jobs.ImportRefused as error:
+        raise refused(error) from None
+    return status_of(request, job)
+
+
 @route(
     "POST /api/lists/{slug}/scratch/cancel", summary="Stop sending papers to a scratch list",
     tag=TAG, errors=(404, 409, 410),

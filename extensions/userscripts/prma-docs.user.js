@@ -1,9 +1,11 @@
 // ==UserScript==
 // @name         PRMA References: Google Docs toolbar button and shortcut
 // @namespace    prma
-// @version      1.5.3
-// @description  Adds a PRMA References button to the Google Docs toolbar and a keyboard shortcut (Ctrl+Alt+C by default; right-click the button to change it) that open the PRMA References add-on's "Add/Edit reference".
+// @version      1.6.0
+// @description  Adds a PRMA References button to the Google Docs, Slides and Sheets toolbars and a keyboard shortcut (Ctrl+Alt+C by default; right-click the button to change it) that open the PRMA References add-on's "Add/Edit reference".
 // @match        https://docs.google.com/document/*
+// @match        https://docs.google.com/presentation/*
+// @match        https://docs.google.com/spreadsheets/*
 // @grant        none
 // @updateURL    https://raw.githubusercontent.com/8529398670/PaperReferenceManagerAddons/master/extensions/userscripts/prma-docs.user.js
 // @downloadURL  https://raw.githubusercontent.com/8529398670/PaperReferenceManagerAddons/master/extensions/userscripts/prma-docs.user.js
@@ -16,6 +18,10 @@
 // by opening Extensions -> PRMA References -> Add/Edit reference for you, the
 // way a mouse would. It sends nothing anywhere and reads nothing from the
 // document. If Google renames the menus, change the labels below.
+//
+// It runs in Google Docs, Slides and Sheets, whose menus are built the same
+// way. The @name still says only Google Docs because userscript managers
+// recognise an installed script by its name when they update it.
 //
 // PRMA References (extensions/browser-connector/) ships this same file as a content
 // script, so people with the extension don't need a userscript manager.
@@ -31,12 +37,7 @@
   const LABELS = {
     extensions: "Extensions" ,
     addon: "PRMA References" ,
-    // The add-on's earlier name, which the published version shows until a
-    // version with the new name is approved.
-    addon_old: "PRMA Citations" ,
     cite: "Add/Edit reference" ,
-    // The published add-on still shows the old command name.
-    cite_old: "Add/Edit citation" ,
   };
   // The default shortcut is Ctrl+Alt+C (Ctrl+Option+C on a Mac). Right-click
   // the PRMA button to record another one; it is kept in this browser's
@@ -48,7 +49,7 @@
   const BUTTON_ID = "prma-cite-button";
   const STEP_TIMEOUT_MS = 3000;
 
-  // -- driving the Docs menus -------------------------------------------------
+  // -- driving the menus -------------------------------------------------
 
   function fire( el , type ) {
     const box = el.getBoundingClientRect();
@@ -118,11 +119,11 @@
       const menu = findExtensionsMenu();
       if ( !menu ) throw new Error( "The Extensions menu was not found." );
       press( menu );
-      const addon = await waitFor( function () { return findMenuItem( LABELS.addon ) || findMenuItem( LABELS.addon_old ); } ).catch( function () {
-        throw new Error( "\"" + LABELS.addon + "\" is not under Extensions in this document." + shownItems() );
+      const addon = await waitFor( function () { return findMenuItem( LABELS.addon ); } ).catch( function () {
+        throw new Error( "\"" + LABELS.addon + "\" is not under Extensions in this file." + shownItems() );
       } );
       press( addon );
-      const cite = await waitFor( function () { return findMenuItem( LABELS.cite ) || findMenuItem( LABELS.cite_old ); } ).catch( function () {
+      const cite = await waitFor( function () { return findMenuItem( LABELS.cite ); } ).catch( function () {
         throw new Error( "\"" + LABELS.cite + "\" did not appear under " + LABELS.addon + "." + shownItems() );
       } );
       press( cite );
@@ -181,7 +182,7 @@
     button.style.cssText = "user-select:none;cursor:pointer;margin:0 4px";
     const inner = document.createElement( "div" );
     inner.className = "goog-toolbar-button-outer-box goog-inline-block";
-    inner.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:28px;height:24px";
+    inner.style.cssText = "display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;width:28px;height:24px";
     inner.appendChild( appIcon( 20 ) );
     button.appendChild( inner );
     // Docs moves focus on mousedown; keep it in the document so the
@@ -193,15 +194,27 @@
     return button;
   }
 
-  // Right after the last formatting button (Clear formatting), with a
-  // separator before it, like Docs' own groups. If Docs moves that button,
-  // it falls back to just before the Editing mode switcher.
+  // The toolbar button that PRMA's goes right after, with a separator between
+  // them, like Google's own groups:
+  // - Docs: the last formatting button, Clear formatting.
+  // - Slides: Add comment. Clear formatting is there too, but hidden until
+  //   text is selected.
+  // - Sheets: the zoom box. The later buttons move into the More menu when
+  //   the window is narrow.
+  const EDITOR = location.pathname.split( "/" )[ 1 ];
+  const ANCHORS = {
+    document: "#clearFormattingButton, #docs-toolbar [aria-label^='Clear formatting']" ,
+    presentation: "#insertCommentButton" ,
+    spreadsheets: "#t-zoom" ,
+  };
+
+  // If Google moves that button, it falls back to just before the Editing
+  // mode switcher (Docs), then to the end of the toolbar.
   function placeButton() {
     if ( document.getElementById( BUTTON_ID ) ) return;
     const old = document.getElementById( BUTTON_ID + "-sep" );
     if ( old ) old.remove();
-    const anchor = document.getElementById( "clearFormattingButton" ) ||
-      document.querySelector( "#docs-toolbar [aria-label^='Clear formatting']" );
+    const anchor = document.querySelector( ANCHORS[ EDITOR ] || ANCHORS.document );
     if ( anchor && anchor.parentNode ) {
       const sep = document.createElement( "div" );
       sep.id = BUTTON_ID + "-sep";
@@ -312,6 +325,8 @@
 
   function onKey( e ) {
     if ( recording ) return;
+    // Published and embedded pages have no toolbar and no Extensions menu.
+    if ( !document.getElementById( "docs-toolbar" ) ) return;
     if ( e.code !== SHORTCUT.code ) return;
     if ( e.ctrlKey !== SHORTCUT.ctrl || e.altKey !== SHORTCUT.alt || e.shiftKey !== SHORTCUT.shift || e.metaKey !== SHORTCUT.meta ) return;
     e.preventDefault();
@@ -319,7 +334,8 @@
     openCitation();
   }
 
-  // Typing in a Doc goes to a hidden same-origin iframe, so listen there too.
+  // Typing in Docs and Slides goes to a hidden same-origin iframe, so listen
+  // there too. Sheets types into the page itself.
   const watched = new WeakSet();
   function watchKeys( doc ) {
     if ( !doc || watched.has( doc ) ) return;

@@ -440,7 +440,7 @@ class BoardService:
             paper = catalogue.get(row.get("key", "")) or catalogue.match(row.get("key", ""), "")[0]
             here = paper is not None
             if paper is None and pad is not None:
-                paper = pad.get(row.get("key", ""))
+                paper = pad.get(row.get("key", "")) or pad.match(row.get("key", ""), "")[0]
             if paper is None:
                 out[row["key"]] = {"in_library": False}
             else:

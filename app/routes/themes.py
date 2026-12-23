@@ -14,7 +14,7 @@ from app.apidocs import ADMIN , Reply , route
 from app.apidocs import Request as RequestType
 from app.core.logs import KIND_ADMIN , KIND_AUTH
 from app.core.security import actor_from
-from app.models import themes , users
+from app.models import sidebar , themes , users
 from app.routes.admin import UserIDPath
 from app.routes.helpers import Refused , act_on_refusals , get_store
 from app.routes.logs import audit
@@ -162,6 +162,34 @@ def set_my_tag_colors(request: Request, body: SetMyTagColors) -> SetMyTagColorsR
     if not found:
         raise Refused.internal("themes: the signed-in account has no record")
     return SetMyTagColorsReply(ok=True, mode=body.mode)
+
+
+class SetMySidebarFolds(RequestType):
+    screens: Annotated[list[str], Meta(description='Screen names, as in "lists", "figures" or "paper". Replaces the whole set; [] keeps the sidebar where it is on every screen.')]
+
+
+class SetMySidebarFoldsReply(Reply):
+    ok: bool
+    screens: list[str]
+
+
+@route(
+    "POST /api/account/sidebar-folds", summary="Choose which screens fold the sidebar away",
+    tag="Account", feature="appearance",
+    description="On these screens the sidebar folds away once you scroll down, on a wide window, and is back on "
+    "the next screen you open. None by default. Send the whole set.",
+    mcp="set_sidebar_folds",
+)
+def set_my_sidebar_folds(request: Request, body: SetMySidebarFolds) -> SetMySidebarFoldsReply:
+    """Replaces the caller's screens, over HTTP or the MCP set_sidebar_folds
+    tool."""
+    try:
+        wanted = sidebar.check(body.screens)
+    except sidebar.SidebarError as invalid:
+        raise Refused(400, str(invalid)) from None
+    if not sidebar.set_folds(get_store(request), actor_from(request).user.id, wanted):
+        raise Refused.internal("sidebar: the signed-in account has no record")
+    return SetMySidebarFoldsReply(ok=True, screens=wanted)
 
 
 class ThemeDefaultsReply(Reply):

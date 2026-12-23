@@ -165,6 +165,9 @@ class User:
     # Where tag colours come from: "wsu" (Wright State's palette) or "theme"
     # (a gradient of the theme in use). See TagColors in static/js/paper_links.js.
     tag_colors: str = "wsu"
+    # The screens that fold the sidebar away on scrolling down. See
+    # app/models/sidebar.py.
+    sidebar_folds: list[ str ] = field( default_factory=list )
     # This person's own library, a ZoteroWebDAV server, in place of the
     # server's. The address and key are sealed here as well as with the
     # record, like the TOTP secret; empty means the server's library. See
@@ -242,6 +245,7 @@ class User:
             "themes_builtins": self.themes_builtins,
             "theme_id": self.theme_id,
             "tag_colors": self.tag_colors,
+            "sidebar_folds": self.sidebar_folds,
             "library_url": self.library_url,
             "library_key": self.library_key,
             "library_name": self.library_name,
@@ -276,6 +280,7 @@ class User:
             themes_builtins=record.get("themes_builtins", 0),
             theme_id=record.get("theme_id", ""),
             tag_colors=record.get("tag_colors") or "wsu",
+            sidebar_folds=record.get("sidebar_folds") or [],
             library_url=record.get("library_url", ""),
             library_key=record.get("library_key", ""),
             library_name=record.get("library_name", ""),

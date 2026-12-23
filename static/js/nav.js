@@ -189,11 +189,20 @@ const Nav = {
     if ( path ) window.history.replaceState( null , "" , path );
   },
 
-  // On a wide screen the sidebar shows when a screen is opened and folds away
-  // once the reader starts scrolling down it, giving the screen the width.
-  // Not remembered (the menu button's choice is, see saveCollapsed): the next
+  // The screens that do this are each person's to pick on Appearance
+  // (account sidebar_folds, themes_editor.js); none until they do.
+  // On those, on a wide window, the sidebar shows when the screen is opened
+  // and folds away once the reader starts scrolling down it, giving the screen
+  // the width. Not remembered (the menu button's choice is, see saveCollapsed): the next
   // screen opened shows it again. Any scroll on the screen counts -- the page,
   // or a table's own rows -- but not the sidebar's, a menu's or a dialog's.
+  folds: [],
+
+  setFolds( screens ) {
+    this.folds = screens || [];
+    this.hideArmed = false;
+  },
+
   autoHide() {
     this.hideArmed = false;
     document.addEventListener( "scroll" , ( event ) => {
@@ -208,11 +217,11 @@ const Nav = {
   },
 
   // A screen was opened: the sidebar back as the reader left it, and ready to
-  // fold away again.
-  armAutoHide() {
+  // fold away on the screens picked for it.
+  armAutoHide( name ) {
     const collapsed = this.savedCollapsed();
     this.setCollapsed( collapsed );
-    this.hideArmed = !collapsed;
+    this.hideArmed = !collapsed && this.folds.includes( name );
   },
 
   // Each screen's one-line summary in the top bar, beside its name (the
@@ -229,7 +238,7 @@ const Nav = {
     const name = found ? found.name : this.fallback;
     // The address bar says where they are, also after "/" or an unknown path.
     if ( !found ) window.history.replaceState( null , "" , this.pathOf( name ) );
-    if ( name !== this.shown ) this.armAutoHide();
+    if ( name !== this.shown ) this.armAutoHide( name );
     Track.nav( name );
     Dom.all( ".view" ).forEach( function ( view ) {
       view.classList.toggle( "view-active" , view.getAttribute( "data-view" ) === name );

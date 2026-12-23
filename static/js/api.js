@@ -153,6 +153,8 @@ const Api = {
   setTheme( id )               { return this.post( "/api/account/theme" , { theme_id: id } ); },
   // Where your tag colours come from: "wsu" or "theme". See TagColors.
   setTagColors( mode )         { return this.post( "/api/account/tag-colors" , { mode: mode } ); },
+  // The screens that fold the sidebar away on scrolling, the whole set. See nav.js.
+  setSidebarFolds( screens )   { return this.post( "/api/account/sidebar-folds" , { screens: screens } ); },
   // The themes everyone without their own list sees; null is the built-in ones.
   themeDefaults()              { return this.request( "/api/admin/theme-defaults" ); },
   setThemeDefaults( themes , builtins ) { return this.post( "/api/admin/theme-defaults" , { themes: themes , builtins: builtins || 0 } ); },

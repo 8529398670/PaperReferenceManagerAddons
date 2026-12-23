@@ -35,7 +35,8 @@ class ScratchCase(UserLibraryCase):
         web = Web({OA_A: pdf_response(), OA_B: pdf_response(PDF + b"\n% b")})
         works = {DOI_A: oa_work(doi=DOI_A, oa_pdf=OA_A, title="Paper A about scratch"),
                  DOI_B: oa_work(doi=DOI_B, oa_pdf=OA_B, title="Paper B about scratch")}
-        client = openalex_client(works)
+        # OpenAlex finds a DOI written in any case.
+        client = openalex_client({**works, DOI_A.upper(): works[DOI_A]})
         real = fetch.Fetcher
         patches = [
             mock.patch.object(import_routes, "Fetcher", lambda **kw: real(host_ok=lambda url: True, open=web.open, **kw)),
@@ -53,9 +54,15 @@ class ScratchCase(UserLibraryCase):
 
     def send(self, *dois: str, slug: str = "") -> dict:
         self.post(f"/api/lists/{slug or self.slug}/scratch", {"urls": list(dois)}, status=202)
+        self.wait()
+        return self.status(slug)
+
+    def wait(self) -> None:
         deadline = time.time() + 20
         while self.world.scratch_imports.running() and time.time() < deadline:
             time.sleep(0.02)
+
+    def status(self, slug: str = "") -> dict:
         code, body = self.call("GET", f"/api/lists/{slug or self.slug}/scratch", key=self.mine)
         self.assertEqual(code, 200, body)
         return body
@@ -213,10 +220,34 @@ class ScratchTest(ScratchCase):
         self.assertEqual(len(self.scratch.catalogue.all()), 2)
         self.assertEqual(self.mine_catalogue().all(), [])
 
+    def test_a_paper_put_on_the_list_by_reference_gets_a_copy(self) -> None:
+        self.send(DOI_B)
+        # Written in another case than OpenAlex's, as a pasted DOI can be.
+        shouted = DOI_A.upper()
+        papers = [{"key": shouted, "doi": shouted, "title": "Paper A about scratch"}, {"key": "ref-nodoi", "title": "No DOI here"}]
+        self.post(f"/api/lists/{self.slug}/ops", {"ops": [{"op": "add", "paper": paper} for paper in papers]})
+        rows = self.keys()
+        self.assertEqual(len(rows), 3)
+        self.assertNotIn("has_pdf", self.view()["papers"][shouted])
+        self.post(f"/api/lists/{self.slug}/scratch/fill", status=202)
+        self.wait()
+        listed = self.view()
+        self.assertEqual(listed["papers"][shouted], {**listed["papers"][shouted], "in_library": False, "scratch": True, "has_pdf": True})
+        self.assertEqual(self.keys(), rows)
+        self.assertEqual(self.mine_catalogue().all(), [])
+        # Kept while the list holds it, and nothing is left to fetch.
+        self.scratch.sweep()
+        self.assertEqual(len(self.scratch.catalogue.all()), 2)
+        before = len(self.status()["rows"])
+        self.post(f"/api/lists/{self.slug}/scratch/fill", status=202)
+        self.wait()
+        self.assertEqual(len(self.status()["rows"]), before)
+
     def test_refusals(self) -> None:
         plain = self.post("/api/lists", {"name": "Plain"})["list"]["slug"]
         self.post(f"/api/lists/{plain}/scratch", {"urls": [DOI_A]}, status=409)
         self.post(f"/api/lists/{plain}/scratch/promote", {"keys": [DOI_A]}, status=409)
+        self.post(f"/api/lists/{plain}/scratch/fill", status=409)
         self.post(f"/api/lists/{self.slug}/scratch/promote", {}, status=400)
         self.post("/api/lists", {"name": "Bad", "kind": "scratch", "from": plain}, status=400)
 

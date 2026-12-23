@@ -74,6 +74,48 @@ const ThemeEditor = {
     paint();
   },
 
+  // Which screens fold the sidebar away on scrolling (Nav.autoHide): a box
+  // for each screen in the sidebar, in its order, and the paper screen, which
+  // is reached from the others. Saved on the account; undoable. Built when
+  // Appearance is opened, once Nav knows which screens this person has.
+  initSidebarFolds() {
+    Nav.setFolds( this.me.sidebar_folds );
+    const list = Dom.get( "sidebar-folds" );
+    const paint = () => {
+      const screens = Dom.all( "[data-nav]" ).map( ( link ) => link.getAttribute( "data-nav" ) );
+      const names = [ ...new Set( screens.concat( "paper" ) ) ].filter( ( name ) => Nav.available( name ) );
+      list.replaceChildren( ...names.map( ( name ) => {
+        const link = document.querySelector( '[data-nav="' + name + '"] [data-i18n]' );
+        const box = Dom.el( "input" , { class: "form-check-input" , attrs: { type: "checkbox" , id: "sidebar-fold-" + name } } );
+        box.checked = Nav.folds.includes( name );
+        box.addEventListener( "change" , () => toggle( name , box.checked ) );
+        const label = Dom.el( "label" , { class: "form-check-label" , text: link ? link.textContent : I18n.get( "paper.heading" ) , attrs: { for: box.id } } );
+        return Dom.el( "div" , { class: "col" , children: [ Dom.el( "div" , { class: "form-check" , children: [ box , label ] } ) ] } );
+      } ) );
+    };
+    const save = async ( screens ) => {
+      const reply = await Api.setSidebarFolds( screens );
+      Nav.setFolds( reply.screens );
+      paint();
+    };
+    const toggle = ( name , on ) => {
+      const before = Nav.folds.slice();
+      const after = before.filter( ( each ) => each !== name ).concat( on ? [ name ] : [] );
+      Undo.run( {
+        label: I18n.get( "undo.sidebar_folds" ),
+        screen: "appearance",
+        do: () => save( after ),
+        undo: () => save( before ),
+      } ).catch( ( error ) => {
+        paint();
+        Dom.toast( error.message , "error" );
+      } );
+    };
+    window.addEventListener( "nav" , ( event ) => {
+      if ( event.detail.screen === "appearance" ) paint();
+    } );
+  },
+
   // A label for a color of theme.js: its own key, or for a button variant's
   // fill, label or outline, one sentence with the variant's name in it.
   colorLabel( field ) {
@@ -95,6 +137,7 @@ const ThemeEditor = {
     TagColors.setMode( me.tag_colors );
     Theme.load( me );
     this.initTagColors();
+    this.initSidebarFolds();
     const mine = this.create( Dom.get( "theme-editor-mine" ) , {
       kind: "mine",
       themes: () => Theme.list,

@@ -148,10 +148,10 @@ index dd291db..3328ef7 100644
  	}
  }
 diff --git a/src/common/api.js b/src/common/api.js
-index a2deb7e..95d363b 100644
+index a2deb7e..a752e72 100644
 --- a/src/common/api.js
 +++ b/src/common/api.js
-@@ -1,406 +1,227 @@
+@@ -1,406 +1,228 @@
  /*
      ***** BEGIN LICENSE BLOCK *****
 -    
@@ -221,15 +221,15 @@ index a2deb7e..95d363b 100644
 +	const CHUNK = 4 * 1024 * 1024; // PRMA's chunk_bytes; GET /api/ingest/target says it too
 +	const KEY_CHARS = "23456789ABCDEFGHIJKLMNPQRSTUVWXYZ"; // Zotero's key alphabet
 +
-+	// The save going onto a scratch list (saveOnto), and the list each thing so
++	// The tabs whose saves go onto a scratch list (saveOnto), and the list each thing so
 +	// saved went to: a slow file can arrive after the next save has begun.
-+	let onto = { tabId: null, list: "" };
++	const onto = new Map();
 +	const padKeys = new Map();
 +
  	/**
 -	 * Performs OAuth authorization
 +	 * What tab tabId saves next goes to the scratch list's copy of the paper,
-+	 * not to the library. An empty list ends that. One tab at a time.
++	 * not to the library. An empty list ends that.
  	 */
 -	this.authorize = async function() {
 -		if (this._deferred) {
@@ -283,7 +283,8 @@ index a2deb7e..95d363b 100644
 -		}
 -		return this._deferred.promise;
 +	this.saveOnto = function(tabId, list) {
-+		onto = { tabId: list ? tabId : null, list };
++		if (list) onto.set(tabId, list);
++		else onto.delete(tabId);
  	};
 -	
 -	/**
@@ -566,7 +567,7 @@ index a2deb7e..95d363b 100644
 +		});
 +		// A paper is known by its tab, its attachments and notes by their parent.
 +		let scratch = records.map(r => padKeys.get(r.data.parentItem)).find(Boolean)
-+			|| (onto.list && tab && tab.id === onto.tabId ? onto.list : "");
++			|| (tab && onto.get(tab.id)) || "";
 +		if (scratch) records.forEach(r => padKeys.set(r.key, scratch));
 +		let reply = await request("POST", "/api/ingest/items", JSON.stringify(scratch ? { items: records, scratch } : { items: records }), "application/json");
 +		let byKey = {};

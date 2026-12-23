@@ -52,7 +52,9 @@ class _Pad:
             raise Refused(403, "this list is view-only: unlock it first")
         self.scratch = get_scratch(request)
         self.target = self.scratch.target()
-        self.keys = {str(row.get("key") or "") for row in (self.record.get("doc") or {}).get("items") or []}
+        held = {str(row.get("key") or "").lower() for row in (self.record.get("doc") or {}).get("items") or []}
+        # As the store writes them: a row's DOI may be in another case.
+        self.keys = {paper.key for paper in self.scratch.catalogue.all() if paper.key.lower() in held}
 
     def items(self, items: list[Any]) -> IngestItemsReply:
         self.scratch.sync()

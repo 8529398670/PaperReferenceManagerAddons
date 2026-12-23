@@ -42,7 +42,8 @@ def is_scratch(record: dict[str, Any] | None) -> bool:
 
 
 def held_keys(store: db.Store) -> set[str]:
-    """Every paper key on a scratch list, list or shelf, deleted lists too
+    """Every paper key on a scratch list, list or shelf, in lowercase (a row's
+    DOI may be written in another case than its paper's), deleted lists too
     (they can be put back until they are purged)."""
     out: set[str] = set()
     for _, record in store.all(db.BUCKET_BOARDS):
@@ -51,7 +52,7 @@ def held_keys(store: db.Store) -> set[str]:
         doc = record.get("doc") or {}
         for row in (doc.get("items") or []) + (doc.get("staging") or []):
             if row.get("key"):
-                out.add(str(row["key"]))
+                out.add(str(row["key"]).lower())
     return out
 
 
@@ -105,7 +106,7 @@ class Scratch:
             wanted = held_keys(self.store)
             doomed = []
             for paper in self.catalogue.all():
-                if paper.key in wanted:
+                if paper.key.lower() in wanted:
                     continue
                 if self.library.records_of(str(paper.record.get("zkey") or "")):
                     doomed.append(paper)

@@ -4644,6 +4644,32 @@
     {
       "adminOnly": false,
       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Fetch a scratch list's papers that have no copy here"
+      },
+      "description": "A paper put on a scratch list by reference (an edit, not POST /api/lists/<slug>/scratch) has no copy on the scratch pad, so no PDF and nothing worked out. This imports each such paper by its DOI, with its PDF where one can be had, onto the scratch pad. The rows stay as they are. Nothing happens when every paper has a copy. At most 200 at once: call it again for the rest. GET /api/lists/<slug>/scratch says how it goes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "description": "The list's slug, from GET /api/lists (the main list is \"main\"; \"library\" is every paper in Zotero, read-only).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "type": "object"
+      },
+      "name": "scratch_fill",
+      "route": "POST /api/lists/{slug}/scratch/fill",
+      "title": "Fetch a scratch list's papers that have no copy here"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
         "destructiveHint": true,
         "openWorldHint": false,
         "readOnlyHint": false,
@@ -5029,6 +5055,35 @@
       "name": "set_shortcuts",
       "route": "POST /api/account/shortcuts",
       "title": "Change your keyboard shortcuts"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Choose which screens fold the sidebar away"
+      },
+      "description": "On these screens the sidebar folds away once you scroll down, on a wide window, and is back on the next screen you open. None by default. Send the whole set.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "screens": {
+            "description": "Screen names, as in \"lists\", \"figures\" or \"paper\". Replaces the whole set; [] keeps the sidebar where it is on every screen.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "screens"
+        ],
+        "type": "object"
+      },
+      "name": "set_sidebar_folds",
+      "route": "POST /api/account/sidebar-folds",
+      "title": "Choose which screens fold the sidebar away"
     },
     {
       "adminOnly": false,

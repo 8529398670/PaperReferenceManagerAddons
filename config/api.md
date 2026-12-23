@@ -98,6 +98,7 @@ An error reply is a JSON object whose `error` says what went wrong.
 | POST | [`/api/account/sessions/{session_id}/label`](#post-apiaccountsessionssession_idlabel) | Name one of your devices | browser session or API key, anyone signed in |
 | POST | [`/api/account/sessions/{session_id}/revoke`](#post-apiaccountsessionssession_idrevoke) | Sign out one of your devices | browser session or API key, anyone signed in |
 | POST | [`/api/account/shortcuts`](#post-apiaccountshortcuts) | Change your keyboard shortcuts | browser session or API key, anyone signed in |
+| POST | [`/api/account/sidebar-folds`](#post-apiaccountsidebar-folds) | Choose which screens fold the sidebar away | browser session or API key, anyone signed in |
 | POST | [`/api/account/tag-colors`](#post-apiaccounttag-colors) | Choose where your tag colours come from | browser session or API key, anyone signed in |
 | POST | [`/api/account/theme`](#post-apiaccounttheme) | Pick your theme | browser session or API key, anyone signed in |
 | POST | [`/api/account/themes`](#post-apiaccountthemes) | Replace your own themes | browser session or API key, anyone signed in |
@@ -920,6 +921,32 @@ Replace your changed keyboard shortcuts: action name to binding, such as "search
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 | `shortcuts` | map of string | yes |  |  |
+
+### POST /api/account/sidebar-folds
+
+Choose which screens fold the sidebar away
+
+On these screens the sidebar folds away once you scroll down, on a wide window, and is back on the next screen you open. None by default. Send the whole set.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_sidebar_folds`](mcp.md#set_sidebar_folds) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `screens` | array of string | yes |  | Screen names, as in "lists", "figures" or "paper". Replaces the whole set; [] keeps the sidebar where it is on every screen. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+| `screens` | array of string | yes |  |  |
 
 ### POST /api/account/tag-colors
 
@@ -5964,6 +5991,7 @@ A token that changes whenever the library does, so a userscript can poll cheaply
 | GET | [`/api/lists/{slug}/scratch`](#get-apilistsslugscratch) | How sending papers to a scratch list is going | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{slug}/scratch`](#post-apilistsslugscratch) | Send papers to a scratch list | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{slug}/scratch/cancel`](#post-apilistsslugscratchcancel) | Stop sending papers to a scratch list | browser session or API key, anyone signed in |
+| POST | [`/api/lists/{slug}/scratch/fill`](#post-apilistsslugscratchfill) | Fetch a scratch list's papers that have no copy here | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{slug}/scratch/promote`](#post-apilistsslugscratchpromote) | Import papers from a scratch list into your library | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{slug}/scratch/retry`](#post-apilistsslugscratchretry) | Retry the papers that did not reach a scratch list | browser session or API key, anyone signed in |
 | POST | [`/api/lists/{slug}/undelete`](#post-apilistsslugundelete) | Put a deleted list back | browser session or API key, anyone signed in |
@@ -6674,6 +6702,34 @@ Stops after the paper under way; the ones still waiting are marked cancelled. Wh
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 
 **Reply 200**: Success
+
+[`ImportStatus`](#importstatus).
+
+### POST /api/lists/{slug}/scratch/fill
+
+Fetch a scratch list's papers that have no copy here
+
+A paper put on a scratch list by reference (an edit, not POST /api/lists/<slug>/scratch) has no copy on the scratch pad, so no PDF and nothing worked out. This imports each such paper by its DOI, with its PDF where one can be had, onto the scratch pad. The rows stay as they are. Nothing happens when every paper has a copy. At most 200 at once: call it again for the rest. GET /api/lists/<slug>/scratch says how it goes.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`scratch_fill`](mcp.md#scratch_fill) |
+| Errors | 400, 401, 403, 404, 409, 410, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `slug` | path | string | yes |  | The list's slug, from GET /api/lists (the main list is "main"; "library" is every paper in Zotero, read-only). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 202**: Success
 
 [`ImportStatus`](#importstatus).
 
@@ -8163,6 +8219,7 @@ One of these:
 | `scope` | string | yes |  | c for the owner's control session, else the id of the instance this credential belongs to. |
 | `shortcuts` | map of string | yes |  | The keyboard shortcuts you changed, by action. Mod is Cmd on a Mac and Ctrl elsewhere. |
 | `show_about` | boolean | yes |  | app.show_about: whether the menu has About. |
+| `sidebar_folds` | array of string | yes |  | The screens that fold the sidebar away when you scroll down them (see POST /api/account/sidebar-folds). |
 | `skill` | string | no |  | The webserver skill this app was scaffolded from (go-webserver or python-webserver), from its .skill-origin.yaml. Absent when that is not known. |
 | `skill_commit` | string | no |  | The skill's commit this app was scaffolded from or last upgraded to, from its .skill-origin.yaml. Absent when that is not known. |
 | `tag_colors` | string | yes |  | Where your tag colours come from: wsu or theme (see POST /api/account/tag-colors). |

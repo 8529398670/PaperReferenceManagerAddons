@@ -35,22 +35,54 @@ const ListScratch = {
     return Boolean( view && view.kind === "scratch" );
   },
 
-  // The papers here with a DOI and no PDF, which the browser extension can try.
+  // The papers here with no PDF. held: the browser extension can try them.
+  // bare: put on the list by reference, so there is no copy to put a PDF
+  // under until PRMA fetches one. noDoi: nothing to look them up by.
   missing( view ) {
-    return view.doc.items.filter( ( row ) => {
+    const out = { held: 0 , bare: 0 , noDoi: 0 };
+    view.doc.items.forEach( ( row ) => {
       const known = view.papers[ row.key ] || {};
-      return row.doi && !known.has_pdf && ( known.in_library || known.scratch );
-    } ).length;
+      if ( known.has_pdf ) return;
+      if ( !row.doi ) out.noDoi += 1;
+      else if ( known.in_library || known.scratch ) out.held += 1;
+      else if ( row.key.toLowerCase() === row.doi.toLowerCase() ) out.bare += 1;
+    } );
+    return out;
   },
 
-  // The work is the browser extension's (see missing_pdfs.js): it opens its
-  // Get missing PDFs page for this list. An older one, or none, would not.
-  getMissing() {
+  // First PRMA fetches the bare ones itself, with their PDFs where it can.
+  // The rest is the browser extension's work (see missing_pdfs.js): it opens
+  // its Get missing PDFs page for this list. An older one, or none, would not.
+  async getMissing() {
+    const slug = this.lists.slug;
+    try {
+      let last = -1;
+      let bare = this.missing( this.lists.view ).bare;
+      // The server takes a limited number at once, so again while that helps.
+      while ( bare && bare !== last ) {
+        last = bare;
+        let status = await Api.post( this.url( "/fill" ) , {} );
+        this.stop();
+        while ( this.lists.slug === slug ) {
+          this.show( status );
+          if ( !status.running ) break;
+          await new Promise( ( resolve ) => setTimeout( resolve , 2000 ) );
+          if ( this.lists.slug === slug ) status = await Api.request( this.url() );
+        }
+        if ( this.lists.slug !== slug ) return;
+        await this.lists.open( slug );
+        bare = this.missing( this.lists.view ).bare;
+      }
+    } catch ( error ) {
+      Dom.toast( error.message , "error" );
+      return;
+    }
+    if ( !this.missing( this.lists.view ).held ) return;
     if ( !document.documentElement.dataset.prmaConnectorLists ) {
       Dom.toast( I18n.get( "lists.scratch_missing_need" ) , "error" );
       return;
     }
-    document.dispatchEvent( new CustomEvent( "prma-open-missing" , { detail: this.lists.slug } ) );
+    document.dispatchEvent( new CustomEvent( "prma-open-missing" , { detail: slug } ) );
   },
 
   // Called from Lists.draw: the panel shows on scratch lists only.
@@ -63,8 +95,10 @@ const ListScratch = {
       return;
     }
     const missing = this.missing( view );
-    Dom.text( Dom.get( "list-scratch-missing-text" ) , I18n.get( "lists.scratch_missing" ).replace( "{count}" , missing ) );
-    Dom.show( Dom.get( "list-scratch-missing" ) , missing > 0 );
+    const count = missing.held + missing.bare;
+    Dom.text( Dom.get( "list-scratch-missing-text" ) , I18n.get( "lists.scratch_missing" ).replace( "{count}" , count ) );
+    Dom.show( Dom.get( "list-scratch-missing" ) , count > 0 );
+    Dom.text( Dom.get( "list-scratch-nodoi" ) , missing.noDoi ? I18n.get( "lists.scratch_missing_no_doi" ).replace( "{count}" , missing.noDoi ) : "" );
     if ( this.shownFor !== view.slug ) {
       this.shownFor = view.slug;
       Dom.text( Dom.get( "list-scratch-status" ) , "" );

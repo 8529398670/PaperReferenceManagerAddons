@@ -20,7 +20,7 @@ The full feature list, and how each one replaced the old app, is in [docs/FEATUR
 | `extensions/gdocs-addon/` | **PRMA References** for Google Docs, Google Slides and Google Sheets. See its [README](extensions/gdocs-addon/README.md) |
 | `extensions/libre-office/` | **PRMA References** for LibreOffice (text documents, spreadsheets, presentations). See its [README](extensions/libre-office/README.md) |
 | `extensions/zotero/` | **PRMA References** for Zotero, sends papers from desktop Zotero to PRMA. See its [README](extensions/zotero/README.md) |
-| `extensions/userscripts/` | DOI buttons with "already in your library" highlighting, and a Google Docs toolbar button |
+| `extensions/userscripts/` | DOI buttons with "already in your library" highlighting, and a toolbar button for Google Docs, Slides and Sheets |
 | `docs/` | The feature list |
 
 Every add-on's current version and store status is in [ADDONS.md](ADDONS.md).

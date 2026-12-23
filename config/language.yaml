@@ -780,7 +780,9 @@ lists:
   scratch_no_doi: "No DOI to fetch this by. Add it from the Import screen: {titles}"
   # The button for the papers here with no PDF; {count} is how many.
   scratch_missing: "Get missing PDFs ({count})"
-  scratch_missing_help: "Opens each paper that has no PDF in a tab of your own browser, through the PRMA browser extension, and saves its PDF to this scratch pad"
+  # Beside it: papers with no PDF that it cannot try.
+  scratch_missing_no_doi: "No PDF and no DOI to find one by: {count}"
+  scratch_missing_help: "PRMA fetches what it can itself. The rest open in tabs of your own browser, through the PRMA browser extension, which saves each PDF to this scratch pad"
   scratch_missing_need: "This needs the PRMA browser extension, version 5.0.218.15 or newer, set to this PRMA's address. Reload this page after installing or updating it."
   # Someone else changed the list; {by} is who.
   changed_by: "Updated by {by}."
@@ -1365,6 +1367,7 @@ undo:
   redo_button: "Redo"
   theme: "theme change"
   tag_colors: "tag colour change"
+  sidebar_folds: "sidebar setting change"
   theme_new: "new theme"
   theme_copy: "theme duplicated"
   theme_delete: "theme deleted"
@@ -1431,6 +1434,8 @@ theme:
   tag_colors_description: "The colours of the tags on your lists: Wright State's palette, or a gradient of the theme you use. Only how you see them; the lists are unchanged."
   tag_colors_wsu: "WSU palette"
   tag_colors_theme: "From current theme"
+  sidebar_folds_heading: "Hide the sidebar when scrolling"
+  sidebar_folds_description: "The sidebar stays where it is. On the pages you tick, it folds away once you scroll down, and is back on the next page you open."
   heading: "Appearance"
   tab_mine: "My themes"
   tab_defaults: "Defaults for everyone"

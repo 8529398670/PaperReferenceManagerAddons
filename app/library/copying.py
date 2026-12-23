@@ -400,6 +400,22 @@ def copy_tag_colors(tx: Transaction, from_user: User, to_user: User, ids: IDMap,
     return report
 
 
+def copy_sidebar_folds(tx: Transaction, from_user: User, to_user: User, ids: IDMap, options: CopyOptions) -> PartReport:
+    """The screens that fold the sidebar away: given to to_user only while
+    they have picked none. Counted by screen."""
+    report = PartReport()
+    if not from_user.sidebar_folds:
+        return report
+    if to_user.sidebar_folds:
+        report.skipped = len(from_user.sidebar_folds)
+        return report
+    record = tx.get(BUCKET_USERS, to_user.id)
+    record["sidebar_folds"] = list(from_user.sidebar_folds)
+    tx.put(BUCKET_USERS, to_user.id, record)
+    report.copied = len(from_user.sidebar_folds)
+    return report
+
+
 # ---------------------------------------------------------------------------
 # moving an account to another instance (app/models/transfer.py)
 # ---------------------------------------------------------------------------
@@ -461,6 +477,37 @@ def import_tag_colors(tx: Transaction, user: User, reader: Any, ids: IDMap, opti
             record["tag_colors"] = mode
             tx.put(BUCKET_USERS, user.id, record)
         report.copied = 1
+    return report
+
+
+def export_sidebar_folds(tx: Transaction, user: User, out: Any) -> None:
+    """One line, {sidebar_folds}, when the person picked any screens."""
+    if user.sidebar_folds:
+        out.write({"sidebar_folds": list(user.sidebar_folds)})
+
+
+def import_sidebar_folds(tx: Transaction, user: User, reader: Any, ids: IDMap, options: CopyOptions) -> PartReport:
+    """The line given to user only while they have picked none, as
+    copy_sidebar_folds does."""
+    from app.models import sidebar
+
+    report = PartReport()
+    for line in reader:
+        try:
+            screens = sidebar.check(line.get("sidebar_folds"))
+        except sidebar.SidebarError as fault:
+            raise BadBundleError(f"sidebar_folds: {fault}") from None
+        if report.copied or report.skipped:
+            raise BadBundleError("sidebar_folds: more than one line")
+        if not screens:
+            continue
+        if user.sidebar_folds:
+            report.skipped = len(screens)
+            continue
+        record = tx.get(BUCKET_USERS, user.id)
+        record["sidebar_folds"] = screens
+        tx.put(BUCKET_USERS, user.id, record)
+        report.copied = len(screens)
     return report
 
 
@@ -708,6 +755,9 @@ def left_library(tx: Transaction, user: User) -> None:
 
 register_user_data(
     "tag_colors", copy_tag_colors, not_mirrored=SETTINGS_NOT_MIRRORED, export=export_tag_colors, import_=import_tag_colors,
+)
+register_user_data(
+    "sidebar_folds", copy_sidebar_folds, not_mirrored=SETTINGS_NOT_MIRRORED, export=export_sidebar_folds, import_=import_sidebar_folds,
 )
 register_user_data(
     PART_LIBRARY, copy_library, mirror=LibraryMirror(), export=export_library, import_=import_library, left=left_library,

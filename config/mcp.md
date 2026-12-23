@@ -125,6 +125,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`run_saved_search`](#run_saved_search) | [`GET /api/searches/{search}/run`](api.md#get-apisearchessearchrun) | any key | Run a saved search |
 | [`save_screener_setup`](#save_screener_setup) | [`POST /api/review/setups/{setup}`](api.md#post-apireviewsetupssetup) | admin keys | Save a rule setup (admin) |
 | [`scratch_add`](#scratch_add) | [`POST /api/lists/{slug}/scratch`](api.md#post-apilistsslugscratch) | any key | Send papers to a scratch list |
+| [`scratch_fill`](#scratch_fill) | [`POST /api/lists/{slug}/scratch/fill`](api.md#post-apilistsslugscratchfill) | any key | Fetch a scratch list's papers that have no copy here |
 | [`scratch_promote`](#scratch_promote) | [`POST /api/lists/{slug}/scratch/promote`](api.md#post-apilistsslugscratchpromote) | any key | Import papers from a scratch list into your library |
 | [`scratch_status`](#scratch_status) | [`GET /api/lists/{slug}/scratch`](api.md#get-apilistsslugscratch) | any key | How sending papers to a scratch list is going |
 | [`screener_progress`](#screener_progress) | [`GET /api/review/progress`](api.md#get-apireviewprogress) | admin keys | How far the screener has got (admin) |
@@ -135,6 +136,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_list_sheet`](#set_list_sheet) | [`POST /api/lists/{slug}/sheet`](api.md#post-apilistsslugsheet) | any key | Mirror a list to a Google Sheet |
 | [`set_review_override`](#set_review_override) | [`POST /api/review/overrides`](api.md#post-apireviewoverrides) | admin keys | Set a paper's hand-checked values (admin) |
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
+| [`set_sidebar_folds`](#set_sidebar_folds) | [`POST /api/account/sidebar-folds`](api.md#post-apiaccountsidebar-folds) | any key | Choose which screens fold the sidebar away |
 | [`set_tag_colors`](#set_tag_colors) | [`POST /api/account/tag-colors`](api.md#post-apiaccounttag-colors) | any key | Choose where your tag colours come from |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
@@ -2150,6 +2152,22 @@ Imports each paper a URL, DOI or arXiv id names onto a scratch list: its details
 | `text` | string | no | at most 400000 characters | URLs, DOIs or arXiv ids, one a line (or separated by spaces). |
 | `urls` | array of string | no |  | The same, as a list. |
 
+## scratch_fill
+
+A paper put on a scratch list by reference (an edit, not POST /api/lists/<slug>/scratch) has no copy on the scratch pad, so no PDF and nothing worked out. This imports each such paper by its DOI, with its PDF where one can be had, onto the scratch pad. The rows stay as they are. Nothing happens when every paper has a copy. At most 200 at once: call it again for the rest. GET /api/lists/<slug>/scratch says how it goes.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/lists/{slug}/scratch/fill`](api.md#post-apilistsslugscratchfill) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `slug` | string | yes |  | The list's slug, from GET /api/lists (the main list is "main"; "library" is every paper in Zotero, read-only). |
+
 ## scratch_promote
 
 Imports the papers named (keys, or range by position) from a scratch list into your own library, with their PDFs and everything already worked out for them. Papers you already have are skipped. The rows stay on the scratch list, now in your library; removing a row afterwards no longer deletes anything of yours.
@@ -2327,6 +2345,22 @@ Replace your changed keyboard shortcuts: action name to binding, such as "search
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `shortcuts` | map of string | yes |  | Action name to binding, such as "search": "Mod+K". Mod is Cmd on a Mac and Ctrl elsewhere. Only changed shortcuts are listed; an empty binding switches that key off. Replaces the whole set; {} puts every key back to its default. |
+
+## set_sidebar_folds
+
+On these screens the sidebar folds away once you scroll down, on a wide window, and is back on the next screen you open. None by default. Send the whole set.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/account/sidebar-folds`](api.md#post-apiaccountsidebar-folds) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `screens` | array of string | yes |  | Screen names, as in "lists", "figures" or "paper". Replaces the whole set; [] keeps the sidebar where it is on every screen. |
 
 ## set_tag_colors
 

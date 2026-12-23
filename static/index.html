@@ -1586,7 +1586,8 @@
                 <div class="d-flex align-items-center gap-2 mt-2">
                   <span id="list-scratch-status" class="small text-body-secondary" role="status"></span>
                   <button id="list-scratch-retry" type="button" class="btn btn-link btn-sm p-0" hidden data-write data-i18n="lists.scratch_retry"></button>
-                  <button id="list-scratch-missing" type="button" class="btn btn-outline-primary btn-sm ms-auto" hidden data-write data-i18n-attr="title:lists.scratch_missing_help">
+                  <span id="list-scratch-nodoi" class="small text-body-secondary ms-auto"></span>
+                  <button id="list-scratch-missing" type="button" class="btn btn-outline-primary btn-sm" hidden data-write data-i18n-attr="title:lists.scratch_missing_help">
                     <i class="bi bi-filetype-pdf" aria-hidden="true"></i> <span id="list-scratch-missing-text"></span>
                   </button>
                 </div>
@@ -2361,6 +2362,14 @@
                 </div>
                 <div id="tag-colors-preview" class="tag-swatches" aria-hidden="true"></div>
               </div>
+            </div>
+          </section>
+          <!-- Which screens fold the sidebar away on scrolling (themes_editor.js, Nav.autoHide). -->
+          <section class="card" id="sidebar-folds-card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="theme.sidebar_folds_heading"></h3>
+              <p class="card-text text-body-secondary" data-i18n="theme.sidebar_folds_description"></p>
+              <div id="sidebar-folds" class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-1" role="group" data-i18n-attr="aria-label:theme.sidebar_folds_heading"></div>
             </div>
           </section>
           <ul class="nav nav-tabs mb-3" id="theme-tabs" role="tablist" hidden>

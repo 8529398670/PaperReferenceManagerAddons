@@ -166,6 +166,26 @@ class ThemeRoutesTest( RoutesTestCase ):
         self.post(self.user_cookie, "/api/account/tag-colors", {"mode": "wsu"})
         self.assertEqual(mode(), "wsu")
 
+    def test_no_screen_folds_the_sidebar_until_picked(self) -> None:
+        """Which screens fold the sidebar on scrolling: none by default, each
+        account its own, and only names that could be a screen's."""
+        def folds(cookie: str) -> list[str]:
+            status, me = self.call("GET", "/api/me", cookie=cookie)
+            self.assertEqual(status, 200)
+            return me["sidebar_folds"]
+
+        path = "/api/account/sidebar-folds"
+        self.assertEqual(folds(self.user_cookie), [])
+        status, reply = self.post(self.user_cookie, path, {"screens": ["lists", "paper", "lists"]})
+        self.assertEqual((status, reply["screens"]), (200, ["lists", "paper"]), reply)
+        self.assertEqual(folds(self.user_cookie), ["lists", "paper"])
+        self.assertEqual(folds(self.admin_cookie), [])
+        for bad in (["Not a screen"], [""], ["a"] * 61, "lists"):
+            self.assertEqual(self.post(self.user_cookie, path, {"screens": bad})[0], 400, bad)
+        self.assertEqual(folds(self.user_cookie), ["lists", "paper"])
+        self.post(self.user_cookie, path, {"screens": []})
+        self.assertEqual(folds(self.user_cookie), [])
+
     def test_an_admin_gives_an_account_a_theme(self) -> None:
         """ProjectPortal's shared theme: one theme onto the list the account
         sees, replacing the same id, made its pick."""

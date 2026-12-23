@@ -316,7 +316,7 @@ class Moving( TransferCase ):
         wanted = [ "themes" ]
         wanted.append( "shortcuts" )
         # This app's own parts (app/library/copying.py) come before the test's.
-        wanted += [ "tag_colors" , "library" ]
+        wanted += [ "tag_colors" , "sidebar_folds" , "library" ]
         wanted += [ "playlists" , "tracks" ]
         self.assertEqual( [ each[ "name" ] for each in reply[ "parts" ] ] , wanted )
         self.assertEqual( reply[ "not_transferred" ] , sent[ "not_transferred" ] )

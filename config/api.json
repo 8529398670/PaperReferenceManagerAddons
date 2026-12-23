@@ -1362,6 +1362,13 @@
             "type": "boolean",
             "x-feature": "about"
           },
+          "sidebar_folds": {
+            "description": "The screens that fold the sidebar away when you scroll down them (see POST /api/account/sidebar-folds).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "skill": {
             "description": "The webserver skill this app was scaffolded from (go-webserver or python-webserver), from its .skill-origin.yaml. Absent when that is not known.",
             "type": "string"
@@ -1476,6 +1483,7 @@
           "scope",
           "shortcuts",
           "show_about",
+          "sidebar_folds",
           "tag_colors",
           "theme_id",
           "themes",
@@ -6470,6 +6478,94 @@
         ]
       },
       "x-feature": "shortcuts"
+    },
+    "/api/account/sidebar-folds": {
+      "post": {
+        "description": "On these screens the sidebar folds away once you scroll down, on a wide window, and is back on the next screen you open. None by default. Send the whole set.",
+        "operationId": "post_api_account_sidebar_folds",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "screens": {
+                    "description": "Screen names, as in \"lists\", \"figures\" or \"paper\". Replaces the whole set; [] keeps the sidebar where it is on every screen.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "screens"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "screens": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "screens"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Choose which screens fold the sidebar away",
+        "tags": [
+          "Account"
+        ]
+      },
+      "x-feature": "appearance"
     },
     "/api/account/tag-colors": {
       "post": {
@@ -20419,6 +20515,88 @@
           "Lists"
         ],
         "x-mcp-http": "The scratch list's Stop button."
+      }
+    },
+    "/api/lists/{slug}/scratch/fill": {
+      "post": {
+        "description": "A paper put on a scratch list by reference (an edit, not POST /api/lists/<slug>/scratch) has no copy on the scratch pad, so no PDF and nothing worked out. This imports each such paper by its DOI, with its PDF where one can be had, onto the scratch pad. The rows stay as they are. Nothing happens when every paper has a copy. At most 200 at once: call it again for the rest. GET /api/lists/<slug>/scratch says how it goes.",
+        "operationId": "post_api_lists_slug_scratch_fill",
+        "parameters": [
+          {
+            "description": "The list's slug, from GET /api/lists (the main list is \"main\"; \"library\" is every paper in Zotero, read-only).",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportStatus"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "410": {
+            "$ref": "#/components/responses/E410"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Fetch a scratch list's papers that have no copy here",
+        "tags": [
+          "Lists"
+        ]
       }
     },
     "/api/lists/{slug}/scratch/promote": {

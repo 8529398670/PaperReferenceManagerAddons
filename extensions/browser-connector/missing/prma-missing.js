@@ -4,8 +4,11 @@
 // With ?list=<slug>, only that scratch list's papers: the PDF of one that is
 // not in the library goes to its copy on the scratch pad.
 //
-// One paper at a time, with a pause between them. It answers no sign-in and no
-// browser check: on either it stops and leaves the tab for the person.
+// Several papers at once, but one at a time from each publisher, whose papers
+// open at least PAUSE apart: only different publishers run side by side, so
+// none is asked faster than before. It answers no sign-in and no browser check.
+// A check sets that publisher's papers aside and leaves the tab for the person;
+// a sign-in (the library proxy's, so everyone's) stops the run.
 //
 // The loop runs in this page, so closing the page ends it. The background half
 // (prma-missing-background.js) knows which translators a tab has and starts
@@ -13,11 +16,13 @@
 "use strict";
 
 const PAGE = 200;
-const PAUSE = 20000;          // between papers
+const TABS = 4;               // open at once
+const PAUSE = 20000;          // between opening two papers of one publisher
 const LOAD_LIMIT = 60000;     // for a page to settle and be recognized
 const SAVE_LIMIT = 180000;    // for the PDF to reach PRMA
 const SETTLE = 3000;          // an address unchanged this long is the last redirect
-const MAX_FAILED = 3;         // in a row, then stop
+const MAX_FAILED = 3;         // in a row from one publisher, then its others are left
+const MAX_FAILED_ALL = 6;     // in a row from anyone, then stop
 const SHOWN = 200;
 const TRIED = "prmaMissingTried";
 const LIST = new URLSearchParams(location.search).get("list") || "";
@@ -30,11 +35,20 @@ let tried = {};
 let results = {};
 let running = false;
 let stopping = false;
+let left = [];                // tabs waiting for the person
 let base = "";
 let key = "";
 let proxy = "";
 
-class NeedsPerson extends Error {}
+class NeedsPerson extends Error {
+	constructor(message, everyone) {
+		super(message);
+		this.everyone = everyone;
+	}
+}
+
+// A DOI's prefix is its publisher's.
+const publisher = (paper) => paper.doi.toLowerCase().split("/")[0];
 
 async function pref(name) {
 	const reply = await browser.runtime.sendMessage({ prmaGm: true, op: "get", name });
@@ -177,7 +191,7 @@ async function settle(tabId, paper) {
 		if (seen.matches && found.type && found.type !== "multiple") return;
 	}
 	if (seen && (seen.check || (seen.password && !seen.matches))) {
-		throw new NeedsPerson(seen.check ? "the site asks for a browser check" : "the site asks you to sign in");
+		throw new NeedsPerson(seen.check ? "the site asks for a browser check" : "the site asks you to sign in", !seen.check);
 	}
 	throw new Error(seen && seen.matches ? "no paper was recognized on the page" : "the page that opened is not this paper");
 }
@@ -209,49 +223,98 @@ async function fetchOne(paper) {
 		throw e;
 	}
 	finally {
-		if (keep) await browser.tabs.update(tab.id, { active: true }).catch(() => {});
+		if (keep) left.push(tab.id);
 		else await browser.tabs.remove(tab.id).catch(() => {});
 	}
 }
 
 async function run() {
-	const batch = waiting().slice(0, Number(el("count").value));
+	const queue = waiting().slice(0, Number(el("count").value));
+	const total = queue.length;
+	const sites = new Map();
+	for (const paper of queue) sites.set(publisher(paper), { busy: false, next: 0, failed: 0 });
 	running = true;
 	stopping = false;
+	left = [];
 	let saved = 0;
+	let ended = 0;
 	let failed = 0;
+	let aside = 0;
 	let why = "";
-	for (let i = 0; i < batch.length && !stopping; i++) {
-		const paper = batch[i];
-		say(`Paper ${i + 1} of ${batch.length}`);
+
+	const progress = () => {
+		if (!stopping) say(`${ended} of ${total} done, ${saved} PDF${saved === 1 ? "" : "s"} saved`);
+	};
+	const stop = (reason) => {
+		why = why || reason;
+		stopping = true;
+	};
+	const setAside = (site, reason) => {
+		for (let i = queue.length - 1; i >= 0; i--) {
+			if (publisher(queue[i]) !== site) continue;
+			mark(queue[i], "failed", reason);
+			queue.splice(i, 1);
+			aside++;
+		}
+	};
+
+	async function one(paper) {
+		const name = publisher(paper);
+		const site = sites.get(name);
+		site.busy = true;
+		site.next = Date.now() + PAUSE;
 		mark(paper, "", "Opening…");
 		try {
 			await fetchOne(paper);
 			saved++;
-			failed = 0;
+			failed = site.failed = 0;
 			delete tried[paper.key];
 			mark(paper, "saved", "PDF saved");
 		}
 		catch (e) {
 			mark(paper, "failed", e.message);
 			if (e instanceof NeedsPerson) {
-				why = `Stopped: ${e.message}. Finish it in the tab left open, then press Start.`;
-				break;
+				if (e.everyone) stop(`Stopped: ${e.message}. Finish it in the tab left open, then press Start.`);
+				else setAside(name, `Left: ${e.message}`);
 			}
-			tried[paper.key] = Date.now();
-			if (++failed >= MAX_FAILED) {
-				why = `Stopped after ${failed} papers in a row failed.`;
-				break;
+			else {
+				tried[paper.key] = Date.now();
+				if (++site.failed >= MAX_FAILED) setAside(name, `Left: ${site.failed} in a row from this publisher failed`);
+				if (++failed >= MAX_FAILED_ALL) stop(`Stopped after ${failed} papers in a row failed.`);
 			}
 		}
 		finally {
+			ended++;
+			site.busy = false;
 			await browser.storage.local.set({ [TRIED]: tried });
 		}
-		for (let waited = 0; waited < PAUSE && i + 1 < batch.length && !stopping; waited += 500) await sleep(500);
 	}
+
+	// Each lane takes the next paper whose publisher is free, and waits while
+	// there is none.
+	async function lane() {
+		while (!stopping && queue.length) {
+			const i = queue.findIndex((paper) => {
+				const site = sites.get(publisher(paper));
+				return !site.busy && Date.now() >= site.next;
+			});
+			if (i < 0) {
+				await sleep(500);
+				continue;
+			}
+			const [paper] = queue.splice(i, 1);
+			await one(paper);
+			progress();
+		}
+	}
+
+	progress();
+	await Promise.all(Array.from({ length: TABS }, lane));
 	running = false;
-	const left = render();
-	say(`${why || (stopping ? "Stopped." : "Done.")} ${saved} PDF${saved === 1 ? "" : "s"} saved, ${left} still to try.`);
+	const remaining = render();
+	if (!why && left.length) why = "Done, but a site asks for a browser check. Finish it in the tab left open, then press Start.";
+	say(`${why || (stopping ? "Stopped." : "Done.")} ${saved} PDF${saved === 1 ? "" : "s"} saved, ${remaining} still to try${aside ? `, ${aside} of them left for now` : ""}.`);
+	if (left.length) await browser.tabs.update(left[0], { active: true }).catch(() => {});
 }
 
 async function start() {
@@ -273,8 +336,8 @@ async function start() {
 		say(e.message);
 		return;
 	}
-	const left = render();
-	say(`${papers.length} ${papers.length === 1 ? "paper" : "papers"} with a DOI and no PDF, ${left} still to try.`);
+	const remaining = render();
+	say(`${papers.length} ${papers.length === 1 ? "paper" : "papers"} with a DOI and no PDF, ${remaining} still to try.`);
 }
 
 if (LIST) say("Reading the list\u2026");
@@ -286,7 +349,7 @@ el("reload").addEventListener("click", async () => {
 });
 el("stop").addEventListener("click", () => {
 	stopping = true;
-	say("Stopping after this paper…");
+	say("Stopping after the papers that are open…");
 	render();
 });
 el("filter").addEventListener("input", render);

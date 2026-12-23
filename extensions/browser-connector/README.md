@@ -36,11 +36,11 @@ Which library it goes to is decided by PRMA, the same way as for the Zotero plug
 
 Some publishers (ScienceDirect, for one) give their PDFs only to a person's own browser, so PRMA's server cannot fetch them. Press **Get missing PDFs** on PRMA's Import screen, or right-click the toolbar button and pick it there. The page that opens lists the papers in your library that have a DOI but no PDF. Choose how many to do and press **Start**.
 
-A scratch list has its own **Get missing PDFs** button, shown while any of its papers has a DOI but no PDF. The page then lists only that list's papers. Their PDFs go to the scratch pad's copies and nothing joins your library; a paper that is already in your library gets its PDF there.
+A scratch list has its own **Get missing PDFs** button, shown while any of its papers has a DOI but no PDF. Papers put on the list by reference have no copy on the scratch pad, so PRMA first fetches those itself, with their PDFs where it can. The page then lists only that list's papers. Their PDFs go to the scratch pad's copies and nothing joins your library; a paper that is already in your library gets its PDF there.
 
-It opens each paper in a background tab, through your **Library proxy** if one is set, and saves it as the toolbar button would: PRMA puts the PDF under the paper it already has. It does one paper at a time with a 20-second pause, at most 25 per run, and only while the page stays open. ScienceDirect may show a small window while its PDF is prepared; it closes by itself.
+It opens each paper in a background tab, through your **Library proxy** if one is set, and saves it as the toolbar button would: PRMA puts the PDF under the paper it already has. Up to four papers are open at once, each from a different publisher (told apart by DOI prefix). Papers of one publisher go one at a time and open at least 20 seconds apart, so no publisher is asked faster than before; a run of one publisher's papers therefore gains little. A run takes as many papers as you choose, at most 50, and goes on only while the page stays open. ScienceDirect may show a small window while its PDF is prepared; it closes by itself.
 
-It never answers a sign-in or a browser check. On either it stops and leaves that tab open for you. It also stops after three failures in a row. Papers that failed are skipped next time unless you tick **Include papers that failed before**.
+It never answers a sign-in or a browser check, and leaves that tab open for you. A browser check sets only that publisher's papers aside for the run; a sign-in stops the run. Three failures in a row from one publisher set its other papers aside, and six in a row from any stop the run. Papers that failed are skipped next time unless you tick **Include papers that failed before**.
 
 After the extension's folder is updated, Chrome keeps running the old version until the extension is reloaded. The page notices that and shows **Reload the extension**, which does it and opens the page again.
 
@@ -62,9 +62,9 @@ A PDF open in the browser gives the extension no text, so its DOI is found only 
 
 Cit and Ref are made by PRMA from the paper in your library, so the paper must already be saved; if not, a small message says so. The result is copied to the clipboard and shown briefly at the bottom of the page.
 
-## Google Docs button
+## Google Docs, Slides and Sheets button
 
-If you use PRMA's Google Docs add-on (`extensions/gdocs-addon/`), the extension adds a PRMA button to the Docs toolbar, after **Clear formatting**. It also adds a shortcut, Ctrl+Alt+C (Ctrl+Option+C on a Mac). Both open **Extensions → PRMA References → Add/Edit reference** for you. Right-click the button to pick another shortcut. It only clicks through the Docs menus: it reads nothing from the document and sends nothing anywhere.
+If you use PRMA's Google add-on (`extensions/gdocs-addon/`), the extension adds a PRMA button to the toolbar: after **Clear formatting** in Docs, **Add comment** in Slides and the zoom box in Sheets. It also adds a shortcut, Ctrl+Alt+C (Ctrl+Option+C on a Mac). Both open **Extensions → PRMA References → Add/Edit reference** for you. Right-click the button to pick another shortcut, which all three share. It only clicks through the menus: it reads nothing from the file and sends nothing anywhere.
 
 It is the same code as `extensions/userscripts/prma-docs.user.js`, so with the extension installed you don't need Tampermonkey for it. If both are installed, only one button appears.
 
@@ -97,7 +97,7 @@ The extension's own screens (its settings, the "Saving to PRMA" box on pages, th
 scripts/build_browser_connector.sh
 ```
 
-It needs git, node and npm, jq, perl, zip and rsvg-convert. It checks out the Zotero Connector at the commit in `UPSTREAM` into `.build/zotero-connectors/` (gitignored), applies `patches/prma.patch`, puts PRMA's icon in place of Zotero's (including on the toolbar button), adds `extensions/userscripts/prma-docs.user.js` as a content script for Google Docs and `extensions/userscripts/doi-button.user.js` (with `prma-gm-shim.js` and `prma-gm-background.js`) as one for every page, and builds:
+It needs git, node and npm, jq, perl, zip and rsvg-convert. It checks out the Zotero Connector at the commit in `UPSTREAM` into `.build/zotero-connectors/` (gitignored), applies `patches/prma.patch`, puts PRMA's icon in place of Zotero's (including on the toolbar button), adds `extensions/userscripts/prma-docs.user.js` as a content script for Google Docs, Slides and Sheets and `extensions/userscripts/doi-button.user.js` (with `prma-gm-shim.js` and `prma-gm-background.js`) as one for every page, and builds:
 
 - `dist/prma-connector-chrome/` and `dist/prma-connector-chrome.zip`
 - `dist/prma-connector-chrome-store.zip`, for the Chrome Web Store only
