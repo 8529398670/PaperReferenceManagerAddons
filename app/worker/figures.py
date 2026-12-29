@@ -61,6 +61,13 @@ PADDING = 10
 # Montage: gap between cells, and how far the assembled grid is scaled down.
 MONTAGE_PAD = 30
 MONTAGE_SCALE = 0.5
+# Every cell is as big as the largest crop, so one foldout page (75 inches
+# wide is 30,000 pixels) would make a canvas of many gigabytes. For the
+# montage only, a crop's longer side is held to MONTAGE_MAX_SIDE (more than a
+# whole letter or A4 page at CROP_DPI, so ordinary papers are unchanged), and
+# the canvas to MONTAGE_MAX_PIXELS (3 bytes each).
+MONTAGE_MAX_SIDE = 5000
+MONTAGE_MAX_PIXELS = 400_000_000
 
 FIGURE = "figure"
 FIGURE_CAPTION = "figure_caption"
@@ -266,6 +273,23 @@ def montage_grid_size(sizes: Sequence[tuple[int, int]], pad: int = MONTAGE_PAD) 
     return (cols * cell_w + pad * (cols - 1), rows * cell_h + pad * (rows - 1), cols, rows)
 
 
+def montage_fit(sizes: Sequence[tuple[int, int]], pad: int = MONTAGE_PAD,
+                max_side: int = MONTAGE_MAX_SIDE, max_pixels: int = MONTAGE_MAX_PIXELS) -> list[tuple[int, int]]:
+    """The sizes to shrink crops to so their montage stays within max_side
+    per crop and max_pixels for the canvas. Sizes within both are unchanged."""
+    def shrink(size: tuple[int, int], factor: float) -> tuple[int, int]:
+        return (max(1, int(size[0] * factor)), max(1, int(size[1] * factor)))
+
+    out = [size if max(size) <= max_side else shrink(size, max_side / max(size)) for size in sizes]
+    while (grid := montage_grid_size(out, pad)) is not None and grid[0] * grid[1] > max_pixels:
+        if all(size == (1, 1) for size in out):
+            break
+        # The padding does not shrink, so one step can fall a little short.
+        factor = min(0.98, math.sqrt(max_pixels / (grid[0] * grid[1])))
+        out = [shrink(size, factor) for size in out]
+    return out
+
+
 def clean_caption(text: str) -> str:
     """One line of caption text: rejoin words hyphenated across a line break,
     then collapse all whitespace."""
@@ -277,11 +301,21 @@ def clean_caption(text: str) -> str:
 # Images (Pillow, imported lazily)
 # ---------------------------------------------------------------------------
 
-def montage(crops: Sequence[Any], pad: int = MONTAGE_PAD, scale: float = MONTAGE_SCALE) -> Any:
-    """The crops on a white near-square grid, each centred in its cell, the
-    whole scaled down by `scale`. None for no crops."""
+def _fit_crops(crops: Sequence[Any], pad: int = MONTAGE_PAD) -> list[Any]:
+    """The crops at the sizes montage_fit allows; one that fits is itself."""
     from PIL import Image
 
+    sizes = montage_fit([(c.width, c.height) for c in crops], pad)
+    return [c if (c.width, c.height) == size else c.resize(size, Image.LANCZOS) for c, size in zip(crops, sizes)]
+
+
+def montage(crops: Sequence[Any], pad: int = MONTAGE_PAD, scale: float = MONTAGE_SCALE) -> Any:
+    """The crops on a white near-square grid, each centred in its cell, the
+    whole scaled down by `scale`. Oversized crops are shrunk first
+    (montage_fit). None for no crops."""
+    from PIL import Image
+
+    crops = _fit_crops(crops, pad)
     grid = montage_grid_size([(c.width, c.height) for c in crops], pad)
     if grid is None:
         return None
@@ -497,7 +531,8 @@ def extract(pdf_path: Path, out_dir: Path, model_path: Path) -> dict:
                         name = f"figure-{n}.png"
                         crop.save(tmp / name)
                         if not box["dup"]:
-                            montage_crops.append(crop)
+                            # Shrunk now, so a foldout's crop is not held until the end.
+                            montage_crops.append(_fit_crops([crop])[0])
                         figures.append({
                             "n": n,
                             "page": page_idx + 1,

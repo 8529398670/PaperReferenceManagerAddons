@@ -168,6 +168,15 @@ class MontageTest(unittest.TestCase):
         # 5 crops -> 3 x 2.
         self.assertEqual(F.montage_grid_size([(10, 10)] * 5, pad=0), (30, 20, 3, 2))
 
+    def test_oversized_crops_are_shrunk(self) -> None:
+        page = (3400, 4400)  # a whole letter page at 400 DPI is left alone
+        self.assertEqual(F.montage_fit([page, (900, 700)]), [page, (900, 700)])
+        # A foldout is held to the longest side; its neighbours are untouched.
+        self.assertEqual(F.montage_fit([(30000, 5000), (900, 700)]), [(5000, 833), (900, 700)])
+        cols_by_rows = F.montage_grid_size(F.montage_fit([(30000, 30000)] * 40))
+        self.assertLessEqual(cols_by_rows[0] * cols_by_rows[1], F.MONTAGE_MAX_PIXELS)
+        self.assertEqual(F.montage_fit([]), [])
+
     @unittest.skipUnless(HAVE_PIL, "needs Pillow")
     def test_montage_scaled(self) -> None:
         from PIL import Image

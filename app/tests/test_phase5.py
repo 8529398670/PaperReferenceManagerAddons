@@ -45,6 +45,26 @@ class HeavyQueueTest(ContentTest):
         again = files.claim(st.HEAVY, "w3", now=1061.0, lease=60)
         self.assertIn(again["key"], (first["key"], second["key"]))
 
+    def test_a_task_that_keeps_killing_its_worker_is_set_aside(self) -> None:
+        self.content.reconcile()
+        files = self.content.files
+        first = files.claim(st.HEAVY, "w0", now=1000.0, lease=60)
+        other = files.claim(st.HEAVY, "other", now=1000.0, lease=10 ** 9)
+        now = 1000.0
+        for death in range(1, st.MAX_WORKER_DEATHS):
+            now += 61
+            again = files.claim(st.HEAVY, f"w{death}", now=now, lease=60)
+            self.assertEqual((again["key"], again["stage"]), (first["key"], first["stage"]))
+            self.assertEqual(files.of(first["key"])[first["stage"]]["attempts"], death)
+        now += 61
+        self.assertIsNone(files.claim(st.HEAVY, "last", now=now, lease=60))
+        task = files.of(first["key"])[first["stage"]]
+        self.assertEqual((task["state"], task["attempts"]), (st.FAILED, st.MAX_WORKER_DEATHS))
+        self.assertIn("worker stopped", task["error"])
+        # A day later it gets another try; the other worker's task was left alone.
+        self.assertIsNotNone(files.claim(st.HEAVY, "next", now=now + st.BACKOFF_MAX, lease=60))
+        self.assertEqual(files.of(other["key"])[other["stage"]]["attempts"], 0)
+
     def test_server_never_takes_heavy_tasks_and_restart_keeps_a_workers_claim(self) -> None:
         self.content.reconcile()
         while self.content.step("local"):

@@ -77,6 +77,9 @@ SETTLED = (DONE, NOT_FOUND)
 # A failure waits this long before its next try, doubling, up to a day.
 BACKOFF_FIRST = 60.0
 BACKOFF_MAX = 24 * 3600.0
+# A task whose worker died this many times (killed for memory, say) is likely
+# what kills it: it is marked failed and waits BACKOFF_MAX between tries.
+MAX_WORKER_DEATHS = 3
 
 
 def backoff(attempts: int) -> float:
@@ -400,18 +403,20 @@ class ContentStore:
     def claim(self, stages: tuple[str, ...], owner: str, now: float | None = None, lease: float = LEASE_SECONDS) -> dict[str, Any] | None:
         """Take the next due task of these stages for one worker, atomically
         across processes: two workers never get the same task. A running task
-        whose lease ran out (its worker died) is due again.
+        whose lease ran out (its worker died) is due again, and that run
+        counts as a failed attempt (see _count_deaths).
         -> {key, stage, sig, input} or None."""
         now = time.time() if now is None else now
         marks = ",".join("?" * len(stages))
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
             try:
+                self._count_deaths(stages, now)
                 row = self._db.execute(
                     f"SELECT key, stage, sig, input FROM tasks WHERE stage IN ({marks}) AND "
-                    f"(state = ? OR (state = ? AND next_at <= ?) OR (state = ? AND lease_until < ?)) "
+                    f"(state = ? OR (state = ? AND next_at <= ?)) "
                     f"ORDER BY priority DESC, added DESC LIMIT 1",
-                    (*stages, PENDING, FAILED, now, RUNNING, now),
+                    (*stages, PENDING, FAILED, now),
                 ).fetchone()
                 if row is not None:
                     self._db.execute(
@@ -429,6 +434,25 @@ class ContentStore:
         except ValueError:
             given = {}
         return {"key": row[0], "stage": row[1], "sig": row[2], "input": given}
+
+    def _count_deaths(self, stages: tuple[str, ...], now: float) -> None:
+        """Count a failed attempt for each running task whose lease ran out: a
+        killed worker cannot report one itself. The task is due again at once,
+        until it has failed MAX_WORKER_DEATHS times. Inside claim's transaction."""
+        marks = ",".join("?" * len(stages))
+        rows = self._db.execute(
+            f"SELECT key, stage, attempts, first_failed FROM tasks WHERE stage IN ({marks}) AND state = ? AND lease_until < ?",
+            (*stages, RUNNING, now),
+        ).fetchall()
+        for key, stage, attempts, first_failed in rows:
+            attempts += 1
+            next_at = now + BACKOFF_MAX if attempts >= MAX_WORKER_DEATHS else 0
+            self._db.execute(
+                "UPDATE tasks SET state = ?, attempts = ?, error = ?, first_failed = ?, last_failed = ?, next_at = ?, "
+                "owner = '', lease_until = 0, changed_at = ? WHERE key = ? AND stage = ?",
+                (FAILED, attempts, "the worker stopped while running this (it may have run out of memory)",
+                 first_failed or now, now, next_at, now, key, stage),
+            )
 
     def renew(self, key: str, stage: str, owner: str, lease: float = LEASE_SECONDS) -> None:
         with self._lock:
