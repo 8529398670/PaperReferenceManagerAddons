@@ -307,3 +307,35 @@ wait_healthy() {
     exit 1
   fi
 }
+
+# ---- the worker (docker.worker) ------------------------------------------
+
+WORKER_DOCKERFILE="docker/Dockerfile.worker"
+WORKER_LIBS="paper-reference-manager-worker-libs"
+
+# worker_libs prints the name of the image that holds the worker's libraries.
+# Its tag is a hash of everything that image is made from, so a change to any
+# of it is a new image and anything else is not.
+worker_libs() {
+  local hash
+  hash="$( { sed '/^FROM \${LIBS}/,$d' "$WORKER_DOCKERFILE"; cat requirements-pipeline.txt; } | git hash-object --stdin )"
+  echo "${WORKER_LIBS}:${hash:0:16}"
+}
+
+# build_worker_libs <context> <name>
+build_worker_libs() {
+  echo "Building the worker's libraries, ${2} (several minutes)..."
+  docker build --file "${1}/${WORKER_DOCKERFILE}" --target libs --tag "$2" "$1"
+}
+
+# build_worker_image tags ${docker_image}-worker:latest: the code on top of the
+# libraries docker/ship.sh sent, which are installed here only if they are
+# missing. Needs the docker_* values build_image sets.
+build_worker_image() {
+  local libs old
+  libs="$( worker_libs )" || return 1
+  docker image inspect "$libs" >/dev/null 2>&1 || build_worker_libs . "$libs" || return 1
+  docker build --file "$WORKER_DOCKERFILE" --build-arg "LIBS=${libs}" --tag "${docker_image}-worker:latest" . || return 1
+  old="$( docker image ls --format '{{.Repository}}:{{.Tag}}' "$WORKER_LIBS" | grep -vxF "$libs" || true )"
+  [ -z "$old" ] || printf '%s\n' "$old" | xargs docker image rm >/dev/null 2>&1 || true
+}

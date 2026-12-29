@@ -379,7 +379,7 @@ stop_worker
 WORKER_NOTE="off (docker.worker)"
 if [ "$docker_worker" = "true" ]; then
   echo "Building ${docker_image}-worker from docker/Dockerfile.worker..."
-  if docker build --file docker/Dockerfile.worker --tag "${docker_image}-worker:latest" . \
+  if build_worker_image \
      && docker run -d \
           --name "$docker_worker_container" \
           --restart "$docker_restart" \

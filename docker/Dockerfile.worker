@@ -15,7 +15,13 @@
 # instance (app/instance_files.py). It never opens an instance's database or
 # control.db, and holds no key. It publishes no port.
 
-FROM python:3.12-slim-bookworm
+# Two stages: the libraries (2.6 GB, seldom changed) and the app's code on top.
+# docker/run.sh keeps the libraries as an image of their own and passes its name
+# as LIBS, so a new version of the code never installs them again. A plain
+# docker build uses the stage below.
+ARG LIBS=libs
+
+FROM python:3.12-slim-bookworm AS libs
 
 # opencv-python (needed by doclayout-yolo and rapidocr) loads libGL and glib
 # even headless.
@@ -34,6 +40,8 @@ COPY requirements-pipeline.txt .
 RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.5.1 torchvision==0.20.1 \
  && pip install --no-cache-dir -r requirements-pipeline.txt \
  && python -m pip uninstall --yes --quiet pip
+
+FROM ${LIBS}
 
 COPY app ./app
 COPY config/defaults.yaml config/language.yaml ./config/

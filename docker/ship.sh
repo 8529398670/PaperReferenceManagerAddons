@@ -6,8 +6,8 @@
 # computer's autodeploy sees the push, runs docker/run.sh, and that uses the
 # image sent from here (use_shipped_image in docker/lib.sh).
 #
-# The worker (docker/Dockerfile.worker) is not sent: it is 2.6 GB of libraries
-# the deployment computer already has cached, so it builds that one itself.
+# The worker's libraries (docker/Dockerfile.worker, 2.6 GB) are sent only when
+# they have changed. The deployment computer adds the code to them itself.
 #
 # It exits 1 only when the image does not build, which should stop the push.
 # When this machine cannot build for the deployment computer, or cannot reach
@@ -66,3 +66,12 @@ docker save "$TAG" | gzip -1 | remote docker load || SENT=false
 docker image rm "$TAG" >/dev/null 2>&1 || true
 [ "$SENT" = "true" ] || not_shipped "sending it to ${SHIP_HOST} failed"
 echo "Shipped commit ${COMMIT:0:7}, version ${VERSION}."
+
+LIBS="$( worker_libs )"
+if ! remote "docker image inspect '${LIBS}'" >/dev/null 2>&1; then
+  build_worker_libs "$CONTEXT" "$LIBS"
+  echo "Sending the worker's libraries to ${SHIP_HOST}..."
+  docker save "$LIBS" | gzip -1 | remote docker load || SENT=false
+  docker image rm "$LIBS" >/dev/null 2>&1 || true
+  [ "$SENT" = "true" ] || { echo "NOTE: sending them failed, so ${SHIP_HOST} will install them itself after the push." >&2; exit 0; }
+fi
