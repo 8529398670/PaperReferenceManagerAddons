@@ -42,4 +42,7 @@ CSL
 ## Images
 
 - Icon: `icon-300.png` (300 x 300), in this folder.
-- Screenshots: 1366 x 768 PNG, at least one, up to five.
+- Screenshots: 1366 x 768 PNG, at least one, up to five. The set submitted on 2027-01-01, in order:
+  `screenshot-1-word-picker.png`, `screenshot-2-word-document.png`, `screenshot-3-excel-table.png`,
+  `screenshot-4-excel-references.png`, `screenshot-5-powerpoint.png`. Microsoft requires that no other
+  add-in shows in the ribbon and that Word, Excel and PowerPoint are all shown (policy 100.3.2.1).
