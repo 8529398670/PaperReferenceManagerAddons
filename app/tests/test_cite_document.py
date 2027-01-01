@@ -153,11 +153,14 @@ class WordAddinTest(LibraryCase):
         self.assertIn("frame-ancestors 'self' https://*.officeapps.live.com", csp)
         self.assertNotIn("x-frame-options", word.headers)
         self.assertEqual(word.headers["cross-origin-opener-policy"], "unsafe-none")
+        # require-corp would block office.js, which has no CORP header.
+        self.assertEqual(word.headers["cross-origin-embedder-policy"], "unsafe-none")
         # Everywhere else keeps the tight policy.
         page = self.client.get("/")
         self.assertIn("frame-ancestors 'none'", page.headers["content-security-policy"])
         self.assertNotIn("officeapis", page.headers["content-security-policy"])
         self.assertEqual(page.headers["x-frame-options"], "DENY")
+        self.assertEqual(page.headers["cross-origin-embedder-policy"], "require-corp")
 
 
 GDOCS = "https://n-abc123def-0lu-script.googleusercontent.com"

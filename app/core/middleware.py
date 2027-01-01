@@ -123,6 +123,9 @@ def _for_word(headers: Mapping[str, str]) -> dict[str, str]:
     out["content-security-policy"] = WORD_CONTENT_SECURITY_POLICY
     out["cross-origin-opener-policy"] = "unsafe-none"
     out["cross-origin-resource-policy"] = "cross-origin"
+    # Microsoft's CDN sends office.js without a cross-origin-resource-policy
+    # header, so require-corp would block it and leave the add-in dead.
+    out["cross-origin-embedder-policy"] = "unsafe-none"
     return out
 
 
